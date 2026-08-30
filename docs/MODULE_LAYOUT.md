@@ -55,6 +55,12 @@ Planned public operations:
 The package root should remain small. It must not become a second implementation
 of parsing or rendering logic.
 
+### `src/internal.zig`
+
+Aggregates the current parser and debug backend only for native test discovery
+and the freestanding-Wasm internal pipeline check. It is not part of the public
+package contract and contains no parsing or rendering behavior of its own.
+
 ## Configuration and diagnostics
 
 ### `src/options.zig`
@@ -242,6 +248,17 @@ It must never emit scriptable attributes, URLs, embedded HTML, embedded SVG,
 
 Emits a deterministic textual tree for unit tests, parser debugging, and review
 of normalization changes. It is not a user-facing serialization format.
+
+The implemented backend writes an indented S-expression with a source span on
+every node. Source-backed leaves and semantic Unicode scalars use Zig-escaped
+byte strings, making output stable and ASCII-only. Symbol nodes also include
+their semantic ID, role, and atom class. Combined scripts always render in
+base/subscript/superscript order, independent of their source marker order.
+
+`render` writes to `std.Io.Writer` without allocating and propagates
+`WriteFailed`. `renderAlloc` returns caller-owned bytes and reports allocation
+failure as `OutOfMemory`. Exact-output, fixed-writer failure, exhaustive
+allocation-failure, and freestanding-Wasm tests cover the backend.
 
 ### `src/render/html.zig`
 

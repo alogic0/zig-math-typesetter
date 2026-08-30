@@ -1,1 +1,252 @@
 //! Deterministic debug-tree output for tests and diagnostics.
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Writer = std.Io.Writer;
+const ast = @import("../ast.zig");
+const command_registry = @import("../command_registry.zig");
+const diagnostic = @import("../diagnostic.zig");
+const parser = @import("../parser.zig");
+
+const Node = ast.Node;
+const NodeIndex = ast.NodeIndex;
+const ParsedDocument = parser.ParsedDocument;
+const Span = diagnostic.Span;
+const Tree = ast.Tree;
+
+const Context = struct {
+    source: []const u8,
+    tree: *const Tree,
+    writer: *Writer,
+
+    fn renderNode(context: Context, index: NodeIndex, depth: usize) Writer.Error!void {
+        const node = context.tree.node(index) orelse unreachable;
+        switch (node.data) {
+            .row => {
+                const children = context.tree.rowChildren(index) orelse unreachable;
+                try context.renderBranch("row", node.span, children, depth);
+            },
+            .group => |body| {
+                const children = [_]NodeIndex{body};
+                try context.renderBranch("group", node.span, &children, depth);
+            },
+            .subscript => |script| {
+                const children = [_]NodeIndex{ script.base, script.script };
+                try context.renderBranch("subscript", node.span, &children, depth);
+            },
+            .superscript => |script| {
+                const children = [_]NodeIndex{ script.base, script.script };
+                try context.renderBranch("superscript", node.span, &children, depth);
+            },
+            .subsup => |scripts| {
+                const children = [_]NodeIndex{
+                    scripts.base,
+                    scripts.subscript,
+                    scripts.superscript,
+                };
+                try context.renderBranch("subsup", node.span, &children, depth);
+            },
+            .symbol => |symbol| {
+                const entry = command_registry.lookupSymbol(symbol);
+                try context.indent(depth);
+                try context.writer.print("(symbol {}..{} {t} ", .{
+                    node.span.start,
+                    node.span.end,
+                    symbol,
+                });
+                var scalar_bytes: [4]u8 = undefined;
+                const scalar_len = std.unicode.utf8Encode(entry.scalar, &scalar_bytes) catch unreachable;
+                try context.writer.printStringEscaped(scalar_bytes[0..scalar_len]);
+                try context.writer.print(" {t} {t})", .{ entry.role, entry.atom_class });
+            },
+            .identifier => try context.renderLeaf("identifier", node, depth),
+            .number => try context.renderLeaf("number", node, depth),
+            .operator => try context.renderLeaf("operator", node, depth),
+            .punctuation => try context.renderLeaf("punctuation", node, depth),
+        }
+    }
+
+    fn renderBranch(
+        context: Context,
+        name: []const u8,
+        span: Span,
+        children: []const NodeIndex,
+        depth: usize,
+    ) Writer.Error!void {
+        try context.indent(depth);
+        try context.writer.print("({s} {}..{}", .{ name, span.start, span.end });
+        if (children.len == 0) {
+            try context.writer.writeByte(')');
+            return;
+        }
+        for (children) |child| {
+            try context.writer.writeByte('\n');
+            try context.renderNode(child, depth + 1);
+        }
+        try context.writer.writeByte('\n');
+        try context.indent(depth);
+        try context.writer.writeByte(')');
+    }
+
+    fn renderLeaf(
+        context: Context,
+        name: []const u8,
+        node: *const Node,
+        depth: usize,
+    ) Writer.Error!void {
+        try context.indent(depth);
+        try context.writer.print("({s} {}..{} ", .{ name, node.span.start, node.span.end });
+        try context.writer.printStringEscaped(sourceSlice(context.source, node.span));
+        try context.writer.writeByte(')');
+    }
+
+    fn indent(context: Context, depth: usize) Writer.Error!void {
+        try context.writer.splatByteAll(' ', depth * 2);
+    }
+};
+
+/// Writes a complete deterministic tree followed by one newline. The caller
+/// owns the writer and receives its error unchanged.
+pub fn render(parsed: *const ParsedDocument, writer: *Writer) Writer.Error!void {
+    const context: Context = .{
+        .source = parsed.source(),
+        .tree = parsed.tree(),
+        .writer = writer,
+    };
+    try context.renderNode(context.tree.root(), 0);
+    try writer.writeByte('\n');
+}
+
+/// Returns allocator-owned debug output. The allocating writer can fail only
+/// because it cannot grow, so its `WriteFailed` maps back to `OutOfMemory`.
+pub fn renderAlloc(
+    allocator: Allocator,
+    parsed: *const ParsedDocument,
+) Allocator.Error![]u8 {
+    var output: Writer.Allocating = .init(allocator);
+    defer output.deinit();
+
+    render(parsed, &output.writer) catch return error.OutOfMemory;
+    return output.toOwnedSlice();
+}
+
+fn sourceSlice(source: []const u8, span: Span) []const u8 {
+    const start: usize = @intCast(span.start);
+    const end: usize = @intCast(span.end);
+    std.debug.assert(start <= end and end <= source.len);
+    return source[start..end];
+}
+
+fn expectParsed(result: parser.Result) !ParsedDocument {
+    return switch (result) {
+        .document => |parsed| parsed,
+        .diagnostic => error.UnexpectedDiagnostic,
+    };
+}
+
+test "renders source leaves, symbols, and individual scripts exactly" {
+    var result = try parser.parseAlloc(std.testing.allocator, "x_1+\\alpha^2", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..12
+        \\  (subscript 0..3
+        \\    (identifier 0..1 "x")
+        \\    (number 2..3 "1")
+        \\  )
+        \\  (operator 3..4 "+")
+        \\  (superscript 4..12
+        \\    (symbol 4..10 alpha "\xce\xb1" identifier ordinary)
+        \\    (number 11..12 "2")
+        \\  )
+        \\)
+        \\
+    , output);
+}
+
+test "renders groups and combined scripts in semantic order" {
+    var result = try parser.parseAlloc(std.testing.allocator, "{a,b}^2_1", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..9
+        \\  (subsup 0..9
+        \\    (group 0..5
+        \\      (row 1..4
+        \\        (identifier 1..2 "a")
+        \\        (punctuation 2..3 ",")
+        \\        (identifier 3..4 "b")
+        \\      )
+        \\    )
+        \\    (number 8..9 "1")
+        \\    (number 6..7 "2")
+        \\  )
+        \\)
+        \\
+    , output);
+}
+
+test "renders empty rows and aliases semantically" {
+    var empty_result = try parser.parseAlloc(std.testing.allocator, "", .{});
+    defer empty_result.deinit();
+    const empty = try expectParsed(empty_result);
+    const empty_output = try renderAlloc(std.testing.allocator, &empty);
+    defer std.testing.allocator.free(empty_output);
+    try std.testing.expectEqualStrings("(row 0..0)\n", empty_output);
+
+    var alias_result = try parser.parseAlloc(std.testing.allocator, "\\leq", .{});
+    defer alias_result.deinit();
+    const alias = try expectParsed(alias_result);
+    const alias_output = try renderAlloc(std.testing.allocator, &alias);
+    defer std.testing.allocator.free(alias_output);
+    try std.testing.expectEqualStrings(
+        \\(row 0..4
+        \\  (symbol 0..4 less_than_or_equal "\xe2\x89\xa4" operator relation)
+        \\)
+        \\
+    , alias_output);
+
+    var unicode_result = try parser.parseAlloc(std.testing.allocator, "α", .{});
+    defer unicode_result.deinit();
+    const unicode = try expectParsed(unicode_result);
+    const unicode_output = try renderAlloc(std.testing.allocator, &unicode);
+    defer std.testing.allocator.free(unicode_output);
+    try std.testing.expectEqualStrings(
+        \\(row 0..2
+        \\  (identifier 0..2 "\xce\xb1")
+        \\)
+        \\
+    , unicode_output);
+}
+
+test "propagates writer failure" {
+    var result = try parser.parseAlloc(std.testing.allocator, "x_1", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    var buffer: [8]u8 = undefined;
+    var writer: Writer = .fixed(&buffer);
+
+    try std.testing.expectError(error.WriteFailed, render(&parsed, &writer));
+}
+
+fn exerciseAllocationFailures(allocator: Allocator) !void {
+    var result = try parser.parseAlloc(allocator, "\\alpha_{i}^{2}+{x,y}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(allocator, &parsed);
+    defer allocator.free(output);
+}
+
+test "allocated debug rendering cleans up every allocation failure" {
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseAllocationFailures,
+        .{},
+    );
+}

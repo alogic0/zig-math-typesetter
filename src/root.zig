@@ -22,8 +22,8 @@ pub const Profile = options.Profile;
 pub const MacroPolicy = options.MacroPolicy;
 pub const Options = options.Options;
 
-test "public contract and internal parser load" {
+test "public contract and internal pipeline load" {
     std.testing.refAllDecls(@This());
-    std.testing.refAllDecls(@import("parser.zig"));
+    std.testing.refAllDecls(@import("internal.zig"));
     try std.testing.expectEqualStrings("0.0.0", version);
 }

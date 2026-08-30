@@ -52,7 +52,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{.{
                 .name = "math_typesetter_internal",
                 .module = b.createModule(.{
-                    .root_source_file = b.path("src/parser.zig"),
+                    .root_source_file = b.path("src/internal.zig"),
                     .target = wasm_target,
                     .optimize = optimize,
                 }),

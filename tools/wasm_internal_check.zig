@@ -1,13 +1,24 @@
-//! Build-only adapter proving that owned parsing compiles freestanding.
+//! Build-only adapter proving that owned parsing and debug output compile freestanding.
 
 const std = @import("std");
-const parser = @import("math_typesetter_internal");
+const internal = @import("math_typesetter_internal");
 
-export fn mathTypesetterParsedNodeCount() u32 {
-    var result = parser.parseAlloc(std.heap.wasm_allocator, "\\alpha_{i} \\le \\pi^2", .{}) catch return 0;
+export fn mathTypesetterDebugOutputLength() u32 {
+    var result = internal.parser.parseAlloc(
+        std.heap.wasm_allocator,
+        "\\alpha_{i} \\le \\pi^2",
+        .{},
+    ) catch return 0;
     defer result.deinit();
     return switch (result) {
-        .document => |value| @intCast(value.tree().nodeCount()),
+        .document => |value| output: {
+            const debug_output = internal.debug.renderAlloc(
+                std.heap.wasm_allocator,
+                &value,
+            ) catch return 0;
+            defer std.heap.wasm_allocator.free(debug_output);
+            break :output @intCast(debug_output.len);
+        },
         .diagnostic => 0,
     };
 }

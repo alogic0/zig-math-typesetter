@@ -11,8 +11,9 @@ runtime network access.
 The repository currently contains the foundational public contracts, bounded
 UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
-relation symbol commands. Structured commands and formula rendering are not
-implemented yet.
+relation symbol commands. A deterministic debug-tree backend is available for
+parser review. Structured commands and formula rendering are not implemented
+yet.
 
 ## Documents
 
