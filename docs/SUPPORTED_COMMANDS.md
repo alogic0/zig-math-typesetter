@@ -182,6 +182,15 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\sqcup` | ⊔ | operator | binary |
 | `\triangleleft` | ◁ | operator | binary |
 | `\triangleright` | ▷ | operator | binary |
+| `\aleph` | ℵ | identifier | ordinary |
+| `\hbar` | ℏ | identifier | ordinary |
+| `\ell` | ℓ | identifier | ordinary |
+| `\Re` | ℜ | identifier | ordinary |
+| `\Im` | ℑ | identifier | ordinary |
+| `\ldots` | … | operator | ordinary |
+| `\cdots` | ⋯ | operator | ordinary |
+| `\vdots` | ⋮ | operator | ordinary |
+| `\ddots` | ⋱ | operator | ordinary |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair

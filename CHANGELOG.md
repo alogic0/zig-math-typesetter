@@ -30,6 +30,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - Vertical, diagonal, and hooked arrow commands.
 - Ten additional binary operators covering composition, multiset and square
   operations, and triangle operators.
+- Five mathematical constants and four horizontal, vertical, and diagonal dot
+  commands.
 
 ## [0.4.0] - 2026-08-30
 

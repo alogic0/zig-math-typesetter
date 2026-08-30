@@ -145,6 +145,15 @@ pub const Symbol = enum {
     square_union,
     triangle_left,
     triangle_right,
+    aleph,
+    h_bar,
+    script_ell,
+    real_part,
+    imaginary_part,
+    low_dots,
+    centered_dots,
+    vertical_dots,
+    diagonal_dots,
 };
 
 pub const Role = enum {
@@ -445,6 +454,15 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('⊔', .operator, .binary),
     symbolInfo('◁', .operator, .binary),
     symbolInfo('▷', .operator, .binary),
+    symbolInfo('ℵ', .identifier, .ordinary),
+    symbolInfo('ℏ', .identifier, .ordinary),
+    symbolInfo('ℓ', .identifier, .ordinary),
+    symbolInfo('ℜ', .identifier, .ordinary),
+    symbolInfo('ℑ', .identifier, .ordinary),
+    symbolInfo('…', .operator, .ordinary),
+    symbolInfo('⋯', .operator, .ordinary),
+    symbolInfo('⋮', .operator, .ordinary),
+    symbolInfo('⋱', .operator, .ordinary),
 };
 
 pub const accent_infos = [_]AccentInfo{
@@ -644,6 +662,15 @@ pub const entries = [_]Entry{
     symbolCommand("sqcup", .square_union),
     symbolCommand("triangleleft", .triangle_left),
     symbolCommand("triangleright", .triangle_right),
+    symbolCommand("aleph", .aleph),
+    symbolCommand("hbar", .h_bar),
+    symbolCommand("ell", .script_ell),
+    symbolCommand("Re", .real_part),
+    symbolCommand("Im", .imaginary_part),
+    symbolCommand("ldots", .low_dots),
+    symbolCommand("cdots", .centered_dots),
+    symbolCommand("vdots", .vertical_dots),
+    symbolCommand("ddots", .diagonal_dots),
     namedOperatorCommand("sin", .sin),
     namedOperatorCommand("cos", .cos),
     namedOperatorCommand("tan", .tan),
@@ -832,7 +859,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 222), entries.len);
+    try std.testing.expectEqual(@as(usize, 231), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

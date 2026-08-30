@@ -746,6 +746,23 @@ test "renders the extended binary operator set" {
     }
 }
 
+test "renders mathematical constants and dot forms" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\aleph\\hbar\\ell\\Re\\Im\\ldots\\cdots\\vdots\\ddots",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+    for ([_][]const u8{ "ℵ", "ℏ", "ℓ", "ℜ", "ℑ", "…", "⋯", "⋮", "⋱" }) |symbol| {
+        try std.testing.expect(std.mem.indexOf(u8, output, symbol) != null);
+    }
+}
+
 test "renders an AMS matrix through table elements" {
     const source = "\\begin{matrix}a&b\\\\c&\\frac{d}{e}\\end{matrix}";
     var parse_result = try parser.parseAllocWithProfile(
