@@ -375,6 +375,7 @@ const Parser = struct {
             .fraction => |kind| parser.parseFraction(command_token, depth, kind),
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
+            .operator_name => parser.parseOperatorName(command_token, depth),
             .overline => parser.parseUnaryStructure(command_token, depth, .overline),
             .underline => parser.parseUnaryStructure(command_token, depth, .underline),
             .overset => parser.parseAnnotation(command_token, depth, .overset),
@@ -484,6 +485,19 @@ const Parser = struct {
     }
 
     fn parseText(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        return parser.parseFlatText(command_token, depth, .text);
+    }
+
+    fn parseOperatorName(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        return parser.parseFlatText(command_token, depth, .operator_name);
+    }
+
+    fn parseFlatText(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        comptime tag: std.meta.Tag(ast.Data),
+    ) ParseError!NodeIndex {
         parser.cursor += 1;
         parser.skipIgnored();
         const opening = parser.current();
@@ -506,10 +520,10 @@ const Parser = struct {
                             .start = command_token.span.start,
                             .end = current_token.span.end,
                         },
-                        .data = .{ .text = .{
+                        .data = @unionInit(ast.Data, @tagName(tag), Span{
                             .start = opening.span.end,
                             .end = current_token.span.start,
-                        } },
+                        }),
                     });
                 },
                 .open_group => return parser.fail(.unexpected_token, current_token.span),
@@ -1357,6 +1371,27 @@ test "text requires a flat brace group" {
     var command = try parseAlloc(std.testing.allocator, "\\text{a \\alpha}", .{});
     defer command.deinit();
     try expectDiagnostic(command, .unsupported_command, .{ .start = 8, .end = 14 });
+}
+
+test "operatorname parses flat upright text and attaches scripts" {
+    const source = "\\operatorname{rank}_A";
+    var result = try parseAlloc(std.testing.allocator, source, .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const script = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    const name = switch (tree.node(script.base).?.data) {
+        .operator_name => |value| value,
+        else => return error.ExpectedOperatorName,
+    };
+    try std.testing.expectEqualStrings("rank", contentSpanSlice(parsed.source(), name));
+
+    var embedded = try parseAlloc(std.testing.allocator, "\\operatorname{\\alpha}", .{});
+    defer embedded.deinit();
+    try expectDiagnostic(embedded, .unsupported_command, .{ .start = 14, .end = 20 });
 }
 
 test "parses over and under structures in semantic order" {

@@ -59,6 +59,11 @@ const Context = struct {
                 try writeEscaped(context.writer, sourceSlice(context.source, content_span));
                 try context.writer.writeAll("</mtext>");
             },
+            .operator_name => |content_span| {
+                try context.writer.writeAll("<mi mathvariant=\"normal\">");
+                try writeEscaped(context.writer, sourceSlice(context.source, content_span));
+                try context.writer.writeAll("</mi>");
+            },
             .accent => |accent| {
                 try context.writer.writeAll("<mover>");
                 try context.renderNode(accent.body);
@@ -451,6 +456,31 @@ test "renders scoped mathematical alphabets with MathML Core-safe output" {
             "<mo>+</mo><mi>x</mi></mrow></math>",
         output,
     );
+}
+
+test "renders custom upright operator names and escapes their text" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\operatorname{rank}_A+\\operatorname{a<&}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<msub><mi mathvariant=\"normal\">rank</mi><mi>A</mi></msub>",
+    ) != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mi mathvariant=\"normal\">a&lt;&amp;</mi>",
+    ) != null);
 }
 
 test "nested math alphabets override only their own scope" {

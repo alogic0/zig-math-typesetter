@@ -74,6 +74,12 @@ const Context = struct {
                 try context.writer.printStringEscaped(sourceSlice(context.source, content_span));
                 try context.writer.writeByte(')');
             },
+            .operator_name => |content_span| {
+                try context.indent(depth);
+                try context.writer.print("(operator-name {}..{} ", .{ node.span.start, node.span.end });
+                try context.writer.printStringEscaped(sourceSlice(context.source, content_span));
+                try context.writer.writeByte(')');
+            },
             .accent => |accent| {
                 try context.indent(depth);
                 try context.writer.print("(accent {}..{} {t} ", .{

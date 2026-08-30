@@ -16,6 +16,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - `\dfrac`, `\tfrac`, and `\binom` with fixed MathML Core fraction attributes.
 - Angle-bracket, floor, ceiling, and double-vertical delimiter commands for
   standalone symbols and `\left`/`\right` fences.
+- Safe flat `\operatorname{name}` support for custom upright side-script
+  operators.
 
 ## [0.4.0] - 2026-08-30
 

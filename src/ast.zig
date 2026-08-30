@@ -118,6 +118,7 @@ pub const Data = union(enum) {
     fraction: Fraction,
     root: Root,
     text: Span,
+    operator_name: Span,
     accent: Accent,
     math_alphabet: Alphabet,
     overline: NodeIndex,

@@ -245,6 +245,14 @@ separators return `unsupported_command`. A missing or ungrouped argument returns
 `missing_argument`; a missing closing brace returns `unclosed_group` at the
 opening brace. MathML rendering XML-escapes all preserved content.
 
+### `\operatorname{name}`
+
+`\operatorname` accepts the same flat UTF-8 content grammar as `\text`, but
+creates one semantic operator atom and renders it as an upright `mi` with the
+fixed `mathvariant="normal"` value. Scripts attach to the complete operator and
+remain side scripts. Nested groups and embedded commands are rejected, and all
+preserved content is XML-escaped.
+
 ### `\overline{body}` and `\underline{body}`
 
 These commands require one brace-group body and create semantic line-accent

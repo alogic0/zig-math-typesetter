@@ -89,6 +89,7 @@ pub const Data = union(enum) {
     fraction: Fraction,
     root: Root,
     text: Span,
+    operator_name: Span,
     accent: Accent,
     math_alphabet: Alphabet,
     overline: NodeIndex,
@@ -250,6 +251,11 @@ const Normalizer = struct {
                 } },
             }),
             .text => |content| normalizer.addLeaf(parsed_node.span, style, .{ .text = content }),
+            .operator_name => |content| normalizer.addLeaf(
+                parsed_node.span,
+                style,
+                .{ .operator_name = content },
+            ),
             .accent => |accent| normalizer.addNode(.{
                 .span = parsed_node.span,
                 .style = style,
