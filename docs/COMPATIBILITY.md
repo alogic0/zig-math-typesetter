@@ -2,7 +2,7 @@
 
 ## Profile
 
-Version 0.1.0 exposes one `core` profile. Its complete, case-sensitive command
+Version 0.2.0 exposes one `core` profile. Its complete, case-sensitive command
 surface is [Supported commands](SUPPORTED_COMMANDS.md). A command is supported
 only when the registry, parser semantics, normalization, MathML output,
 diagnostics, executable conformance corpus, and documentation agree.
@@ -48,7 +48,7 @@ browser matrix.
 
 ## Stability
 
-Diagnostic numeric values, explicit ownership rules, and the 0.1 command/output
+Diagnostic numeric values, explicit ownership rules, and the 0.2 command/output
 contract are intentional compatibility surfaces. Before 1.0, Zig API names and
 tree internals may change between minor versions. Removing syntax or changing
 the meaning of an accepted expression requires a changelog entry and a minor

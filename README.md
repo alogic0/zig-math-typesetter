@@ -8,7 +8,7 @@ package is intended to be reusable by projects such as Zig Markdown Viewer
 without depending on Markdown syntax, JavaScript, browser DOM APIs, fonts, or
 runtime network access.
 
-The 0.1 core profile contains the foundational public contracts, bounded
+The 0.2 core profile contains the foundational public contracts, bounded
 UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands, including variants, arrows, and set notation. The

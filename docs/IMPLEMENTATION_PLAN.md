@@ -2,13 +2,11 @@
 
 ## Status
 
-The core-profile implementation is complete. It includes bounded parsing,
-the documented 140-entry command registry, optional bounded token macros,
-backend-neutral normalization, safe
-Presentation MathML, staged and one-shot public APIs, native and
-freestanding-Wasm checks, downstream viewer integration, and an executable
-compatibility and hostile-input corpus. Publishing and tagging remain explicit
-maintainer actions after remote repository setup.
+Version 0.2.0 of the core-profile implementation is complete. It includes
+bounded parsing, the documented 140-entry command registry, optional bounded
+token macros, backend-neutral normalization, safe Presentation MathML, staged
+and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
+integration, and an executable compatibility and hostile-input corpus.
 
 ## Objective
 
