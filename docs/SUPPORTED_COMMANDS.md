@@ -12,7 +12,7 @@ uses this scalar rather than copying command spellings into output.
 
 ## MathML output contract
 
-The internal renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
+The public renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
 `mspace`, `mfrac`, `msqrt`, `mroot`, `msub`, `msup`, `msubsup`, `munder`,
 `mover`, and `munderover`. Root attributes are fixed to `class="zig-math"` and
 `display="inline|block"`. The only descendant attribute is a renderer-selected

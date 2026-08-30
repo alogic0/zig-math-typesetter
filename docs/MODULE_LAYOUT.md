@@ -41,25 +41,31 @@ state.
 
 ### `src/root.zig`
 
-Owns the supported public API. It will re-export stable option, diagnostic,
-document, and output types while keeping lexer tokens and internal tree details
-private unless a concrete external use case requires them.
+Owns the supported public API. It re-exports stable option and diagnostic types
+while keeping lexer tokens and internal tree details private.
 
-Planned public operations:
+Implemented public operations:
 
 - parse an owned document;
 - render a parsed document to a writer;
 - render MathML into an owned slice; and
 - format stable diagnostics.
 
-The package root should remain small. It must not become a second implementation
-of parsing or rendering logic.
+`Document` owns the parsed and normalized trees plus the copied source. `parse`
+returns either that document or a source diagnostic. `mathml.render` and
+`mathml.renderAlloc` borrow a document for repeatable staged output.
+`renderMathMlAlloc` is the one-shot convenience operation and returns either
+owned output or a diagnostic. Allocator and writer failures remain Zig errors.
+
+The package root remains orchestration only; parsing, normalization, and output
+behavior stay in their internal modules.
 
 ### `src/internal.zig`
 
-Aggregates the current parser and debug backend only for native test discovery
-and the freestanding-Wasm internal pipeline check. It is not part of the public
-package contract and contains no parsing or rendering behavior of its own.
+Aggregates the parser, normalizer, debug backend, and MathML backend for native
+test discovery and the freestanding-Wasm internal pipeline check. It is not part
+of the public package contract and contains no parsing or rendering behavior of
+its own.
 
 ## Configuration and diagnostics
 

@@ -1,7 +1,17 @@
-//! Build-only adapter proving that the public package compiles freestanding.
+//! Build-only adapter proving that the public one-shot API compiles freestanding.
 
+const std = @import("std");
 const math = @import("math_typesetter");
 
 export fn mathTypesetterVersionLength() usize {
-    return math.version.len;
+    var result = math.renderMathMlAlloc(
+        std.heap.wasm_allocator,
+        "\\frac{\\alpha_i}{2}",
+        .{},
+    ) catch return 0;
+    defer result.deinit(std.heap.wasm_allocator);
+    return switch (result) {
+        .output => |output| output.len + math.version.len,
+        .diagnostic => 0,
+    };
 }

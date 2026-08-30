@@ -8,8 +8,9 @@ and semantic parsing for rows, groups, leaf atoms, superscripts, and subscripts.
 An initial compile-time symbol-command registry and deterministic debug-tree
 backend are implemented. Typed registry actions and the first structured
 commands, `\frac`, `\sqrt` with optional indices, and flat verbatim `\text`, are
-implemented. Backend-neutral normalization and the internal safe Presentation
-MathML backend are implemented; public rendering APIs remain internal for now.
+implemented. Backend-neutral normalization, safe Presentation MathML output,
+and staged and one-shot public rendering APIs are implemented and compile for
+native and freestanding-Wasm targets.
 
 ## Objective
 
@@ -59,7 +60,7 @@ Callers pass one delimiter-free expression at a time.
 Expose a staged API for callers that want to reuse a parsed expression and a
 one-shot API for simple rendering.
 
-Target shape:
+Implemented staged shape:
 
 ```zig
 const math = @import("math_typesetter");
@@ -71,27 +72,32 @@ const options: math.Options = .{
     .limits = .{},
 };
 
-var document = try math.parse(allocator, source, options);
-defer document.deinit();
+var result = try math.parse(allocator, source, options);
+defer result.deinit();
 
-try math.mathml.render(document, writer);
+switch (result) {
+    .document => |*document| try math.mathml.render(document, writer),
+    .diagnostic => |failure| handle(failure),
+}
 ```
 
-Convenience shape:
+Implemented one-shot shape:
 
 ```zig
-const output = try math.renderMathMlAlloc(allocator, source, options);
-defer allocator.free(output);
+var result = try math.renderMathMlAlloc(allocator, source, options);
+defer result.deinit(allocator);
 ```
 
-These are design targets, not frozen declarations. Finalize exact error unions
-and writer types against the pinned Zig version during Milestone 1.
+Both result unions keep source diagnostics distinct from Zig allocation and
+writer errors. These declarations remain pre-1.0 APIs rather than frozen
+compatibility promises.
 
 ### Ownership
 
-`Document` should own a duplicate of the source plus all tree storage. Nodes
+`Document` owns a duplicate of the source plus all tree storage. Nodes
 store source offsets rather than borrowed slices. `Document.deinit` releases
-all owned memory. Output returned by `renderMathMlAlloc` belongs to the caller.
+all owned memory. The output variant returned by `renderMathMlAlloc` belongs to
+the caller and is released by `RenderResult.deinit` with the same allocator.
 
 The one-shot API may use a borrowed source internally because parse,
 normalization, and rendering complete before it returns, but that implementation
@@ -413,7 +419,9 @@ style propagation, fraction and root child styles, annotation styles, and
 large-operator limit placement are implemented. The deterministic MathML
 backend renders the complete normalized node set, escapes all source-derived
 content, propagates writer failures, and has exhaustive allocating-renderer
-failure coverage. Public rendering APIs remain.
+failure coverage. Public staged parsing and repeated rendering are implemented,
+as is a one-shot allocating convenience API. Native tests and both debug and
+release-small freestanding-Wasm builds exercise the public path.
 
 - Resolve inline/display style, scripts, operator classes, and large-operator
   limits.

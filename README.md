@@ -13,18 +13,18 @@ UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands, including variants, arrows, and set notation. The
 registry also distinguishes display-limit operators such as `\sum` from
-side-script operators such as `\int`. The first structured command, `\frac`, supports
-nested and scripted fractions with two required brace-group arguments. Square
-and indexed roots are available through `\sqrt`. A deterministic debug-tree
-backend is available for parser review. `\text` supports an initial flat,
+side-script operators such as `\int`. The first structured command, `\frac`,
+supports nested and scripted fractions with two required brace-group arguments.
+Square and indexed roots are available through `\sqrt`. A deterministic
+debug-tree backend is available for parser review. `\text` supports an initial flat,
 verbatim plain-text subset. Overlines, underlines, and explicit over/under
 annotations are represented semantically. `\left` and `\right` provide bounded,
 nested pairing for the documented basic fence set. Seven explicit spacing
 commands carry exact eighteenth-em widths. An owned normalization pass now
 removes brace wrappers, propagates math styles, and resolves large-operator
 limit placement. The internal MathML backend renders the complete implemented
-syntax as a safe, escaped Presentation MathML subset. Public one-shot and staged
-rendering APIs are the next layer.
+syntax as a safe, escaped Presentation MathML subset. Public staged and one-shot
+rendering APIs are available for native and freestanding-Wasm callers.
 
 ## Documents
 
@@ -40,12 +40,21 @@ rendering APIs are the next layer.
 
 The build wrapper selects the Zig version pinned in `build.zig.zon`.
 
-## Intended package import
+## Package API
 
 ```zig
 const math = @import("math_typesetter");
+
+var result = try math.renderMathMlAlloc(allocator, "\\frac{x}{2}", .{});
+defer result.deinit(allocator);
+
+switch (result) {
+    .output => |mathml| use(mathml),
+    .diagnostic => |failure| report(failure),
+}
 ```
 
-The eventual public API will provide staged parsing and rendering APIs plus a
-one-shot MathML rendering convenience function. API sketches in the plan are
-design targets, not yet compatibility promises.
+Use `math.parse` followed by `math.mathml.render` or
+`math.mathml.renderAlloc` when one owned document must be rendered repeatedly.
+Successful documents and allocating output have explicit `deinit` ownership;
+source diagnostics remain distinct from allocator and writer errors.
