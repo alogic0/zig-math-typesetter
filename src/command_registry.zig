@@ -102,6 +102,18 @@ pub const Symbol = enum {
     models,
     therefore,
     because,
+    much_less_than,
+    much_greater_than,
+    precedes,
+    precedes_or_equal,
+    succeeds,
+    succeeds_or_equal,
+    congruent,
+    asymptotically_equal,
+    divides,
+    does_not_divide,
+    parallel,
+    perpendicular,
 };
 
 pub const Role = enum {
@@ -359,6 +371,18 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('⊨', .operator, .relation),
     symbolInfo('∴', .operator, .relation),
     symbolInfo('∵', .operator, .relation),
+    symbolInfo('≪', .operator, .relation),
+    symbolInfo('≫', .operator, .relation),
+    symbolInfo('≺', .operator, .relation),
+    symbolInfo('≼', .operator, .relation),
+    symbolInfo('≻', .operator, .relation),
+    symbolInfo('≽', .operator, .relation),
+    symbolInfo('≅', .operator, .relation),
+    symbolInfo('≃', .operator, .relation),
+    symbolInfo('∣', .operator, .relation),
+    symbolInfo('∤', .operator, .relation),
+    symbolInfo('∥', .operator, .relation),
+    symbolInfo('⟂', .operator, .relation),
 };
 
 pub const accent_infos = [_]AccentInfo{
@@ -515,6 +539,18 @@ pub const entries = [_]Entry{
     symbolCommand("because", .because),
     symbolCommand("implies", .double_right_arrow),
     symbolCommand("iff", .double_left_right_arrow),
+    symbolCommand("ll", .much_less_than),
+    symbolCommand("gg", .much_greater_than),
+    symbolCommand("prec", .precedes),
+    symbolCommand("preceq", .precedes_or_equal),
+    symbolCommand("succ", .succeeds),
+    symbolCommand("succeq", .succeeds_or_equal),
+    symbolCommand("cong", .congruent),
+    symbolCommand("simeq", .asymptotically_equal),
+    symbolCommand("mid", .divides),
+    symbolCommand("nmid", .does_not_divide),
+    symbolCommand("parallel", .parallel),
+    symbolCommand("perp", .perpendicular),
     namedOperatorCommand("sin", .sin),
     namedOperatorCommand("cos", .cos),
     namedOperatorCommand("tan", .tan),
@@ -703,7 +739,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 179), entries.len);
+    try std.testing.expectEqual(@as(usize, 191), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

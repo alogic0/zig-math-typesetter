@@ -139,6 +139,18 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\because` | ∵ | operator | relation |
 | `\implies` | ⇒ | operator | relation |
 | `\iff` | ⇔ | operator | relation |
+| `\ll` | ≪ | operator | relation |
+| `\gg` | ≫ | operator | relation |
+| `\prec` | ≺ | operator | relation |
+| `\preceq` | ≼ | operator | relation |
+| `\succ` | ≻ | operator | relation |
+| `\succeq` | ≽ | operator | relation |
+| `\cong` | ≅ | operator | relation |
+| `\simeq` | ≃ | operator | relation |
+| `\mid` | ∣ | operator | relation |
+| `\nmid` | ∤ | operator | relation |
+| `\parallel` | ∥ | operator | relation |
+| `\perp` | ⟂ | operator | relation |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair
