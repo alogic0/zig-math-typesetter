@@ -9,9 +9,14 @@ pub const DisplayMode = enum(u8) {
 };
 
 /// Compatibility profiles describe implemented syntax sets, not complete TeX
-/// or LaTeX dialects. Only `core` is implemented initially.
+/// or LaTeX dialects. Profiles are cumulative: `ams` includes `core`.
 pub const Profile = enum(u8) {
     core,
+    ams,
+
+    pub fn includes(profile: Profile, required: Profile) bool {
+        return @intFromEnum(profile) >= @intFromEnum(required);
+    }
 };
 
 pub const MacroPolicy = enum(u8) {
@@ -37,6 +42,13 @@ test "options default to the safe core profile" {
     try std.testing.expectEqual(Profile.core, options.profile);
     try std.testing.expectEqual(MacroPolicy.disabled, options.macro_policy);
     try std.testing.expectEqual(@as(u32, 1024), options.limits.max_macro_expansions);
+}
+
+test "AMS profile includes the core command surface" {
+    try std.testing.expect(Profile.core.includes(.core));
+    try std.testing.expect(!Profile.core.includes(.ams));
+    try std.testing.expect(Profile.ams.includes(.core));
+    try std.testing.expect(Profile.ams.includes(.ams));
 }
 
 test "display mode and limits are configurable" {

@@ -72,6 +72,29 @@ pub const Fence = struct {
     right: FenceDelimiter,
 };
 
+/// Presentation selected by an AMS table-like environment. The parser stores
+/// rows and cells independently of delimiters so normalization and output
+/// backends do not need to reinterpret environment names.
+pub const TableKind = enum {
+    matrix,
+    parenthesized_matrix,
+    bracketed_matrix,
+    braced_matrix,
+    determinant,
+    double_determinant,
+    cases,
+    aligned,
+};
+
+pub const Table = struct {
+    rows: ChildRange,
+    kind: TableKind,
+};
+
+pub const TableRow = struct {
+    cells: ChildRange,
+};
+
 pub const Data = union(enum) {
     row: ChildRange,
     group: NodeIndex,
@@ -173,4 +196,16 @@ test "child ranges reject invalid storage bounds" {
         @as(?[]const NodeIndex, null),
         (ChildRange{ .start = 2, .len = 2 }).slice(&children),
     );
+}
+
+test "table metadata keeps presentation separate from row storage" {
+    const table: Table = .{
+        .rows = .{ .start = 2, .len = 3 },
+        .kind = .parenthesized_matrix,
+    };
+    const row: TableRow = .{ .cells = .{ .start = 5, .len = 2 } };
+
+    try std.testing.expectEqual(TableKind.parenthesized_matrix, table.kind);
+    try std.testing.expectEqual(@as(u32, 3), table.rows.len);
+    try std.testing.expectEqual(@as(u32, 2), row.cells.len);
 }
