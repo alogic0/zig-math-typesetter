@@ -2,8 +2,9 @@
 
 ## Status
 
-Version 0.2.0 of the core-profile implementation is complete. It includes
-bounded parsing, the documented 140-entry command registry, optional bounded
+Version 0.2.0 of the core-profile implementation is complete. The next package
+surface adds an optional cumulative AMS profile. The library now includes
+bounded parsing, the documented 142-entry command registry, optional bounded
 token macros, backend-neutral normalization, safe Presentation MathML, staged
 and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
 integration, and an executable compatibility and hostile-input corpus.
@@ -210,12 +211,11 @@ attach scripts structurally rather than emit them during tokenization.
 
 ### Deferred features
 
-- Matrices and arrays.
-- Cases and aligned equations.
+- Generic arrays with source-defined column specifications.
+- Additional AMS environments such as `alignedat`, `gathered`, and `smallmatrix`.
 - Accents beyond the initial over/under constructions.
 - Style and size switches.
 - Colors.
-- Macro expansion.
 - HTML/CSS output.
 
 Every advertised command must exist in one command registry with unit tests and
@@ -231,16 +231,19 @@ math mrow mi mn mo mtext mspace
 mfrac msqrt mroot
 msub msup msubsup
 munder mover munderover
+mtable mtr mtd
 ```
 
-Add `mtable`, `mtr`, and `mtd` only with array support. Do not emit `semantics`,
+The AMS profile adds `mtable`, `mtr`, and `mtd`. Do not emit `semantics`,
 `annotation`, `annotation-xml`, `maction`, embedded HTML, or embedded SVG.
 
 Allow only these attributes:
 
 - `class="zig-math"` on the root `<math>` element;
 - `display="inline|block"` on the root `<math>` element; and
-- a renderer-selected `width` from the documented fixed allowlist on `mspace`.
+- a renderer-selected `width` from the documented fixed allowlist on `mspace`;
+  and
+- `columnalign="right|left"` on `mtd` within `aligned`.
 
 No other descendant attributes are emitted. If another attribute later becomes
 necessary, add it to the package output contract and host sanitizer guidance in
@@ -255,7 +258,8 @@ never source or configuration data.
 Design options around profiles without promising all profiles immediately:
 
 - `core`: initial grammar, common symbols, fractions, roots, scripts, and text;
-- `ams`: later matrices, cases, aligned structures, and extended operators;
+- `ams`: implemented matrices, cases, and aligned structures over the core
+  profile;
 - caller-provided macros through isolated helpers or an owned session; and
 - `full`: an eventual reviewed union, not an alias for complete LaTeX.
 
@@ -411,11 +415,11 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 140 control-sequence spellings to
+The compile-time registry currently maps 142 control-sequence spellings to
 typed parser actions: 88 spellings for 81 semantic symbols, 29 named operators,
-seven spacing commands, one no-op, and 15 structured commands. The structured set includes
-`\frac`, `\sqrt`, `\text`, line and point accents, annotations, and paired
-fences. The symbol set
+seven spacing commands, one no-op, and 17 structured commands. The structured
+set includes `\frac`, `\sqrt`, `\text`, line and point accents, annotations,
+paired fences, and AMS environment delimiters. The symbol set
 includes lowercase and uppercase Greek, common variants,
 arrows, set notation, relations, binary operators, and ordinary mathematical
 symbols. `\sum`, `\prod`, and `\coprod` carry display-limit metadata, while
@@ -494,6 +498,12 @@ Exit criteria: every advertised command is tested and documented, resource
 limits hold under hostile input, and downstream integration is reproducible.
 
 ### Milestone 6: Optional AMS profile
+
+Progress: the library profile, bounded semantic table model, matrix variants,
+cases, aligned cells, MathML table vocabulary, fixed alignment attributes, and
+executable conformance coverage are implemented. Generic source-configured
+arrays remain deferred. Downstream sanitizer and renderer integration is the
+remaining release task.
 
 - Add arrays, matrices, cases, aligned structures, and the required MathML table
   elements.

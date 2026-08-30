@@ -181,7 +181,7 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 140 exact control-sequence spellings
+The implemented registry contains 142 exact control-sequence spellings
 dispatched through typed parser actions. Eighty-eight spellings map to 81
 semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,
@@ -190,7 +190,8 @@ whether scripts move to limits in display style. Twenty-nine named operators
 carry compiled upright text and limit-placement metadata. Symbol metadata is
 stored once per semantic ID, independently of command aliases. The remaining
 entries select structured fraction, root, text, accent, annotation,
-paired-fence, no-op, or spacing parsing. Tests
+paired-fence, AMS environment, no-op, or spacing parsing. Every entry declares
+the minimum cumulative profile that enables it. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
 lookup. The exact current surface is listed in
 [Supported Commands](SUPPORTED_COMMANDS.md).
@@ -219,6 +220,13 @@ limit, and missing closers remain source-spanned structural diagnostics. Square
 and indexed roots may nest and take scripts. Unregistered commands produce
 `unknown_command`; other deferred syntax produces `unexpected_token` until its
 dedicated increment lands.
+
+With the `ams` profile, `\begin` and `\end` delimit bounded table environments.
+The parser recognizes the documented matrix variants, cases, and aligned
+forms; constructs semantic row and cell ranges; enforces independent matrix
+row and column limits; and reports stable unknown, unclosed, and mismatched
+environment diagnostics. The default core profile reports the environment
+commands as unknown.
 
 The `\relax` action creates a semantic no-op that cannot take scripts. Common
 accent actions accept either a brace group or one primary atom, which supports
@@ -278,6 +286,9 @@ owns no source slices and exposes checked node and row-child lookup helpers.
 Fence nodes store explicit left and right delimiter kinds plus a semantic body
 row; the delimiter source is never reinterpreted by output backends.
 Spacing nodes store a semantic width enum rather than their command spelling.
+Table nodes store a semantic presentation kind and a checked range of table-row
+nodes; each table row stores a checked range of expression-row cells. No
+environment-name slices or output attributes are retained in the tree.
 
 ## Normalization
 
@@ -307,6 +318,10 @@ parser script shapes collapse to one normalized script node with optional named
 subscript and superscript children. In display style, sum-like operator metadata
 selects limit placement; integrals and inline formulas retain side scripts.
 
+Table cells normalize independently in text style for display and inline table
+contexts, while nested script contexts remain script-sized. Table presentation
+kinds pass through normalization without becoming backend-specific elements.
+
 Normalization creates no more nodes than parsing, so the parser node limit also
 bounds normalized storage. The normalized document owns its allocations and has
 exhaustive allocation-failure coverage. Its source spans remain valid while the
@@ -325,12 +340,15 @@ It must never emit scriptable attributes, URLs, embedded HTML, embedded SVG,
 The implemented backend writes one compact `<math class="zig-math"
 display="inline|block">` tree to `std.Io.Writer`. Rows, token roles, scripts,
 display limits, fractions, square and indexed roots, text, line accents,
-annotations, fences, and spacing all map from normalized semantics without
-reinterpreting TeX commands.
+annotations, fences, spacing, and tables all map from normalized semantics
+without reinterpreting TeX commands.
 
 Every source-derived identifier, number, operator, punctuation, and text byte
 is XML-escaped. Symbol scalars and fence characters come only from compile-time
 tables. `mspace` widths come from a fixed mapping of semantic spacing enums.
+AMS tables add only `mtable`, `mtr`, and `mtd`; aligned cells select only fixed
+`right` or `left` values for `columnalign`.
+
 `render` preserves `WriteFailed`; `renderAlloc` returns caller-owned bytes and
 maps allocation-backed writer failure to `OutOfMemory`. Exact-output, escaping,
 writer-failure, allocation-failure, and freestanding-Wasm tests cover the

@@ -5,6 +5,16 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ## [Unreleased]
 
+### Added
+
+- An opt-in cumulative `ams` profile with bounded `matrix`, `pmatrix`,
+  `bmatrix`, `Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, and `aligned`
+  environments.
+- Backend-neutral table and cell semantics with independent row and column
+  limits and stable environment diagnostics.
+- Safe `mtable`, `mtr`, and `mtd` output plus fixed right/left alignment values
+  for aligned cells.
+
 ## [0.2.0] - 2026-08-30
 
 ### Added

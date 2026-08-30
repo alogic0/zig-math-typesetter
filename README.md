@@ -30,6 +30,12 @@ Caller-provided token macros are available through isolated one-shot helpers or
 reusable, explicitly owned sessions. Expansion is bounded by independent
 recursion, invocation, token, and byte limits.
 
+The optional `ams` profile adds bounded `matrix`, `pmatrix`, `bmatrix`,
+`Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, and `aligned` environments. These
+normalize to backend-neutral table nodes and render through a narrowly extended
+MathML contract; the default `core` profile does not recognize environment
+commands.
+
 ## Documents
 
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
@@ -88,6 +94,22 @@ defer result.deinit(allocator);
 Use `MacroSession.init` when the same validated definitions should be reused
 across expressions. Sessions own their definitions and must be deinitialized.
 Source commands such as `\def` and `\newcommand` remain unsupported.
+
+## AMS environments
+
+Select the profile explicitly when rendering table environments:
+
+```zig
+var result = try math.renderMathMlAlloc(
+    allocator,
+    "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
+    .{ .profile = .ams, .display_mode = .display_math },
+);
+defer result.deinit(allocator);
+```
+
+Rows, columns, nesting, nodes, source bytes, and tokens remain bounded by the
+normal `Options.limits` contract.
 
 ## Compatibility contract
 

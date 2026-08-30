@@ -63,6 +63,73 @@ test "reviewed core corpus has stable structures in both styles" {
     }
 }
 
+test "reviewed AMS table corpus is profile gated and structurally safe" {
+    const cases = [_]struct {
+        source: []const u8,
+        fragment: []const u8,
+    }{
+        .{ .source = "\\begin{matrix}a&b\\\\c&d\\end{matrix}", .fragment = "<mtable>" },
+        .{ .source = "\\begin{pmatrix}a&b\\end{pmatrix}", .fragment = "<mo>(</mo>" },
+        .{ .source = "\\begin{bmatrix}a&b\\end{bmatrix}", .fragment = "<mo>[</mo>" },
+        .{ .source = "\\begin{Bmatrix}a&b\\end{Bmatrix}", .fragment = "<mo>{</mo>" },
+        .{ .source = "\\begin{vmatrix}a&b\\end{vmatrix}", .fragment = "<mo>|</mo>" },
+        .{ .source = "\\begin{Vmatrix}a&b\\end{Vmatrix}", .fragment = "<mo>‖</mo>" },
+        .{ .source = "\\begin{cases}x&x>0\\\\-x&x\\le0\\end{cases}", .fragment = "</mtable></mrow>" },
+        .{ .source = "\\begin{aligned}x&=1\\\\y&=2\\end{aligned}", .fragment = "columnalign=\"right\"" },
+    };
+
+    for (cases) |case| {
+        var core = try math.renderMathMlAlloc(std.testing.allocator, case.source, .{});
+        defer core.deinit(std.testing.allocator);
+        try expectDiagnostic(core, .unknown_command);
+
+        var ams = try math.renderMathMlAlloc(std.testing.allocator, case.source, .{
+            .profile = .ams,
+        });
+        defer ams.deinit(std.testing.allocator);
+        const output = switch (ams) {
+            .output => |value| value,
+            .diagnostic => return error.UnexpectedDiagnostic,
+        };
+        try expectSafeMathMl(output, .inline_math);
+        try std.testing.expect(std.mem.indexOf(u8, output, case.fragment) != null);
+    }
+}
+
+test "AMS environment diagnostics and limits remain bounded" {
+    const invalid = [_]struct {
+        source: []const u8,
+        code: math.DiagnosticCode,
+    }{
+        .{ .source = "\\begin{unknown}x\\end{unknown}", .code = .unknown_environment },
+        .{ .source = "\\begin{matrix}x", .code = .unclosed_environment },
+        .{ .source = "\\begin{matrix}x\\end{cases}", .code = .mismatched_environment },
+    };
+    for (invalid) |case| {
+        var result = try math.renderMathMlAlloc(std.testing.allocator, case.source, .{
+            .profile = .ams,
+        });
+        defer result.deinit(std.testing.allocator);
+        try expectDiagnostic(result, case.code);
+    }
+
+    var row_limit = try math.renderMathMlAlloc(
+        std.testing.allocator,
+        "\\begin{matrix}a\\\\b\\end{matrix}",
+        .{ .profile = .ams, .limits = .{ .max_matrix_rows = 1 } },
+    );
+    defer row_limit.deinit(std.testing.allocator);
+    try expectDiagnostic(row_limit, .too_many_matrix_rows);
+
+    var column_limit = try math.renderMathMlAlloc(
+        std.testing.allocator,
+        "\\begin{matrix}a&b\\end{matrix}",
+        .{ .profile = .ams, .limits = .{ .max_matrix_columns = 1 } },
+    );
+    defer column_limit.deinit(std.testing.allocator);
+    try expectDiagnostic(column_limit, .too_many_matrix_columns);
+}
+
 test "hostile source remains escaped or returns a bounded diagnostic" {
     const cases = [_][]const u8{
         "\\text{<script>alert(&quot;owned&quot;)</script>}",
