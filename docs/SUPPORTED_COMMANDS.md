@@ -151,6 +151,15 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\nmid` | ∤ | operator | relation |
 | `\parallel` | ∥ | operator | relation |
 | `\perp` | ⟂ | operator | relation |
+| `\iint` | ∬ | operator | large operator |
+| `\iiint` | ∭ | operator | large operator |
+| `\oint` | ∮ | operator | large operator |
+| `\bigcup` | ⋃ | operator | large operator |
+| `\bigcap` | ⋂ | operator | large operator |
+| `\bigvee` | ⋁ | operator | large operator |
+| `\bigwedge` | ⋀ | operator | large operator |
+| `\bigoplus` | ⨁ | operator | large operator |
+| `\bigotimes` | ⨂ | operator | large operator |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair
@@ -161,6 +170,8 @@ stores the same semantic symbol ID in the AST.
 The large operators carry an additional limit-placement contract: `\sum`,
 `\prod`, and `\coprod` use under/over limits in display style and side scripts
 otherwise. `\int` keeps side scripts in both styles.
+The multiple and contour integrals also keep side scripts. The six `\big...`
+operators use display limits like `\sum`.
 
 ## Named operators
 

@@ -470,6 +470,25 @@ test "renders display limits and integral side scripts" {
     );
 }
 
+test "renders extended integrals with side scripts and big operators with display limits" {
+    const options: options_module.Options = .{ .display_mode = .display_math };
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\iint_0^1+\\iiint_0^1+\\oint_C+\\bigcup_i+\\bigcap_i+\\bigvee_i+\\bigwedge_i+\\bigoplus_i+\\bigotimes_i",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "<msubsup>"));
+    try std.testing.expect(std.mem.indexOf(u8, output, "<msub><mo>∮</mo>") != null);
+    try std.testing.expectEqual(@as(usize, 6), std.mem.count(u8, output, "<munder>"));
+}
+
 test "renders scoped mathematical alphabets with MathML Core-safe output" {
     const source = "\\mathrm{M}\\mathbf{Ax7}\\mathit{Ah}\\mathsf{Az8}" ++
         "\\mathtt{Az9}\\mathbb{CRa0}\\mathcal{BMo7}+x";

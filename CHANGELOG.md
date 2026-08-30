@@ -26,6 +26,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   proof relations, and implication aliases.
 - Twelve ordering, congruence, divisibility, parallel, and perpendicular
   relation commands.
+- Multiple and contour integrals plus six display-limit big operators.
 
 ## [0.4.0] - 2026-08-30
 

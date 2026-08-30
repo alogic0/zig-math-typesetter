@@ -114,6 +114,15 @@ pub const Symbol = enum {
     does_not_divide,
     parallel,
     perpendicular,
+    double_integral,
+    triple_integral,
+    contour_integral,
+    big_union,
+    big_intersection,
+    big_logical_or,
+    big_logical_and,
+    big_circled_plus,
+    big_circled_times,
 };
 
 pub const Role = enum {
@@ -383,6 +392,15 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('∤', .operator, .relation),
     symbolInfo('∥', .operator, .relation),
     symbolInfo('⟂', .operator, .relation),
+    largeOperatorInfo('∬', .scripts),
+    largeOperatorInfo('∭', .scripts),
+    largeOperatorInfo('∮', .scripts),
+    largeOperatorInfo('⋃', .display_limits),
+    largeOperatorInfo('⋂', .display_limits),
+    largeOperatorInfo('⋁', .display_limits),
+    largeOperatorInfo('⋀', .display_limits),
+    largeOperatorInfo('⨁', .display_limits),
+    largeOperatorInfo('⨂', .display_limits),
 };
 
 pub const accent_infos = [_]AccentInfo{
@@ -551,6 +569,15 @@ pub const entries = [_]Entry{
     symbolCommand("nmid", .does_not_divide),
     symbolCommand("parallel", .parallel),
     symbolCommand("perp", .perpendicular),
+    symbolCommand("iint", .double_integral),
+    symbolCommand("iiint", .triple_integral),
+    symbolCommand("oint", .contour_integral),
+    symbolCommand("bigcup", .big_union),
+    symbolCommand("bigcap", .big_intersection),
+    symbolCommand("bigvee", .big_logical_or),
+    symbolCommand("bigwedge", .big_logical_and),
+    symbolCommand("bigoplus", .big_circled_plus),
+    symbolCommand("bigotimes", .big_circled_times),
     namedOperatorCommand("sin", .sin),
     namedOperatorCommand("cos", .cos),
     namedOperatorCommand("tan", .tan),
@@ -739,7 +766,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 191), entries.len);
+    try std.testing.expectEqual(@as(usize, 200), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);
