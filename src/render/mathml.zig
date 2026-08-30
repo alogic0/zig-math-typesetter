@@ -134,8 +134,16 @@ const Context = struct {
                 try context.renderFence(fence.right);
                 try context.writer.writeAll("</mrow>");
             },
-            .table => |table| try context.renderTable(table),
-            .table_row => |row| try context.renderTableRow(row, false),
+            .table => |table| try context.renderTable(table, null),
+            .array => |array| {
+                const table = switch (context.document.node(array.table).?.data) {
+                    .table => |value| value,
+                    else => unreachable,
+                };
+                try context.renderTable(table, array.columns);
+            },
+            .table_row => |row| try context.renderTableRow(row, null, null),
+            .column_alignment => unreachable,
             .spacing => |spacing| try context.writer.print(
                 "<mspace width=\"{s}\"/>",
                 .{spacingWidth(spacing)},
@@ -187,8 +195,13 @@ const Context = struct {
         try context.writer.print("</{s}>", .{tag});
     }
 
-    fn renderTable(context: Context, table: normalize.Table) Writer.Error!void {
+    fn renderTable(
+        context: Context,
+        table: normalize.Table,
+        array_columns: ?normalize.ChildRange,
+    ) Writer.Error!void {
         const delimiters: struct { left: ?[]const u8, right: ?[]const u8 } = switch (table.kind) {
+            .array => .{ .left = null, .right = null },
             .matrix => .{ .left = null, .right = null },
             .parenthesized_matrix => .{ .left = "(", .right = ")" },
             .bracketed_matrix => .{ .left = "[", .right = "]" },
@@ -217,7 +230,8 @@ const Context = struct {
                     .table_row => |value| value,
                     else => unreachable,
                 },
-                table.kind == .aligned or table.kind == .aligned_at,
+                table,
+                array_columns,
             );
         }
         try context.writer.writeAll("</mtable>");
@@ -232,14 +246,26 @@ const Context = struct {
     fn renderTableRow(
         context: Context,
         row: normalize.TableRow,
-        aligned: bool,
+        table: ?normalize.Table,
+        array_columns: ?normalize.ChildRange,
     ) Writer.Error!void {
         try context.writer.writeAll("<mtr>");
         for (context.document.children(row.cells) orelse unreachable, 0..) |cell, column| {
-            if (aligned) {
+            const alignment: ?ast.ColumnAlignment = if (table) |value| switch (value.kind) {
+                .aligned, .aligned_at => if (column % 2 == 0) .right else .left,
+                .array => array_alignment: {
+                    const columns = context.document.children(array_columns.?) orelse unreachable;
+                    break :array_alignment switch (context.document.node(columns[column]).?.data) {
+                        .column_alignment => |item| item,
+                        else => unreachable,
+                    };
+                },
+                else => null,
+            } else null;
+            if (alignment != null and alignment.? != .center) {
                 try context.writer.print(
                     "<mtd columnalign=\"{s}\">",
-                    .{if (column % 2 == 0) "right" else "left"},
+                    .{@tagName(alignment.?)},
                 );
             } else {
                 try context.writer.writeAll("<mtd>");
@@ -1104,6 +1130,32 @@ test "renders alignedat with declared alternating column pairs" {
         output,
         "<mtd columnalign=\"left\">",
     ));
+}
+
+test "renders array columns with validated fixed alignment" {
+    const source = "\\begin{array}{lcr}a&b&c\\end{array}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow><mtable><mtr>" ++
+            "<mtd columnalign=\"left\"><mrow><mi>a</mi></mrow></mtd>" ++
+            "<mtd><mrow><mi>b</mi></mrow></mtd>" ++
+            "<mtd columnalign=\"right\"><mrow><mi>c</mi></mrow></mtd>" ++
+            "</mtr></mtable></mrow></math>",
+        output,
+    );
 }
 
 test "propagates writer failure" {

@@ -84,6 +84,11 @@ pub const Table = struct {
     kind: ast.TableKind,
 };
 
+pub const Array = struct {
+    table: NodeIndex,
+    columns: ChildRange,
+};
+
 pub const TableRow = struct {
     cells: ChildRange,
 };
@@ -107,7 +112,9 @@ pub const Data = union(enum) {
     underset: Annotation,
     fence: Fence,
     table: Table,
+    array: Array,
     table_row: TableRow,
+    column_alignment: ast.ColumnAlignment,
     spacing: command_registry.Spacing,
     symbol: command_registry.Symbol,
     named_operator: command_registry.NamedOperator,
@@ -323,7 +330,13 @@ const Normalizer = struct {
                 } },
             }),
             .table => |table| normalizer.normalizeTable(parsed_node.span, table, style),
+            .array => |array| normalizer.normalizeArray(parsed_node.span, array, style),
             .table_row => |row| normalizer.normalizeTableRow(parsed_node.span, row, style),
+            .column_alignment => |alignment| normalizer.addLeaf(
+                parsed_node.span,
+                style,
+                .{ .column_alignment = alignment },
+            ),
             .spacing => |spacing| normalizer.addLeaf(parsed_node.span, style, .{ .spacing = spacing }),
             .symbol => |symbol| normalizer.addLeaf(parsed_node.span, style, .{ .symbol = symbol }),
             .named_operator => |operator| normalizer.addLeaf(
@@ -391,6 +404,39 @@ const Normalizer = struct {
                 .kind = parsed_table.kind,
             } },
         });
+    }
+
+    fn normalizeArray(
+        normalizer: *Normalizer,
+        span: Span,
+        parsed_array: ast.Array,
+        style: Style,
+    ) Allocator.Error!NodeIndex {
+        return normalizer.addNode(.{
+            .span = span,
+            .style = style,
+            .data = .{ .array = .{
+                .table = try normalizer.normalizeNode(parsed_array.table, style),
+                .columns = try normalizer.normalizeMetadataRange(parsed_array.columns, style),
+            } },
+        });
+    }
+
+    fn normalizeMetadataRange(
+        normalizer: *Normalizer,
+        parsed_range: ast.ChildRange,
+        style: Style,
+    ) Allocator.Error!ChildRange {
+        const parsed_children = normalizer.parsed_tree.children(parsed_range).?;
+        var children: ArrayList(NodeIndex) = .empty;
+        defer children.deinit(normalizer.allocator);
+        for (parsed_children) |child| {
+            try children.append(normalizer.allocator, try normalizer.normalizeNode(child, style));
+        }
+        const start: u32 = @intCast(normalizer.child_indices.items.len);
+        const len: u32 = @intCast(children.items.len);
+        try normalizer.child_indices.appendSlice(normalizer.allocator, children.items);
+        return .{ .start = start, .len = len };
     }
 
     fn normalizeTableRow(

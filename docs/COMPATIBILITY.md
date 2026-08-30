@@ -3,7 +3,7 @@
 ## Profile
 
 Version 0.4.0 extends the default `core` profile with the documented scoped
-mathematical alphabets. The optional cumulative `ams` profile additionally enables the documented matrix,
+mathematical alphabets. The optional cumulative `ams` profile additionally enables the documented array, matrix,
 cases, aligned, `alignedat`, `gathered`, and `smallmatrix` environments. The complete,
 case-sensitive surface is
 [Supported commands](SUPPORTED_COMMANDS.md). A construct is supported only when
@@ -19,8 +19,7 @@ network, font, or DOM behavior.
 
 - definition commands inside expressions, mutable definitions, and
   process-global macro state;
-- generic arrays with source-defined column specifications and other unlisted
-  environments;
+- array column forms beyond `l`, `c`, and `r`, and other unlisted environments;
 - equation numbering and cross-references;
 - unlisted style commands, size commands, color commands, and class commands;
 - URLs, images, arbitrary HTML, SVG, CSS, and event attributes;

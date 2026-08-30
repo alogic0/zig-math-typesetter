@@ -253,8 +253,14 @@ const Parser = struct {
         const opening_name = try parser.parseEnvironmentName();
         const table_kind = tableKindForEnvironment(opening_name.value) orelse
             return parser.fail(.unknown_environment, opening_name.span);
-        const aligned_at_columns: ?usize = if (table_kind == .aligned_at)
+        const columns = if (table_kind == .array)
+            try parser.parseArrayColumns(depth)
+        else
+            null;
+        const expected_columns: ?usize = if (table_kind == .aligned_at)
             @as(usize, try parser.parseAlignedAtPairCount()) * 2
+        else if (columns) |range|
+            @intCast(range.len)
         else
             null;
 
@@ -290,8 +296,8 @@ const Parser = struct {
                     continue;
                 }
 
-                if (aligned_at_columns) |expected_columns| {
-                    if (cells.items.len != expected_columns) {
+                if (expected_columns) |expected| {
+                    if (cells.items.len != expected) {
                         return parser.fail(.unexpected_token, delimiter.span);
                     }
                 }
@@ -325,7 +331,7 @@ const Parser = struct {
         const rows_start: u32 = @intCast(parser.child_indices.items.len);
         const rows_len: u32 = @intCast(rows.items.len);
         try parser.child_indices.appendSlice(parser.allocator, rows.items);
-        return parser.addNode(.{
+        const table = try parser.addNode(.{
             .span = .{
                 .start = command_token.span.start,
                 .end = closing_name.closing_span.end,
@@ -335,6 +341,13 @@ const Parser = struct {
                 .kind = table_kind,
             } },
         });
+        if (columns) |array_columns| {
+            return parser.addNode(.{
+                .span = parser.nodeSpan(table),
+                .data = .{ .array = .{ .table = table, .columns = array_columns } },
+            });
+        }
+        return table;
     }
 
     fn parseEnvironmentName(parser: *Parser) ParseError!ParsedEnvironmentName {
@@ -394,6 +407,56 @@ const Parser = struct {
         if (closing.kind != .close_group) return parser.fail(.unexpected_token, closing.span);
         parser.cursor += 1;
         return count;
+    }
+
+    fn parseArrayColumns(parser: *Parser, depth: u16) ParseError!ast.ChildRange {
+        parser.skipIgnored();
+        const opening = parser.current();
+        if (opening.kind != .open_group) return parser.fail(.missing_argument, opening.span);
+        if (depth >= parser.limits.max_nesting_depth) {
+            return parser.fail(.nesting_too_deep, opening.span);
+        }
+        parser.cursor += 1;
+
+        var columns: ArrayList(NodeIndex) = .empty;
+        defer columns.deinit(parser.allocator);
+        var column_count = Counter.init(parser.limits.max_matrix_columns);
+        while (true) {
+            parser.skipIgnored();
+            const current_token = parser.current();
+            if (current_token.kind == .end_of_input) {
+                return parser.fail(.unclosed_group, opening.span);
+            }
+            if (current_token.kind == .close_group) {
+                if (columns.items.len == 0) {
+                    return parser.fail(.missing_argument, current_token.span);
+                }
+                parser.cursor += 1;
+                break;
+            }
+            if (current_token.kind != .identifier) {
+                return parser.fail(.unexpected_token, current_token.span);
+            }
+            const alignment: ast.ColumnAlignment = switch (current_token.lexeme(parser.source).?[0]) {
+                'l' => .left,
+                'c' => .center,
+                'r' => .right,
+                else => return parser.fail(.unexpected_token, current_token.span),
+            };
+            column_count.consume(1) catch {
+                return parser.fail(.too_many_matrix_columns, current_token.span);
+            };
+            try columns.append(parser.allocator, try parser.addNode(.{
+                .span = current_token.span,
+                .data = .{ .column_alignment = alignment },
+            }));
+            parser.cursor += 1;
+        }
+
+        const start: u32 = @intCast(parser.child_indices.items.len);
+        const len: u32 = @intCast(columns.items.len);
+        try parser.child_indices.appendSlice(parser.allocator, columns.items);
+        return .{ .start = start, .len = len };
     }
 
     fn parseCommand(parser: *Parser, depth: u16) ParseError!NodeIndex {
@@ -1034,6 +1097,7 @@ const Parser = struct {
 };
 
 fn tableKindForEnvironment(name: []const u8) ?ast.TableKind {
+    if (std.mem.eql(u8, name, "array")) return .array;
     if (std.mem.eql(u8, name, "matrix")) return .matrix;
     if (std.mem.eql(u8, name, "pmatrix")) return .parenthesized_matrix;
     if (std.mem.eql(u8, name, "bmatrix")) return .bracketed_matrix;
@@ -2462,6 +2526,74 @@ test "AMS profile validates alignedat pair counts" {
         std.testing.allocator,
         "\\begin{alignedat}{2}a&=b&c&=d\\end{alignedat}",
         .{ .max_matrix_columns = 3 },
+        .ams,
+    );
+    defer bounded.deinit();
+    try std.testing.expectEqual(
+        DiagnosticCode.too_many_matrix_columns,
+        switch (bounded) {
+            .diagnostic => |failure| failure.code,
+            .document => return error.ExpectedDiagnostic,
+        },
+    );
+}
+
+test "AMS profile parses bounded array column specifications" {
+    var result = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{array}{lcr}a&b&c\\\\d&e&f\\end{array}",
+        .{},
+        .ams,
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const array = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .array => |value| value,
+        else => return error.ExpectedArray,
+    };
+    const columns = tree.children(array.columns).?;
+    try std.testing.expectEqual(@as(usize, 3), columns.len);
+    try std.testing.expectEqual(ast.ColumnAlignment.left, switch (tree.node(columns[0]).?.data) {
+        .column_alignment => |value| value,
+        else => return error.ExpectedColumnAlignment,
+    });
+    try std.testing.expectEqual(ast.ColumnAlignment.center, switch (tree.node(columns[1]).?.data) {
+        .column_alignment => |value| value,
+        else => return error.ExpectedColumnAlignment,
+    });
+    try std.testing.expectEqual(ast.ColumnAlignment.right, switch (tree.node(columns[2]).?.data) {
+        .column_alignment => |value| value,
+        else => return error.ExpectedColumnAlignment,
+    });
+    const table = switch (tree.node(array.table).?.data) {
+        .table => |value| value,
+        else => return error.ExpectedTable,
+    };
+    try std.testing.expectEqual(ast.TableKind.array, table.kind);
+    for (tree.children(table.rows).?) |row| {
+        try std.testing.expectEqual(@as(usize, 3), tree.tableCells(row).?.len);
+    }
+
+    const invalid_cases = [_][]const u8{
+        "\\begin{array}x\\end{array}",
+        "\\begin{array}{}x\\end{array}",
+        "\\begin{array}{lx}a&b\\end{array}",
+        "\\begin{array}{lc}a\\end{array}",
+    };
+    for (invalid_cases) |source| {
+        var invalid = try parseAllocWithProfile(std.testing.allocator, source, .{}, .ams);
+        defer invalid.deinit();
+        try std.testing.expect(switch (invalid) {
+            .diagnostic => true,
+            .document => false,
+        });
+    }
+
+    var bounded = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{array}{lc}a&b\\end{array}",
+        .{ .max_matrix_columns = 1 },
         .ams,
     );
     defer bounded.deinit();

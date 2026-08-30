@@ -7,6 +7,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Generic bounded `array` rows with validated `l`, `c`, and `r` column
+  specifications.
 - Bounded `alignedat` rows with a required positive alignment-pair count.
 - A bounded one-column `gathered` environment for centered display rows.
 - Scoped semantic support for `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`,

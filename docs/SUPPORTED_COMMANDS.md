@@ -448,6 +448,12 @@ spellings are not retained in the AST.
 
 ## AMS matrix environments
 
+`array` requires a non-empty column specification containing only `l`, `c`,
+and `r`, as in `\begin{array}{lcr}...`. Every row must have exactly the
+declared number of cells. Column specifications and actual rows share the
+`max_matrix_columns` bound. Left and right columns use compiled
+`columnalign` values; centered columns use MathML's fixed default behavior.
+
 With `profile = .ams`, `\begin{matrix} ... \end{matrix}` parses `&` as a cell
 separator and `\\` as a row separator. Cells contain normal expressions and
 may be empty. Matrix rows and columns are bounded independently by

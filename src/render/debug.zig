@@ -190,9 +190,29 @@ const Context = struct {
                 const rows = context.tree.children(table.rows) orelse unreachable;
                 try context.renderBranch(@tagName(table.kind), node.span, rows, depth);
             },
+            .array => |array| {
+                try context.indent(depth);
+                try context.writer.print("(array {}..{}\n", .{ node.span.start, node.span.end });
+                for (context.tree.children(array.columns) orelse unreachable) |column| {
+                    try context.renderNode(column, depth + 1);
+                    try context.writer.writeByte('\n');
+                }
+                try context.renderNode(array.table, depth + 1);
+                try context.writer.writeByte('\n');
+                try context.indent(depth);
+                try context.writer.writeByte(')');
+            },
             .table_row => |row| {
                 const cells = context.tree.children(row.cells) orelse unreachable;
                 try context.renderBranch("table-row", node.span, cells, depth);
+            },
+            .column_alignment => |alignment| {
+                try context.indent(depth);
+                try context.writer.print("(column-alignment {}..{} {t})", .{
+                    node.span.start,
+                    node.span.end,
+                    alignment,
+                });
             },
             .spacing => |spacing| {
                 try context.indent(depth);

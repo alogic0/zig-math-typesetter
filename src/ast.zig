@@ -105,6 +105,7 @@ pub const Fence = struct {
 /// rows and cells independently of delimiters so normalization and output
 /// backends do not need to reinterpret environment names.
 pub const TableKind = enum {
+    array,
     matrix,
     parenthesized_matrix,
     bracketed_matrix,
@@ -119,9 +120,20 @@ pub const TableKind = enum {
     small_matrix,
 };
 
+pub const ColumnAlignment = enum {
+    left,
+    center,
+    right,
+};
+
 pub const Table = struct {
     rows: ChildRange,
     kind: TableKind,
+};
+
+pub const Array = struct {
+    table: NodeIndex,
+    columns: ChildRange,
 };
 
 pub const TableRow = struct {
@@ -152,7 +164,9 @@ pub const Data = union(enum) {
     underset: Annotation,
     fence: Fence,
     table: Table,
+    array: Array,
     table_row: TableRow,
+    column_alignment: ColumnAlignment,
     spacing: Spacing,
     symbol: Symbol,
     named_operator: NamedOperator,
