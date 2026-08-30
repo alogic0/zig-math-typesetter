@@ -18,12 +18,14 @@ export fn mathTypesetterDebugOutputLength() u32 {
                 .{ .display_mode = .display_math },
             ) catch return 0;
             defer normalized.deinit();
-            const debug_output = internal.debug.renderAlloc(
+            const mathml_output = internal.mathml.renderAlloc(
                 std.heap.wasm_allocator,
                 &value,
+                &normalized,
+                .{ .display_mode = .display_math },
             ) catch return 0;
-            defer std.heap.wasm_allocator.free(debug_output);
-            break :output @intCast(debug_output.len + normalized.nodeCount());
+            defer std.heap.wasm_allocator.free(mathml_output);
+            break :output @intCast(mathml_output.len + normalized.nodeCount());
         },
         .diagnostic => 0,
     };

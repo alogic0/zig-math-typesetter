@@ -299,6 +299,20 @@ MathML subset to `std.Io.Writer` and escapes every text token.
 It must never emit scriptable attributes, URLs, embedded HTML, embedded SVG,
 `annotation-xml`, or caller-controlled tag and attribute names.
 
+The implemented backend writes one compact `<math class="zig-math"
+display="inline|block">` tree to `std.Io.Writer`. Rows, token roles, scripts,
+display limits, fractions, square and indexed roots, text, line accents,
+annotations, fences, and spacing all map from normalized semantics without
+reinterpreting TeX commands.
+
+Every source-derived identifier, number, operator, punctuation, and text byte
+is XML-escaped. Symbol scalars and fence characters come only from compile-time
+tables. `mspace` widths come from a fixed mapping of semantic spacing enums.
+`render` preserves `WriteFailed`; `renderAlloc` returns caller-owned bytes and
+maps allocation-backed writer failure to `OutOfMemory`. Exact-output, escaping,
+writer-failure, allocation-failure, and freestanding-Wasm tests cover the
+backend.
+
 ### `src/render/debug.zig`
 
 Emits a deterministic textual tree for unit tests, parser debugging, and review

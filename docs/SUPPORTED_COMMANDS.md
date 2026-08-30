@@ -7,8 +7,21 @@ sequences listed below; an unlisted control sequence returns `unknown_command`. 
 entries dispatch either a semantic symbol or a structured parser action.
 Aliases map to one semantic symbol before any output backend runs.
 
-The Unicode column records the registry's semantic scalar for future output
-backends. MathML rendering is not implemented yet.
+The Unicode column records the registry's semantic scalar. The MathML backend
+uses this scalar rather than copying command spellings into output.
+
+## MathML output contract
+
+The internal renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
+`mspace`, `mfrac`, `msqrt`, `mroot`, `msub`, `msup`, `msubsup`, `munder`,
+`mover`, and `munderover`. Root attributes are fixed to `class="zig-math"` and
+`display="inline|block"`. The only descendant attribute is a renderer-selected
+`width` on `mspace`, drawn from `-0.1667em`, `0.1667em`, `0.2222em`, `0.2778em`,
+`0.3333em`, `1em`, or `2em`.
+
+All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
+quotes. Element names, attribute names, symbol scalars, fence characters, and
+spacing widths are selected exclusively by compiled renderer code.
 
 ## Core symbol commands
 

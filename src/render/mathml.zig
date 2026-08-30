@@ -1,1 +1,312 @@
-//! Presentation MathML output backend.
+//! Safe deterministic Presentation MathML output backend.
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Writer = std.Io.Writer;
+const ast = @import("../ast.zig");
+const command_registry = @import("../command_registry.zig");
+const normalize = @import("../normalize.zig");
+const options_module = @import("../options.zig");
+const parser = @import("../parser.zig");
+
+const Context = struct {
+    source: []const u8,
+    document: *const normalize.Document,
+    writer: *Writer,
+
+    fn renderNode(context: Context, index: normalize.NodeIndex) Writer.Error!void {
+        const node = context.document.node(index) orelse unreachable;
+        switch (node.data) {
+            .row => {
+                try context.writer.writeAll("<mrow>");
+                for (context.document.rowChildren(index) orelse unreachable) |child| {
+                    try context.renderNode(child);
+                }
+                try context.writer.writeAll("</mrow>");
+            },
+            .scripts => |scripts| try context.renderScripts(scripts),
+            .fraction => |fraction| {
+                try context.writer.writeAll("<mfrac>");
+                try context.renderNode(fraction.numerator);
+                try context.renderNode(fraction.denominator);
+                try context.writer.writeAll("</mfrac>");
+            },
+            .root => |root| {
+                if (root.index) |root_index| {
+                    try context.writer.writeAll("<mroot>");
+                    try context.renderNode(root.radicand);
+                    try context.renderNode(root_index);
+                    try context.writer.writeAll("</mroot>");
+                } else {
+                    try context.writer.writeAll("<msqrt>");
+                    try context.renderNode(root.radicand);
+                    try context.writer.writeAll("</msqrt>");
+                }
+            },
+            .text => |content_span| {
+                try context.writer.writeAll("<mtext>");
+                try writeEscaped(context.writer, sourceSlice(context.source, content_span));
+                try context.writer.writeAll("</mtext>");
+            },
+            .overline => |body| {
+                try context.writer.writeAll("<mover>");
+                try context.renderNode(body);
+                try context.writer.writeAll("<mo>¯</mo></mover>");
+            },
+            .underline => |body| {
+                try context.writer.writeAll("<munder>");
+                try context.renderNode(body);
+                try context.writer.writeAll("<mo>_</mo></munder>");
+            },
+            .overset => |annotation| {
+                try context.writer.writeAll("<mover>");
+                try context.renderNode(annotation.base);
+                try context.renderNode(annotation.annotation);
+                try context.writer.writeAll("</mover>");
+            },
+            .underset => |annotation| {
+                try context.writer.writeAll("<munder>");
+                try context.renderNode(annotation.base);
+                try context.renderNode(annotation.annotation);
+                try context.writer.writeAll("</munder>");
+            },
+            .fence => |fence| {
+                try context.writer.writeAll("<mrow>");
+                try context.renderFence(fence.left);
+                try context.renderNode(fence.body);
+                try context.renderFence(fence.right);
+                try context.writer.writeAll("</mrow>");
+            },
+            .spacing => |spacing| try context.writer.print(
+                "<mspace width=\"{s}\"/>",
+                .{spacingWidth(spacing)},
+            ),
+            .symbol => |symbol| {
+                const info = command_registry.lookupSymbol(symbol);
+                const element = switch (info.role) {
+                    .identifier => "mi",
+                    .operator => "mo",
+                };
+                try context.writer.print("<{s}>", .{element});
+                var scalar_bytes: [4]u8 = undefined;
+                const scalar_len = std.unicode.utf8Encode(info.scalar, &scalar_bytes) catch unreachable;
+                try writeEscaped(context.writer, scalar_bytes[0..scalar_len]);
+                try context.writer.print("</{s}>", .{element});
+            },
+            .identifier => try context.renderSourceLeaf("mi", node.span),
+            .number => try context.renderSourceLeaf("mn", node.span),
+            .operator, .punctuation => try context.renderSourceLeaf("mo", node.span),
+        }
+    }
+
+    fn renderScripts(context: Context, scripts: normalize.Scripts) Writer.Error!void {
+        const has_subscript = scripts.subscript != null;
+        const has_superscript = scripts.superscript != null;
+        const tag = switch (scripts.placement) {
+            .side => if (has_subscript and has_superscript)
+                "msubsup"
+            else if (has_subscript)
+                "msub"
+            else
+                "msup",
+            .limits => if (has_subscript and has_superscript)
+                "munderover"
+            else if (has_subscript)
+                "munder"
+            else
+                "mover",
+        };
+        try context.writer.print("<{s}>", .{tag});
+        try context.renderNode(scripts.base);
+        if (scripts.subscript) |subscript| try context.renderNode(subscript);
+        if (scripts.superscript) |superscript| try context.renderNode(superscript);
+        try context.writer.print("</{s}>", .{tag});
+    }
+
+    fn renderFence(context: Context, delimiter: ast.FenceDelimiter) Writer.Error!void {
+        const bytes = switch (delimiter) {
+            .left_parenthesis => "(",
+            .right_parenthesis => ")",
+            .left_bracket => "[",
+            .right_bracket => "]",
+            .left_brace => "{",
+            .right_brace => "}",
+            .vertical_bar => "|",
+            .invisible => return,
+        };
+        try context.writer.writeAll("<mo>");
+        try writeEscaped(context.writer, bytes);
+        try context.writer.writeAll("</mo>");
+    }
+
+    fn renderSourceLeaf(context: Context, element: []const u8, span: @import("../diagnostic.zig").Span) Writer.Error!void {
+        try context.writer.print("<{s}>", .{element});
+        try writeEscaped(context.writer, sourceSlice(context.source, span));
+        try context.writer.print("</{s}>", .{element});
+    }
+};
+
+/// Writes one complete MathML expression. All source-derived bytes are escaped.
+pub fn render(
+    parsed: *const parser.ParsedDocument,
+    normalized: *const normalize.Document,
+    options: options_module.Options,
+    writer: *Writer,
+) Writer.Error!void {
+    const display = switch (options.display_mode) {
+        .inline_math => "inline",
+        .display_math => "block",
+    };
+    try writer.print("<math class=\"zig-math\" display=\"{s}\">", .{display});
+    const context: Context = .{
+        .source = parsed.source(),
+        .document = normalized,
+        .writer = writer,
+    };
+    try context.renderNode(normalized.root());
+    try writer.writeAll("</math>");
+}
+
+pub fn renderAlloc(
+    allocator: Allocator,
+    parsed: *const parser.ParsedDocument,
+    normalized: *const normalize.Document,
+    options: options_module.Options,
+) Allocator.Error![]u8 {
+    var output: Writer.Allocating = .init(allocator);
+    defer output.deinit();
+    render(parsed, normalized, options, &output.writer) catch return error.OutOfMemory;
+    return output.toOwnedSlice();
+}
+
+fn sourceSlice(source: []const u8, span: @import("../diagnostic.zig").Span) []const u8 {
+    return source[@intCast(span.start)..@intCast(span.end)];
+}
+
+fn writeEscaped(writer: *Writer, bytes: []const u8) Writer.Error!void {
+    var start: usize = 0;
+    for (bytes, 0..) |byte, index| {
+        const replacement: ?[]const u8 = switch (byte) {
+            '&' => "&amp;",
+            '<' => "&lt;",
+            '>' => "&gt;",
+            '"' => "&quot;",
+            '\'' => "&apos;",
+            else => null,
+        };
+        if (replacement) |escaped| {
+            try writer.writeAll(bytes[start..index]);
+            try writer.writeAll(escaped);
+            start = index + 1;
+        }
+    }
+    try writer.writeAll(bytes[start..]);
+}
+
+fn spacingWidth(spacing: command_registry.Spacing) []const u8 {
+    return switch (spacing) {
+        .negative_thin => "-0.1667em",
+        .thin => "0.1667em",
+        .medium => "0.2222em",
+        .thick => "0.2778em",
+        .interword => "0.3333em",
+        .quad => "1em",
+        .double_quad => "2em",
+    };
+}
+
+fn expectParsed(result: parser.Result) !parser.ParsedDocument {
+    return switch (result) {
+        .document => |parsed| parsed,
+        .diagnostic => error.UnexpectedDiagnostic,
+    };
+}
+
+test "renders core structures and escapes source content" {
+    const source = "\\frac{x_1}{\\sqrt[3]{\\alpha}}+\\text{a<&\"'}";
+    var parse_result = try parser.parseAlloc(std.testing.allocator, source, .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow>" ++
+            "<mfrac><mrow><msub><mi>x</mi><mn>1</mn></msub></mrow>" ++
+            "<mrow><mroot><mrow><mi>α</mi></mrow><mrow><mn>3</mn></mrow></mroot></mrow></mfrac>" ++
+            "<mo>+</mo><mtext>a&lt;&amp;&quot;&apos;</mtext></mrow></math>",
+        output,
+    );
+}
+
+test "renders display limits and integral side scripts" {
+    var parse_result = try parser.parseAlloc(std.testing.allocator, "\\sum_i^n+\\int_0^1", .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .display_mode = .display_math };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"block\"><mrow>" ++
+            "<munderover><mo>∑</mo><mi>i</mi><mi>n</mi></munderover><mo>+</mo>" ++
+            "<msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup></mrow></math>",
+        output,
+    );
+}
+
+test "renders fences accents annotations and spacing" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\left(\\overline{x}\\;\\underset{i}{y}\\right]",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow><mrow><mo>(</mo><mrow>" ++
+            "<mover><mrow><mi>x</mi></mrow><mo>¯</mo></mover>" ++
+            "<mspace width=\"0.2778em\"/>" ++
+            "<munder><mrow><mi>y</mi></mrow><mrow><mi>i</mi></mrow></munder>" ++
+            "</mrow><mo>]</mo></mrow></mrow></math>",
+        output,
+    );
+}
+
+test "propagates writer failure" {
+    var parse_result = try parser.parseAlloc(std.testing.allocator, "x+1", .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    var buffer: [12]u8 = undefined;
+    var writer: Writer = .fixed(&buffer);
+    try std.testing.expectError(error.WriteFailed, render(&parsed, &normalized, .{}, &writer));
+}
+
+fn exerciseRenderAllocationFailures(allocator: Allocator) !void {
+    var parse_result = try parser.parseAlloc(std.testing.allocator, "\\frac{\\alpha_i}{\\sqrt{x}}", .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(allocator, &parsed, &normalized, .{});
+    defer allocator.free(output);
+}
+
+test "allocated MathML rendering cleans up every allocation failure" {
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseRenderAllocationFailures,
+        .{},
+    );
+}

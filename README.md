@@ -22,7 +22,9 @@ annotations are represented semantically. `\left` and `\right` provide bounded,
 nested pairing for the documented basic fence set. Seven explicit spacing
 commands carry exact eighteenth-em widths. An owned normalization pass now
 removes brace wrappers, propagates math styles, and resolves large-operator
-limit placement. Formula rendering is not implemented yet.
+limit placement. The internal MathML backend renders the complete implemented
+syntax as a safe, escaped Presentation MathML subset. Public one-shot and staged
+rendering APIs are the next layer.
 
 ## Documents
 

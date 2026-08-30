@@ -8,8 +8,8 @@ and semantic parsing for rows, groups, leaf atoms, superscripts, and subscripts.
 An initial compile-time symbol-command registry and deterministic debug-tree
 backend are implemented. Typed registry actions and the first structured
 commands, `\frac`, `\sqrt` with optional indices, and flat verbatim `\text`, are
-implemented. Backend-neutral normalization is implemented; MathML typesetting
-is not implemented yet.
+implemented. Backend-neutral normalization and the internal safe Presentation
+MathML backend are implemented; public rendering APIs remain internal for now.
 
 ## Objective
 
@@ -199,10 +199,10 @@ diagnostic; they are never copied into markup.
 
 ## MathML backend
 
-The initial backend may emit:
+The implemented backend may emit:
 
 ```text
-math mrow mi mn mo mtext
+math mrow mi mn mo mtext mspace
 mfrac msqrt mroot
 msub msup msubsup
 munder mover munderover
@@ -211,14 +211,15 @@ munder mover munderover
 Add `mtable`, `mtr`, and `mtd` only with array support. Do not emit `semantics`,
 `annotation`, `annotation-xml`, `maction`, embedded HTML, or embedded SVG.
 
-Initially allow only these attributes:
+Allow only these attributes:
 
-- `class="zig-math"` on the root `<math>` element; and
-- `display="inline|block"` on the root `<math>` element.
+- `class="zig-math"` on the root `<math>` element;
+- `display="inline|block"` on the root `<math>` element; and
+- a renderer-selected `width` from the documented fixed allowlist on `mspace`.
 
-Descendant elements should not require attributes in the first release. If an
-attribute later becomes necessary, add it to the package output contract and
-host sanitizer guidance in the same change.
+No other descendant attributes are emitted. If another attribute later becomes
+necessary, add it to the package output contract and host sanitizer guidance in
+the same change.
 
 Escape all expression-derived text, including text produced after command
 lookup. Element names and attribute names must always be fixed renderer code,
@@ -409,8 +410,10 @@ expressions return source-spanned diagnostics.
 
 Progress: the owned normalized tree, parser-group removal, display/text/script
 style propagation, fraction and root child styles, annotation styles, and
-large-operator limit placement are implemented. The MathML backend and public
-rendering APIs remain.
+large-operator limit placement are implemented. The deterministic MathML
+backend renders the complete normalized node set, escapes all source-derived
+content, propagates writer failures, and has exhaustive allocating-renderer
+failure coverage. Public rendering APIs remain.
 
 - Resolve inline/display style, scripts, operator classes, and large-operator
   limits.
