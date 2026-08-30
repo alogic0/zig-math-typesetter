@@ -68,6 +68,23 @@ const Context = struct {
                 try context.writer.printStringEscaped(sourceSlice(context.source, content_span));
                 try context.writer.writeByte(')');
             },
+            .accent => |accent| {
+                try context.indent(depth);
+                try context.writer.print("(accent {}..{} {t} ", .{
+                    node.span.start,
+                    node.span.end,
+                    accent.kind,
+                });
+                const accent_info = command_registry.lookupAccent(accent.kind);
+                var scalar_bytes: [4]u8 = undefined;
+                const scalar_len = std.unicode.utf8Encode(accent_info.scalar, &scalar_bytes) catch unreachable;
+                try context.writer.printStringEscaped(scalar_bytes[0..scalar_len]);
+                try context.writer.writeByte('\n');
+                try context.renderNode(accent.body, depth + 1);
+                try context.writer.writeByte('\n');
+                try context.indent(depth);
+                try context.writer.writeByte(')');
+            },
             .overline => |body| {
                 const children = [_]NodeIndex{body};
                 try context.renderBranch("overline", node.span, &children, depth);
@@ -122,6 +139,17 @@ const Context = struct {
                     try context.writer.print(" {t}", .{symbol_info.limit_behavior});
                 }
                 try context.writer.writeByte(')');
+            },
+            .named_operator => |operator| {
+                const operator_info = command_registry.lookupNamedOperator(operator);
+                try context.indent(depth);
+                try context.writer.print("(named-operator {}..{} {t} ", .{
+                    node.span.start,
+                    node.span.end,
+                    operator,
+                });
+                try context.writer.printStringEscaped(operator_info.text);
+                try context.writer.print(" {t})", .{operator_info.limit_behavior});
             },
             .identifier => try context.renderLeaf("identifier", node, depth),
             .number => try context.renderLeaf("number", node, depth),
@@ -420,6 +448,32 @@ test "renders spacing kind and exact units" {
         \\  (identifier 3..4 "y")
         \\  (spacing 4..9 quad 18)
         \\  (identifier 10..11 "z")
+        \\)
+        \\
+    , output);
+}
+
+test "renders accent and named operator metadata" {
+    var result = try parser.parseAlloc(std.testing.allocator, "\\hat{\\xi}+\\lim_i", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..16
+        \\  (accent 0..9 hat "^"
+        \\    (group 4..9
+        \\      (row 5..8
+        \\        (symbol 5..8 xi "\xce\xbe" identifier ordinary)
+        \\      )
+        \\    )
+        \\  )
+        \\  (operator 9..10 "+")
+        \\  (subscript 10..16
+        \\    (named-operator 10..14 lim "lim" display_limits)
+        \\    (identifier 15..16 "i")
+        \\  )
         \\)
         \\
     , output);

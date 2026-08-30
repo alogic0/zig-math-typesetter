@@ -4,7 +4,7 @@
 
 Command names are exact and case-sensitive. The parser accepts only the control
 sequences listed below; an unlisted control sequence returns `unknown_command`. Registry
-entries dispatch either a semantic symbol or a structured parser action.
+entries dispatch a semantic symbol, named operator, or structured parser action.
 Aliases map to one semantic symbol before any output backend runs.
 
 The Unicode column records the registry's semantic scalar. The MathML backend
@@ -32,13 +32,23 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\gamma` | γ | identifier | ordinary |
 | `\delta` | δ | identifier | ordinary |
 | `\epsilon` | ε | identifier | ordinary |
+| `\zeta` | ζ | identifier | ordinary |
+| `\eta` | η | identifier | ordinary |
 | `\theta` | θ | identifier | ordinary |
+| `\iota` | ι | identifier | ordinary |
+| `\kappa` | κ | identifier | ordinary |
 | `\lambda` | λ | identifier | ordinary |
 | `\mu` | μ | identifier | ordinary |
+| `\nu` | ν | identifier | ordinary |
+| `\xi` | ξ | identifier | ordinary |
 | `\pi` | π | identifier | ordinary |
 | `\rho` | ρ | identifier | ordinary |
 | `\sigma` | σ | identifier | ordinary |
+| `\tau` | τ | identifier | ordinary |
+| `\upsilon` | υ | identifier | ordinary |
 | `\phi` | φ | identifier | ordinary |
+| `\chi` | χ | identifier | ordinary |
+| `\psi` | ψ | identifier | ordinary |
 | `\omega` | ω | identifier | ordinary |
 | `\pm` | ± | operator | binary |
 | `\times` | × | operator | binary |
@@ -51,6 +61,8 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\neq` | ≠ | operator | relation |
 | `\varepsilon` | ϵ | identifier | ordinary |
 | `\vartheta` | ϑ | identifier | ordinary |
+| `\varkappa` | ϰ | identifier | ordinary |
+| `\varpi` | ϖ | identifier | ordinary |
 | `\varphi` | ϕ | identifier | ordinary |
 | `\varrho` | ϱ | identifier | ordinary |
 | `\varsigma` | ς | identifier | ordinary |
@@ -60,7 +72,10 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\Lambda` | Λ | identifier | ordinary |
 | `\Pi` | Π | identifier | ordinary |
 | `\Sigma` | Σ | identifier | ordinary |
+| `\Xi` | Ξ | identifier | ordinary |
+| `\Upsilon` | Υ | identifier | ordinary |
 | `\Phi` | Φ | identifier | ordinary |
+| `\Psi` | Ψ | identifier | ordinary |
 | `\Omega` | Ω | identifier | ordinary |
 | `\leftarrow` | ← | operator | relation |
 | `\gets` | ← | operator | relation |
@@ -109,6 +124,26 @@ The large operators carry an additional limit-placement contract: `\sum`,
 `\prod`, and `\coprod` use under/over limits in display style and side scripts
 otherwise. `\int` keeps side scripts in both styles.
 
+## Named operators
+
+| Commands | Rendered text | Script placement |
+| --- | --- | --- |
+| `\sin`, `\cos`, `\tan`, `\cot`, `\sec`, `\csc` | command name | side scripts |
+| `\arcsin`, `\arccos`, `\arctan` | command name | side scripts |
+| `\sinh`, `\cosh`, `\tanh`, `\coth` | command name | side scripts |
+| `\log`, `\ln`, `\exp` | command name | side scripts |
+| `\lim` | lim | display limits |
+| `\limsup` | lim sup | display limits |
+| `\liminf` | lim inf | display limits |
+| `\min`, `\max`, `\sup`, `\inf` | command name | display limits |
+| `\det`, `\gcd`, `\deg`, `\dim`, `\ker` | command name | side scripts |
+| `\Pr` | Pr | side scripts |
+
+Named operators are semantic atoms rendered as compiled upright text rather
+than as a sequence of source identifiers. Display-limit operators use
+under/over placement in display math and side scripts in inline math. All other
+named operators keep side scripts in both styles.
+
 ## Structured commands
 
 ### `\frac{numerator}{denominator}`
@@ -148,13 +183,20 @@ This initial subset is deliberately flat: nested braces return
 `unexpected_token`, and embedded control words, control symbols, or row
 separators return `unsupported_command`. A missing or ungrouped argument returns
 `missing_argument`; a missing closing brace returns `unclosed_group` at the
-opening brace. Future MathML rendering will XML-escape all preserved content.
+opening brace. MathML rendering XML-escapes all preserved content.
 
 ### `\overline{body}` and `\underline{body}`
 
 These commands require one brace-group body and create semantic line-accent
 nodes. They may nest and may take scripts. Missing or ungrouped bodies return
 `missing_argument` at the token found where the group should begin.
+
+### `\hat{body}`, `\vec{body}`, `\bar{body}`, `\tilde{body}`, `\dot{body}`, and `\ddot{body}`
+
+These commands require one brace-group body and create a semantic accent node
+with a compiled accent kind. They render with `^`, `→`, `¯`, `~`, `˙`, and `¨`
+respectively. Accents may nest and may take scripts. Missing or ungrouped bodies
+return `missing_argument` at the token found where the group should begin.
 
 ### `\overset{annotation}{base}` and `\underset{annotation}{base}`
 
@@ -196,6 +238,6 @@ spellings are not retained in the AST.
 
 ## Deferred commands
 
-Other accents, arrays, and macro-related commands remain unsupported. They
-return `unknown_command` until their registry entries and parser behavior are
-implemented and documented.
+Wide and extensible accents, arrays, and macro-related commands remain
+unsupported. They return `unknown_command` until their registry entries and
+parser behavior are implemented and documented.

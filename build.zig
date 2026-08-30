@@ -34,6 +34,10 @@ pub fn build(b: *std.Build) void {
     ) catch @panic("unable to read docs/SUPPORTED_COMMANDS.md");
     const conformance_options = b.addOptions();
     conformance_options.addOption([]const u8, "supported_commands", support_markdown);
+    const generated_options = b.addWriteFiles().add(
+        "conformance_options.zig",
+        conformance_options.contents.items,
+    );
 
     const conformance_tests = b.addTest(.{
         .root_module = b.createModule(.{
@@ -42,7 +46,10 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "math_typesetter", .module = math_typesetter },
-                .{ .name = "conformance_options", .module = conformance_options.createModule() },
+                .{
+                    .name = "conformance_options",
+                    .module = b.createModule(.{ .root_source_file = generated_options }),
+                },
             },
         }),
     });

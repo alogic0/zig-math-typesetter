@@ -3,7 +3,7 @@
 A pure-Zig TeX-like math parser and typesetter for native and
 `wasm32-freestanding` targets.
 
-The first output backend will generate a safe Presentation MathML subset. The
+The initial output backend generates a safe Presentation MathML subset. The
 package is intended to be reusable by projects such as Zig Markdown Viewer
 without depending on Markdown syntax, JavaScript, browser DOM APIs, fonts, or
 runtime network access.
@@ -13,12 +13,13 @@ UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands, including variants, arrows, and set notation. The
 registry also distinguishes display-limit operators such as `\sum` from
-side-script operators such as `\int`. The first structured command, `\frac`,
+side-script operators such as `\int`, and includes upright named operators such
+as `\sin`, `\log`, and `\lim`. The first structured command, `\frac`,
 supports nested and scripted fractions with two required brace-group arguments.
 Square and indexed roots are available through `\sqrt`. A deterministic
 debug-tree backend is available for parser review. `\text` supports an initial flat,
-verbatim plain-text subset. Overlines, underlines, and explicit over/under
-annotations are represented semantically. `\left` and `\right` provide bounded,
+verbatim plain-text subset. Common accents, overlines, underlines, and explicit
+over/under annotations are represented semantically. `\left` and `\right` provide bounded,
 nested pairing for the documented basic fence set. Seven explicit spacing
 commands carry exact eighteenth-em widths. An owned normalization pass now
 removes brace wrappers, propagates math styles, and resolves large-operator

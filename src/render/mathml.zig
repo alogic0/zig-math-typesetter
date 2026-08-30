@@ -48,6 +48,13 @@ const Context = struct {
                 try writeEscaped(context.writer, sourceSlice(context.source, content_span));
                 try context.writer.writeAll("</mtext>");
             },
+            .accent => |accent| {
+                try context.writer.writeAll("<mover>");
+                try context.renderNode(accent.body);
+                try context.writer.writeAll("<mo>");
+                try context.renderScalar(command_registry.lookupAccent(accent.kind).scalar);
+                try context.writer.writeAll("</mo></mover>");
+            },
             .overline => |body| {
                 try context.writer.writeAll("<mover>");
                 try context.renderNode(body);
@@ -88,10 +95,13 @@ const Context = struct {
                     .operator => "mo",
                 };
                 try context.writer.print("<{s}>", .{element});
-                var scalar_bytes: [4]u8 = undefined;
-                const scalar_len = std.unicode.utf8Encode(info.scalar, &scalar_bytes) catch unreachable;
-                try writeEscaped(context.writer, scalar_bytes[0..scalar_len]);
+                try context.renderScalar(info.scalar);
                 try context.writer.print("</{s}>", .{element});
+            },
+            .named_operator => |operator| {
+                try context.writer.writeAll("<mi>");
+                try writeEscaped(context.writer, command_registry.lookupNamedOperator(operator).text);
+                try context.writer.writeAll("</mi>");
             },
             .identifier => try context.renderSourceLeaf("mi", node.span),
             .number => try context.renderSourceLeaf("mn", node.span),
@@ -121,6 +131,12 @@ const Context = struct {
         if (scripts.subscript) |subscript| try context.renderNode(subscript);
         if (scripts.superscript) |superscript| try context.renderNode(superscript);
         try context.writer.print("</{s}>", .{tag});
+    }
+
+    fn renderScalar(context: Context, scalar: u21) Writer.Error!void {
+        var scalar_bytes: [4]u8 = undefined;
+        const scalar_len = std.unicode.utf8Encode(scalar, &scalar_bytes) catch unreachable;
+        try writeEscaped(context.writer, scalar_bytes[0..scalar_len]);
     }
 
     fn renderFence(context: Context, delimiter: ast.FenceDelimiter) Writer.Error!void {
@@ -278,6 +294,32 @@ test "renders fences accents annotations and spacing" {
             "<mspace width=\"0.2778em\"/>" ++
             "<munder><mrow><mi>y</mi></mrow><mrow><mi>i</mi></mrow></munder>" ++
             "</mrow><mo>]</mo></mrow></mrow></math>",
+        output,
+    );
+}
+
+test "renders Greek accents and named operators with stable MathML" {
+    const source = "\\hat{\\xi}+\\vec{x}+\\bar{y}+\\tilde{z}+\\dot{a}+\\ddot{b}+\\sin^2 x+\\lim_{x\\to0}";
+    var parse_result = try parser.parseAlloc(std.testing.allocator, source, .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .display_mode = .display_math };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"block\"><mrow>" ++
+            "<mover><mrow><mi>ξ</mi></mrow><mo>^</mo></mover><mo>+</mo>" ++
+            "<mover><mrow><mi>x</mi></mrow><mo>→</mo></mover><mo>+</mo>" ++
+            "<mover><mrow><mi>y</mi></mrow><mo>¯</mo></mover><mo>+</mo>" ++
+            "<mover><mrow><mi>z</mi></mrow><mo>~</mo></mover><mo>+</mo>" ++
+            "<mover><mrow><mi>a</mi></mrow><mo>˙</mo></mover><mo>+</mo>" ++
+            "<mover><mrow><mi>b</mi></mrow><mo>¨</mo></mover><mo>+</mo>" ++
+            "<msup><mi>sin</mi><mn>2</mn></msup><mi>x</mi><mo>+</mo>" ++
+            "<munder><mi>lim</mi><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>" ++
+            "</mrow></math>",
         output,
     );
 }

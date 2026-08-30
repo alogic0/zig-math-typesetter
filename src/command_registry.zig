@@ -8,13 +8,23 @@ pub const Symbol = enum {
     gamma,
     delta,
     epsilon,
+    zeta,
+    eta,
     theta,
+    iota,
+    kappa,
     lambda,
     mu,
+    nu,
+    xi,
     pi,
     rho,
     sigma,
+    tau,
+    upsilon,
     phi,
+    chi,
+    psi,
     omega,
     plus_minus,
     multiplication,
@@ -24,6 +34,8 @@ pub const Symbol = enum {
     not_equal,
     variant_epsilon,
     variant_theta,
+    variant_kappa,
+    variant_pi,
     variant_phi,
     variant_rho,
     variant_sigma,
@@ -33,7 +45,10 @@ pub const Symbol = enum {
     capital_lambda,
     capital_pi,
     capital_sigma,
+    capital_xi,
+    capital_upsilon,
     capital_phi,
+    capital_psi,
     capital_omega,
     left_arrow,
     right_arrow,
@@ -88,6 +103,56 @@ pub const LimitBehavior = enum {
     display_limits,
 };
 
+pub const Accent = enum {
+    hat,
+    vector,
+    bar,
+    tilde,
+    dot,
+    double_dot,
+};
+
+pub const AccentInfo = struct {
+    scalar: u21,
+};
+
+pub const NamedOperator = enum {
+    sin,
+    cos,
+    tan,
+    cot,
+    sec,
+    csc,
+    arcsin,
+    arccos,
+    arctan,
+    sinh,
+    cosh,
+    tanh,
+    coth,
+    log,
+    ln,
+    exp,
+    lim,
+    limsup,
+    liminf,
+    min,
+    max,
+    sup,
+    inf,
+    det,
+    gcd,
+    deg,
+    dim,
+    ker,
+    probability,
+};
+
+pub const NamedOperatorInfo = struct {
+    text: []const u8,
+    limit_behavior: LimitBehavior = .scripts,
+};
+
 /// Explicit spacing measured in eighteenth-em units.
 pub const Spacing = enum {
     negative_thin,
@@ -120,6 +185,8 @@ pub const SymbolInfo = struct {
 
 pub const Action = union(enum) {
     symbol: Symbol,
+    named_operator: NamedOperator,
+    accent: Accent,
     fraction,
     square_root,
     text,
@@ -145,13 +212,23 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('γ', .identifier, .ordinary),
     symbolInfo('δ', .identifier, .ordinary),
     symbolInfo('ε', .identifier, .ordinary),
+    symbolInfo('ζ', .identifier, .ordinary),
+    symbolInfo('η', .identifier, .ordinary),
     symbolInfo('θ', .identifier, .ordinary),
+    symbolInfo('ι', .identifier, .ordinary),
+    symbolInfo('κ', .identifier, .ordinary),
     symbolInfo('λ', .identifier, .ordinary),
     symbolInfo('μ', .identifier, .ordinary),
+    symbolInfo('ν', .identifier, .ordinary),
+    symbolInfo('ξ', .identifier, .ordinary),
     symbolInfo('π', .identifier, .ordinary),
     symbolInfo('ρ', .identifier, .ordinary),
     symbolInfo('σ', .identifier, .ordinary),
+    symbolInfo('τ', .identifier, .ordinary),
+    symbolInfo('υ', .identifier, .ordinary),
     symbolInfo('φ', .identifier, .ordinary),
+    symbolInfo('χ', .identifier, .ordinary),
+    symbolInfo('ψ', .identifier, .ordinary),
     symbolInfo('ω', .identifier, .ordinary),
     symbolInfo('±', .operator, .binary),
     symbolInfo('×', .operator, .binary),
@@ -161,6 +238,8 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('≠', .operator, .relation),
     symbolInfo('ϵ', .identifier, .ordinary),
     symbolInfo('ϑ', .identifier, .ordinary),
+    symbolInfo('ϰ', .identifier, .ordinary),
+    symbolInfo('ϖ', .identifier, .ordinary),
     symbolInfo('ϕ', .identifier, .ordinary),
     symbolInfo('ϱ', .identifier, .ordinary),
     symbolInfo('ς', .identifier, .ordinary),
@@ -170,7 +249,10 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('Λ', .identifier, .ordinary),
     symbolInfo('Π', .identifier, .ordinary),
     symbolInfo('Σ', .identifier, .ordinary),
+    symbolInfo('Ξ', .identifier, .ordinary),
+    symbolInfo('Υ', .identifier, .ordinary),
     symbolInfo('Φ', .identifier, .ordinary),
+    symbolInfo('Ψ', .identifier, .ordinary),
     symbolInfo('Ω', .identifier, .ordinary),
     symbolInfo('←', .operator, .relation),
     symbolInfo('→', .operator, .relation),
@@ -208,6 +290,47 @@ pub const symbol_infos = [_]SymbolInfo{
     largeOperatorInfo('∫', .scripts),
 };
 
+pub const accent_infos = [_]AccentInfo{
+    .{ .scalar = '^' },
+    .{ .scalar = '→' },
+    .{ .scalar = '¯' },
+    .{ .scalar = '~' },
+    .{ .scalar = '˙' },
+    .{ .scalar = '¨' },
+};
+
+pub const named_operator_infos = [_]NamedOperatorInfo{
+    namedOperatorInfo("sin", .scripts),
+    namedOperatorInfo("cos", .scripts),
+    namedOperatorInfo("tan", .scripts),
+    namedOperatorInfo("cot", .scripts),
+    namedOperatorInfo("sec", .scripts),
+    namedOperatorInfo("csc", .scripts),
+    namedOperatorInfo("arcsin", .scripts),
+    namedOperatorInfo("arccos", .scripts),
+    namedOperatorInfo("arctan", .scripts),
+    namedOperatorInfo("sinh", .scripts),
+    namedOperatorInfo("cosh", .scripts),
+    namedOperatorInfo("tanh", .scripts),
+    namedOperatorInfo("coth", .scripts),
+    namedOperatorInfo("log", .scripts),
+    namedOperatorInfo("ln", .scripts),
+    namedOperatorInfo("exp", .scripts),
+    namedOperatorInfo("lim", .display_limits),
+    namedOperatorInfo("lim sup", .display_limits),
+    namedOperatorInfo("lim inf", .display_limits),
+    namedOperatorInfo("min", .display_limits),
+    namedOperatorInfo("max", .display_limits),
+    namedOperatorInfo("sup", .display_limits),
+    namedOperatorInfo("inf", .display_limits),
+    namedOperatorInfo("det", .scripts),
+    namedOperatorInfo("gcd", .scripts),
+    namedOperatorInfo("deg", .scripts),
+    namedOperatorInfo("dim", .scripts),
+    namedOperatorInfo("ker", .scripts),
+    namedOperatorInfo("Pr", .scripts),
+};
+
 /// The authoritative initial command set. Aliases are separate entries that
 /// resolve to the same semantic action.
 pub const entries = [_]Entry{
@@ -216,13 +339,23 @@ pub const entries = [_]Entry{
     symbolCommand("gamma", .gamma),
     symbolCommand("delta", .delta),
     symbolCommand("epsilon", .epsilon),
+    symbolCommand("zeta", .zeta),
+    symbolCommand("eta", .eta),
     symbolCommand("theta", .theta),
+    symbolCommand("iota", .iota),
+    symbolCommand("kappa", .kappa),
     symbolCommand("lambda", .lambda),
     symbolCommand("mu", .mu),
+    symbolCommand("nu", .nu),
+    symbolCommand("xi", .xi),
     symbolCommand("pi", .pi),
     symbolCommand("rho", .rho),
     symbolCommand("sigma", .sigma),
+    symbolCommand("tau", .tau),
+    symbolCommand("upsilon", .upsilon),
     symbolCommand("phi", .phi),
+    symbolCommand("chi", .chi),
+    symbolCommand("psi", .psi),
     symbolCommand("omega", .omega),
     symbolCommand("pm", .plus_minus),
     symbolCommand("times", .multiplication),
@@ -235,6 +368,8 @@ pub const entries = [_]Entry{
     symbolCommand("neq", .not_equal),
     symbolCommand("varepsilon", .variant_epsilon),
     symbolCommand("vartheta", .variant_theta),
+    symbolCommand("varkappa", .variant_kappa),
+    symbolCommand("varpi", .variant_pi),
     symbolCommand("varphi", .variant_phi),
     symbolCommand("varrho", .variant_rho),
     symbolCommand("varsigma", .variant_sigma),
@@ -244,7 +379,10 @@ pub const entries = [_]Entry{
     symbolCommand("Lambda", .capital_lambda),
     symbolCommand("Pi", .capital_pi),
     symbolCommand("Sigma", .capital_sigma),
+    symbolCommand("Xi", .capital_xi),
+    symbolCommand("Upsilon", .capital_upsilon),
     symbolCommand("Phi", .capital_phi),
+    symbolCommand("Psi", .capital_psi),
     symbolCommand("Omega", .capital_omega),
     symbolCommand("leftarrow", .left_arrow),
     symbolCommand("gets", .left_arrow),
@@ -284,11 +422,46 @@ pub const entries = [_]Entry{
     symbolCommand("prod", .product),
     symbolCommand("coprod", .coproduct),
     symbolCommand("int", .integral),
+    namedOperatorCommand("sin", .sin),
+    namedOperatorCommand("cos", .cos),
+    namedOperatorCommand("tan", .tan),
+    namedOperatorCommand("cot", .cot),
+    namedOperatorCommand("sec", .sec),
+    namedOperatorCommand("csc", .csc),
+    namedOperatorCommand("arcsin", .arcsin),
+    namedOperatorCommand("arccos", .arccos),
+    namedOperatorCommand("arctan", .arctan),
+    namedOperatorCommand("sinh", .sinh),
+    namedOperatorCommand("cosh", .cosh),
+    namedOperatorCommand("tanh", .tanh),
+    namedOperatorCommand("coth", .coth),
+    namedOperatorCommand("log", .log),
+    namedOperatorCommand("ln", .ln),
+    namedOperatorCommand("exp", .exp),
+    namedOperatorCommand("lim", .lim),
+    namedOperatorCommand("limsup", .limsup),
+    namedOperatorCommand("liminf", .liminf),
+    namedOperatorCommand("min", .min),
+    namedOperatorCommand("max", .max),
+    namedOperatorCommand("sup", .sup),
+    namedOperatorCommand("inf", .inf),
+    namedOperatorCommand("det", .det),
+    namedOperatorCommand("gcd", .gcd),
+    namedOperatorCommand("deg", .deg),
+    namedOperatorCommand("dim", .dim),
+    namedOperatorCommand("ker", .ker),
+    namedOperatorCommand("Pr", .probability),
     .{ .name = "frac", .action = .fraction },
     .{ .name = "sqrt", .action = .square_root },
     .{ .name = "text", .action = .text },
     .{ .name = "overline", .action = .overline },
     .{ .name = "underline", .action = .underline },
+    .{ .name = "hat", .action = .{ .accent = .hat } },
+    .{ .name = "vec", .action = .{ .accent = .vector } },
+    .{ .name = "bar", .action = .{ .accent = .bar } },
+    .{ .name = "tilde", .action = .{ .accent = .tilde } },
+    .{ .name = "dot", .action = .{ .accent = .dot } },
+    .{ .name = "ddot", .action = .{ .accent = .double_dot } },
     .{ .name = "overset", .action = .overset },
     .{ .name = "underset", .action = .underset },
     .{ .name = "left", .action = .left_fence },
@@ -313,6 +486,14 @@ pub fn lookupSymbol(symbol: Symbol) *const SymbolInfo {
     return &symbol_infos[@backingInt(symbol)];
 }
 
+pub fn lookupAccent(accent: Accent) *const AccentInfo {
+    return &accent_infos[@backingInt(accent)];
+}
+
+pub fn lookupNamedOperator(operator: NamedOperator) *const NamedOperatorInfo {
+    return &named_operator_infos[@backingInt(operator)];
+}
+
 fn symbolInfo(scalar: u21, role: Role, atom_class: AtomClass) SymbolInfo {
     return .{ .scalar = scalar, .role = role, .atom_class = atom_class };
 }
@@ -326,14 +507,22 @@ fn largeOperatorInfo(scalar: u21, limit_behavior: LimitBehavior) SymbolInfo {
     };
 }
 
+fn namedOperatorInfo(text: []const u8, limit_behavior: LimitBehavior) NamedOperatorInfo {
+    return .{ .text = text, .limit_behavior = limit_behavior };
+}
+
 fn symbolCommand(name: []const u8, semantic_symbol: Symbol) Entry {
     return .{ .name = name, .action = .{ .symbol = semantic_symbol } };
+}
+
+fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
+    return .{ .name = name, .action = .{ .named_operator = operator } };
 }
 
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .spacing => null,
+        .named_operator, .accent, .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .spacing => null,
     };
 }
 
@@ -357,6 +546,8 @@ test "registry resolves symbols, aliases, and structured actions" {
     try std.testing.expectEqual(Symbol.right_arrow, actionSymbol(lookup("to").?.action).?);
     try std.testing.expectEqual(Symbol.logical_and, actionSymbol(lookup("land").?.action).?);
     try std.testing.expectEqual(Symbol.logical_or, actionSymbol(lookup("lor").?.action).?);
+    try std.testing.expectEqual(Symbol.xi, actionSymbol(lookup("xi").?.action).?);
+    try std.testing.expectEqual(Symbol.variant_pi, actionSymbol(lookup("varpi").?.action).?);
     try std.testing.expectEqual(
         std.meta.Tag(Action).fraction,
         std.meta.activeTag(lookup("frac").?.action),
@@ -373,12 +564,26 @@ test "registry resolves symbols, aliases, and structured actions" {
         std.meta.Tag(Action).overset,
         std.meta.activeTag(lookup("overset").?.action),
     );
+    try std.testing.expectEqual(
+        NamedOperator.lim,
+        switch (lookup("lim").?.action) {
+            .named_operator => |value| value,
+            else => return error.ExpectedNamedOperator,
+        },
+    );
+    try std.testing.expectEqual(
+        Accent.vector,
+        switch (lookup("vec").?.action) {
+            .accent => |value| value,
+            else => return error.ExpectedAccent,
+        },
+    );
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("Alpha"));
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("unknown"));
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 89), entries.len);
+    try std.testing.expectEqual(@as(usize, 139), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);
@@ -399,6 +604,17 @@ test "registry names and symbol metadata are complete" {
         var scalar_bytes: [4]u8 = undefined;
         _ = try std.unicode.utf8Encode(lookupSymbol(semantic_symbol).scalar, &scalar_bytes);
     }
+
+    const accents = std.enums.values(Accent);
+    try std.testing.expectEqual(accents.len, accent_infos.len);
+    for (accents) |accent| {
+        var scalar_bytes: [4]u8 = undefined;
+        _ = try std.unicode.utf8Encode(lookupAccent(accent).scalar, &scalar_bytes);
+    }
+
+    const operators = std.enums.values(NamedOperator);
+    try std.testing.expectEqual(operators.len, named_operator_infos.len);
+    for (operators) |operator| try std.testing.expect(lookupNamedOperator(operator).text.len > 0);
 }
 
 test "spacing commands map to exact eighteenth-em units" {
@@ -427,4 +643,6 @@ test "large operators declare limit placement behavior" {
     try std.testing.expectEqual(LimitBehavior.display_limits, lookupSymbol(.product).limit_behavior);
     try std.testing.expectEqual(LimitBehavior.display_limits, lookupSymbol(.coproduct).limit_behavior);
     try std.testing.expectEqual(LimitBehavior.scripts, lookupSymbol(.integral).limit_behavior);
+    try std.testing.expectEqual(LimitBehavior.display_limits, lookupNamedOperator(.lim).limit_behavior);
+    try std.testing.expectEqual(LimitBehavior.scripts, lookupNamedOperator(.sin).limit_behavior);
 }

@@ -57,6 +57,11 @@ pub const Annotation = struct {
     annotation: NodeIndex,
 };
 
+pub const Accent = struct {
+    body: NodeIndex,
+    kind: command_registry.Accent,
+};
+
 pub const Fence = struct {
     left: ast.FenceDelimiter,
     body: NodeIndex,
@@ -69,6 +74,7 @@ pub const Data = union(enum) {
     fraction: Fraction,
     root: Root,
     text: Span,
+    accent: Accent,
     overline: NodeIndex,
     underline: NodeIndex,
     overset: Annotation,
@@ -76,6 +82,7 @@ pub const Data = union(enum) {
     fence: Fence,
     spacing: command_registry.Spacing,
     symbol: command_registry.Symbol,
+    named_operator: command_registry.NamedOperator,
     identifier,
     number,
     operator,
@@ -207,6 +214,14 @@ const Normalizer = struct {
                 } },
             }),
             .text => |content| normalizer.addLeaf(parsed_node.span, style, .{ .text = content }),
+            .accent => |accent| normalizer.addNode(.{
+                .span = parsed_node.span,
+                .style = style,
+                .data = .{ .accent = .{
+                    .body = try normalizer.normalizeNode(accent.body, style),
+                    .kind = accent.kind,
+                } },
+            }),
             .overline => |body| normalizer.addUnary(parsed_node.span, body, style, .overline),
             .underline => |body| normalizer.addUnary(parsed_node.span, body, style, .underline),
             .overset => |annotation| normalizer.normalizeAnnotation(
@@ -232,6 +247,11 @@ const Normalizer = struct {
             }),
             .spacing => |spacing| normalizer.addLeaf(parsed_node.span, style, .{ .spacing = spacing }),
             .symbol => |symbol| normalizer.addLeaf(parsed_node.span, style, .{ .symbol = symbol }),
+            .named_operator => |operator| normalizer.addLeaf(
+                parsed_node.span,
+                style,
+                .{ .named_operator = operator },
+            ),
             .identifier => normalizer.addLeaf(parsed_node.span, style, .identifier),
             .number => normalizer.addLeaf(parsed_node.span, style, .number),
             .operator => normalizer.addLeaf(parsed_node.span, style, .operator),
@@ -347,11 +367,12 @@ const Normalizer = struct {
     ) ScriptPlacement {
         if (style != .display) return .side;
         const base = normalizer.parsed_tree.node(parsed_base).?;
-        const symbol = switch (base.data) {
-            .symbol => |value| value,
+        const limit_behavior = switch (base.data) {
+            .symbol => |value| command_registry.lookupSymbol(value).limit_behavior,
+            .named_operator => |value| command_registry.lookupNamedOperator(value).limit_behavior,
             else => return .side,
         };
-        return switch (command_registry.lookupSymbol(symbol).limit_behavior) {
+        return switch (limit_behavior) {
             .display_limits => .limits,
             .scripts => .side,
         };
@@ -449,6 +470,42 @@ test "normalization resolves large operator limit placement" {
         else => return error.ExpectedScripts,
     };
     try std.testing.expectEqual(ScriptPlacement.side, inline_sum.placement);
+}
+
+test "normalization preserves accent style and resolves named operator limits" {
+    var parse_result = try parser.parseAlloc(std.testing.allocator, "\\hat{x}+\\lim_{x\\to0}+\\sin^2", .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+
+    var display = try normalizeAlloc(std.testing.allocator, &parsed, .{ .display_mode = .display_math });
+    defer display.deinit();
+    const children = display.rowChildren(display.root()).?;
+    const accent = switch (display.node(children[0]).?.data) {
+        .accent => |value| value,
+        else => return error.ExpectedAccent,
+    };
+    try std.testing.expectEqual(command_registry.Accent.hat, accent.kind);
+    try std.testing.expectEqual(Style.display, display.node(accent.body).?.style);
+
+    const limit = switch (display.node(children[2]).?.data) {
+        .scripts => |value| value,
+        else => return error.ExpectedScripts,
+    };
+    try std.testing.expectEqual(ScriptPlacement.limits, limit.placement);
+    const sine = switch (display.node(children[4]).?.data) {
+        .scripts => |value| value,
+        else => return error.ExpectedScripts,
+    };
+    try std.testing.expectEqual(ScriptPlacement.side, sine.placement);
+
+    var inline_document = try normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer inline_document.deinit();
+    const inline_children = inline_document.rowChildren(inline_document.root()).?;
+    const inline_limit = switch (inline_document.node(inline_children[2]).?.data) {
+        .scripts => |value| value,
+        else => return error.ExpectedScripts,
+    };
+    try std.testing.expectEqual(ScriptPlacement.side, inline_limit.placement);
 }
 
 test "normalization assigns root indices and annotations script style" {

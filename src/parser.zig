@@ -209,6 +209,14 @@ const Parser = struct {
                     .data = .{ .symbol = symbol },
                 });
             },
+            .named_operator => |operator| operator_node: {
+                parser.cursor += 1;
+                break :operator_node parser.addNode(.{
+                    .span = command_token.span,
+                    .data = .{ .named_operator = operator },
+                });
+            },
+            .accent => |accent| parser.parseAccent(command_token, depth, accent),
             .fraction => parser.parseFraction(command_token, depth),
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
@@ -340,6 +348,20 @@ const Parser = struct {
         return parser.addNode(.{
             .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
             .data = @unionInit(ast.Data, @tagName(tag), body),
+        });
+    }
+
+    fn parseAccent(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        accent: command_registry.Accent,
+    ) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const body = try parser.parseRequiredGroup(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
+            .data = .{ .accent = .{ .body = body, .kind = accent } },
         });
     }
 
@@ -1136,6 +1158,69 @@ test "over and under structures require brace-group arguments" {
     var ungrouped_base = try parseAlloc(std.testing.allocator, "\\underset{a}x", .{});
     defer ungrouped_base.deinit();
     try expectDiagnostic(ungrouped_base, .missing_argument, .{ .start = 12, .end = 13 });
+}
+
+test "parses accents and named operators as semantic atoms" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\hat{x}+\\vec{y}+\\bar{z}+\\tilde{a}+\\dot{b}+\\ddot{c}+\\sin^2+\\lim_i",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 15), children.len);
+
+    const expected_accents = [_]command_registry.Accent{
+        .hat,
+        .vector,
+        .bar,
+        .tilde,
+        .dot,
+        .double_dot,
+    };
+    for (expected_accents, 0..) |expected, index| {
+        const accent = switch (tree.node(children[index * 2]).?.data) {
+            .accent => |value| value,
+            else => return error.ExpectedAccent,
+        };
+        try std.testing.expectEqual(expected, accent.kind);
+        try expectData(.group, tree.node(accent.body).?);
+    }
+
+    const sin_scripts = switch (tree.node(children[12]).?.data) {
+        .superscript => |value| value,
+        else => return error.ExpectedSuperscript,
+    };
+    try std.testing.expectEqual(
+        command_registry.NamedOperator.sin,
+        switch (tree.node(sin_scripts.base).?.data) {
+            .named_operator => |value| value,
+            else => return error.ExpectedNamedOperator,
+        },
+    );
+    const lim_scripts = switch (tree.node(children[14]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    try std.testing.expectEqual(
+        command_registry.NamedOperator.lim,
+        switch (tree.node(lim_scripts.base).?.data) {
+            .named_operator => |value| value,
+            else => return error.ExpectedNamedOperator,
+        },
+    );
+}
+
+test "accents require brace-group bodies" {
+    var missing = try parseAlloc(std.testing.allocator, "\\hat", .{});
+    defer missing.deinit();
+    try expectDiagnostic(missing, .missing_argument, .{ .start = 4, .end = 4 });
+
+    var ungrouped = try parseAlloc(std.testing.allocator, "\\vec x", .{});
+    defer ungrouped.deinit();
+    try expectDiagnostic(ungrouped, .missing_argument, .{ .start = 5, .end = 6 });
 }
 
 test "parses paired fences and semantic delimiters" {

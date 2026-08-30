@@ -171,14 +171,16 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 89 exact control-sequence spellings dispatched
-through typed parser actions. Seventy-three spellings map to 66 semantic symbols:
+The implemented registry contains 139 exact control-sequence spellings
+dispatched through typed parser actions. Eighty-eight spellings map to 81
+semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,
 ordinary mathematical symbols, and large operators. Large operators declare
-whether scripts move to limits in display style. Symbol metadata is stored once
-per semantic ID, independently of command aliases. The remaining entries select
-structured fraction, root, text, line-accent, annotation, paired-fence, or
-spacing parsing. Tests
+whether scripts move to limits in display style. Twenty-nine named operators
+carry compiled upright text and limit-placement metadata. Symbol metadata is
+stored once per semantic ID, independently of command aliases. The remaining
+entries select structured fraction, root, text, accent, annotation,
+paired-fence, or spacing parsing. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
 lookup. The exact current surface is listed in
 [Supported Commands](SUPPORTED_COMMANDS.md).

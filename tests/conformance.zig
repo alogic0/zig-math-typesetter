@@ -38,6 +38,8 @@ test "reviewed core corpus has stable structures in both styles" {
         .{ .source = "\\frac{x+1}{\\sqrt[3]{y}}", .fragment = "<mroot>" },
         .{ .source = "\\left(\\frac{a}{b}\\right]", .fragment = "<mfrac>" },
         .{ .source = "\\overline{x}+\\underline{y}", .fragment = "<mover>" },
+        .{ .source = "\\hat{\\xi}+\\vec{x}+\\ddot{y}", .fragment = "<mi>ξ</mi>" },
+        .{ .source = "\\sin^2 x+\\lim_{x\\to0}", .fragment = "<mi>lim</mi>" },
         .{ .source = "\\overset{n}{x}+\\underset{i}{y}", .fragment = "<munder>" },
         .{ .source = "\\text{speed & distance [m/s]}", .fragment = "speed &amp; distance" },
         .{ .source = "a\\!b\\,c\\:d\\;e\\ f\\quad g\\qquad h", .fragment = "<mspace" },
@@ -124,7 +126,8 @@ test "deterministic arbitrary-input regression corpus terminates safely" {
 
 fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
     return switch (entry.action) {
-        .symbol, .spacing => std.fmt.allocPrint(allocator, "\\{s}", .{entry.name}),
+        .symbol, .named_operator, .spacing => std.fmt.allocPrint(allocator, "\\{s}", .{entry.name}),
+        .accent => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
         .fraction => allocator.dupe(u8, "\\frac{x}{y}"),
         .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
         .text => allocator.dupe(u8, "\\text{plain text}"),

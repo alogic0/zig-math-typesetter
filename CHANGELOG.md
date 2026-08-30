@@ -5,6 +5,15 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ## [Unreleased]
 
+### Added
+
+- Fifteen Greek-letter commands, including `\xi`, `\varkappa`, `\varpi`, and
+  the remaining reviewed uppercase variants.
+- Six semantic accent commands: `\hat`, `\vec`, `\bar`, `\tilde`, `\dot`, and
+  `\ddot`.
+- Twenty-nine upright named operators with display-limit behavior for `\lim`,
+  `\limsup`, `\liminf`, `\min`, `\max`, `\sup`, and `\inf`.
+
 ## [0.1.0] - 2026-08-30
 
 ### Added
