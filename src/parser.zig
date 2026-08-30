@@ -123,6 +123,11 @@ const Parser = struct {
     }
 
     fn parseAtom(parser: *Parser, depth: u16) ParseError!NodeIndex {
+        const base = try parser.parsePrimary(depth);
+        return parser.parseScripts(base, depth);
+    }
+
+    fn parsePrimary(parser: *Parser, depth: u16) ParseError!NodeIndex {
         const current_token = parser.current();
         return switch (current_token.kind) {
             .identifier, .unicode_scalar => parser.consumeLeaf(.identifier),
@@ -132,6 +137,71 @@ const Parser = struct {
             .open_group => parser.parseGroup(depth),
             .control_word, .control_symbol => parser.fail(.unknown_command, current_token.span),
             else => parser.fail(.unexpected_token, current_token.span),
+        };
+    }
+
+    fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
+        var subscript: ?NodeIndex = null;
+        var superscript: ?NodeIndex = null;
+        var end = parser.nodeSpan(base).end;
+
+        while (true) {
+            parser.skipIgnored();
+            const marker = parser.current();
+            switch (marker.kind) {
+                .subscript => {
+                    if (subscript != null) {
+                        return parser.fail(.duplicate_script, marker.span);
+                    }
+                    parser.cursor += 1;
+                    const argument = try parser.parseScriptArgument(depth, marker.span);
+                    subscript = argument;
+                    end = parser.nodeSpan(argument).end;
+                },
+                .superscript => {
+                    if (superscript != null) {
+                        return parser.fail(.duplicate_script, marker.span);
+                    }
+                    parser.cursor += 1;
+                    const argument = try parser.parseScriptArgument(depth, marker.span);
+                    superscript = argument;
+                    end = parser.nodeSpan(argument).end;
+                },
+                else => break,
+            }
+        }
+
+        const span: Span = .{ .start = parser.nodeSpan(base).start, .end = end };
+        if (subscript) |subscript_node| {
+            if (superscript) |superscript_node| {
+                return parser.addNode(.{
+                    .span = span,
+                    .data = .{ .subsup = .{
+                        .base = base,
+                        .subscript = subscript_node,
+                        .superscript = superscript_node,
+                    } },
+                });
+            }
+            return parser.addNode(.{
+                .span = span,
+                .data = .{ .subscript = .{ .base = base, .script = subscript_node } },
+            });
+        }
+        if (superscript) |superscript_node| {
+            return parser.addNode(.{
+                .span = span,
+                .data = .{ .superscript = .{ .base = base, .script = superscript_node } },
+            });
+        }
+        return base;
+    }
+
+    fn parseScriptArgument(parser: *Parser, depth: u16, marker: Span) ParseError!NodeIndex {
+        parser.skipIgnored();
+        return switch (parser.current().kind) {
+            .end_of_input, .close_group, .subscript, .superscript => parser.fail(.missing_argument, marker),
+            else => parser.parsePrimary(depth),
         };
     }
 
@@ -179,6 +249,21 @@ const Parser = struct {
         const index: NodeIndex = @intCast(parser.nodes.items.len);
         try parser.nodes.append(parser.allocator, node);
         return index;
+    }
+
+    fn nodeSpan(parser: Parser, index: NodeIndex) Span {
+        const item_index: usize = @intCast(index);
+        std.debug.assert(item_index < parser.nodes.items.len);
+        return parser.nodes.items[item_index].span;
+    }
+
+    fn skipIgnored(parser: *Parser) void {
+        while (true) {
+            switch (parser.current().kind) {
+                .whitespace, .comment => parser.cursor += 1,
+                else => return,
+            }
+        }
     }
 
     fn fail(parser: *Parser, code: DiagnosticCode, span: Span) ParseFailure {
@@ -296,6 +381,106 @@ test "parses nested groups with source spans" {
     try std.testing.expectEqual(Span{ .start = 2, .end = 5 }, tree.node(body).?.span);
 }
 
+test "parses individual superscript and subscript nodes" {
+    var superscript_result = try parseAlloc(std.testing.allocator, "x^2", .{});
+    defer superscript_result.deinit();
+    const superscript_parsed = try expectParsed(superscript_result);
+    const superscript_tree = superscript_parsed.tree();
+    const superscript_root = superscript_tree.rowChildren(superscript_tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 1), superscript_root.len);
+    const superscript_node = superscript_tree.node(superscript_root[0]).?;
+    try expectData(.superscript, superscript_node);
+    try std.testing.expectEqual(Span{ .start = 0, .end = 3 }, superscript_node.span);
+    const superscript = switch (superscript_node.data) {
+        .superscript => |value| value,
+        else => unreachable,
+    };
+    try expectData(.identifier, superscript_tree.node(superscript.base).?);
+    try expectData(.number, superscript_tree.node(superscript.script).?);
+
+    var subscript_result = try parseAlloc(std.testing.allocator, "x_2", .{});
+    defer subscript_result.deinit();
+    const subscript_parsed = try expectParsed(subscript_result);
+    const subscript_tree = subscript_parsed.tree();
+    const subscript_root = subscript_tree.rowChildren(subscript_tree.root()).?;
+    const subscript_node = subscript_tree.node(subscript_root[0]).?;
+    try expectData(.subscript, subscript_node);
+    const subscript = switch (subscript_node.data) {
+        .subscript => |value| value,
+        else => unreachable,
+    };
+    try expectData(.identifier, subscript_tree.node(subscript.base).?);
+    try expectData(.number, subscript_tree.node(subscript.script).?);
+}
+
+test "stores either combined-script order in named fields" {
+    var sub_first_result = try parseAlloc(std.testing.allocator, "x_2^3", .{});
+    defer sub_first_result.deinit();
+    const sub_first_parsed = try expectParsed(sub_first_result);
+    const sub_first_tree = sub_first_parsed.tree();
+    const sub_first_root = sub_first_tree.rowChildren(sub_first_tree.root()).?;
+    const sub_first_node = sub_first_tree.node(sub_first_root[0]).?;
+    try expectData(.subsup, sub_first_node);
+    const sub_first = switch (sub_first_node.data) {
+        .subsup => |value| value,
+        else => unreachable,
+    };
+    try std.testing.expectEqual(Span{ .start = 0, .end = 5 }, sub_first_node.span);
+    try std.testing.expectEqual(Span{ .start = 2, .end = 3 }, sub_first_tree.node(sub_first.subscript).?.span);
+    try std.testing.expectEqual(Span{ .start = 4, .end = 5 }, sub_first_tree.node(sub_first.superscript).?.span);
+
+    var sup_first_result = try parseAlloc(std.testing.allocator, "x^3_2", .{});
+    defer sup_first_result.deinit();
+    const sup_first = try expectParsed(sup_first_result);
+    const sup_first_tree = sup_first.tree();
+    const sup_first_root = sup_first_tree.rowChildren(sup_first_tree.root()).?;
+    const sup_first_node = sup_first_tree.node(sup_first_root[0]).?;
+    const scripts = switch (sup_first_node.data) {
+        .subsup => |value| value,
+        else => return error.ExpectedCombinedScripts,
+    };
+    try expectData(.number, sup_first_tree.node(scripts.subscript).?);
+    try expectData(.number, sup_first_tree.node(scripts.superscript).?);
+}
+
+test "parses grouped scripts and ignores spacing around markers" {
+    var result = try parseAlloc(std.testing.allocator, "x % gap\n ^ {a+b}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const root_children = tree.rowChildren(tree.root()).?;
+    const script_node = tree.node(root_children[0]).?;
+    const script = switch (script_node.data) {
+        .superscript => |value| value,
+        else => return error.ExpectedSuperscript,
+    };
+    const group = tree.node(script.script).?;
+    try expectData(.group, group);
+    const body = switch (group.data) {
+        .group => |value| value,
+        else => unreachable,
+    };
+    try std.testing.expectEqual(@as(usize, 3), tree.rowChildren(body).?.len);
+}
+
+test "reports missing and duplicate scripts" {
+    var missing_superscript = try parseAlloc(std.testing.allocator, "x^", .{});
+    defer missing_superscript.deinit();
+    try expectDiagnostic(missing_superscript, .missing_argument, .{ .start = 1, .end = 2 });
+
+    var missing_subscript = try parseAlloc(std.testing.allocator, "x_ ^2", .{});
+    defer missing_subscript.deinit();
+    try expectDiagnostic(missing_subscript, .missing_argument, .{ .start = 1, .end = 2 });
+
+    var duplicate_superscript = try parseAlloc(std.testing.allocator, "x^2^3", .{});
+    defer duplicate_superscript.deinit();
+    try expectDiagnostic(duplicate_superscript, .duplicate_script, .{ .start = 3, .end = 4 });
+
+    var duplicate_subscript = try parseAlloc(std.testing.allocator, "x_2_3", .{});
+    defer duplicate_subscript.deinit();
+    try expectDiagnostic(duplicate_subscript, .duplicate_script, .{ .start = 3, .end = 4 });
+}
+
 test "parsed document keeps source and tree lifetimes together" {
     var input = [_]u8{ 'x', '+', '1' };
     var result = try parseAlloc(std.testing.allocator, &input, .{});
@@ -331,9 +516,9 @@ test "reports structural and deferred syntax diagnostics" {
     defer unknown_command.deinit();
     try expectDiagnostic(unknown_command, .unknown_command, .{ .start = 0, .end = 5 });
 
-    var deferred_script = try parseAlloc(std.testing.allocator, "x^2", .{});
-    defer deferred_script.deinit();
-    try expectDiagnostic(deferred_script, .unexpected_token, .{ .start = 1, .end = 2 });
+    var leading_script = try parseAlloc(std.testing.allocator, "^2", .{});
+    defer leading_script.deinit();
+    try expectDiagnostic(leading_script, .unexpected_token, .{ .start = 0, .end = 1 });
 }
 
 test "checks nesting and node limits" {
@@ -356,10 +541,18 @@ test "checks nesting and node limits" {
     var excess_nodes = try parseAlloc(std.testing.allocator, "x", .{ .max_nodes = 1 });
     defer excess_nodes.deinit();
     try expectDiagnostic(excess_nodes, .too_many_nodes, .{ .start = 0, .end = 1 });
+
+    var exact_script_nodes = try parseAlloc(std.testing.allocator, "x^2", .{ .max_nodes = 4 });
+    defer exact_script_nodes.deinit();
+    _ = try expectParsed(exact_script_nodes);
+
+    var excess_script_nodes = try parseAlloc(std.testing.allocator, "x^2", .{ .max_nodes = 3 });
+    defer excess_script_nodes.deinit();
+    try expectDiagnostic(excess_script_nodes, .too_many_nodes, .{ .start = 0, .end = 3 });
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "a{b+c,{d}} 12+α", .{});
+    var result = try parseAlloc(allocator, "a_{b+c}^{d_2} 12+α", .{});
     defer result.deinit();
     _ = try expectParsed(result);
 }

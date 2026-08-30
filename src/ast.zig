@@ -19,9 +19,23 @@ pub const ChildRange = struct {
     }
 };
 
+pub const Script = struct {
+    base: NodeIndex,
+    script: NodeIndex,
+};
+
+pub const Subsup = struct {
+    base: NodeIndex,
+    subscript: NodeIndex,
+    superscript: NodeIndex,
+};
+
 pub const Data = union(enum) {
     row: ChildRange,
     group: NodeIndex,
+    subscript: Script,
+    superscript: Script,
+    subsup: Subsup,
     identifier,
     number,
     operator,

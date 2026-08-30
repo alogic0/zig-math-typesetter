@@ -167,11 +167,17 @@ diagnostics without emitting output markup.
 
 Parsing must complete successfully before an output backend writes anything.
 
-The implemented first parser increment accepts rows, nested brace groups,
-ASCII and Unicode identifiers, decimal numbers, operators, and punctuation.
-Whitespace and comments remain in the owned source but do not become semantic
-nodes. Commands currently produce `unknown_command`; scripts and other deferred
-syntax produce `unexpected_token` until their dedicated increments land.
+The implemented parser accepts rows, nested brace groups, ASCII and Unicode
+identifiers, decimal numbers, operators, punctuation, superscripts, subscripts,
+and combined scripts in either source order. Script arguments may be one
+primary or a brace group. Whitespace and comments remain in the owned source
+but do not become semantic nodes, including around script markers. Commands
+currently produce `unknown_command`; other deferred syntax produces
+`unexpected_token` until its dedicated increment lands.
+
+Missing script arguments point to the marker that requires the argument.
+Repeated superscript or subscript markers return the stable `duplicate_script`
+diagnostic at the repeated marker.
 
 `ParsedDocument` keeps the lexical document and semantic tree under one
 lifetime. Structural failures discard all partially built storage and return a
@@ -191,8 +197,10 @@ and arrays.
 
 The implemented tree uses stable `u32` node indices and a flattened child-index
 array. Rows refer to checked ranges in that array, groups refer to a body node,
-and leaf nodes carry only their semantic kind and source span. The tree owns no
-source slices and exposes checked node and row-child lookup helpers.
+and script nodes refer to their base and arguments by index. Combined scripts
+use named subscript and superscript fields independent of source order. Leaf
+nodes carry only their semantic kind and source span. The tree owns no source
+slices and exposes checked node and row-child lookup helpers.
 
 ## Normalization
 

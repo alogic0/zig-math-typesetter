@@ -4,8 +4,8 @@
 
 In progress. The repository contains a buildable scaffold, its foundational
 public contracts, the internal source-spanned lexer, allocator-owned documents,
-and the first semantic parser slice for rows, groups, and leaf atoms. Commands,
-scripts, normalization, and typesetting are not implemented yet.
+and semantic parsing for rows, groups, leaf atoms, superscripts, and subscripts.
+Commands, normalization, and typesetting are not implemented yet.
 
 ## Objective
 
@@ -370,9 +370,10 @@ leaks, invalid slices, panics, or unbounded work.
 ### Milestone 2: Core parser and debug backend
 
 Progress: semantic AST storage and parsing for rows, nested groups, identifiers,
-numbers, operators, and punctuation are implemented. The parsed document owns
-the source, tokens, nodes, and child-index storage as one lifetime. Scripts,
-commands, the command registry, and debug output remain for subsequent slices.
+numbers, operators, punctuation, superscripts, subscripts, and combined scripts
+are implemented. The parsed document owns the source, tokens, nodes, and
+child-index storage as one lifetime. Commands, the command registry, and debug
+output remain for subsequent slices.
 
 - Implement rows, atoms, groups, scripts, fractions, roots, text, symbols, and
   operators.
