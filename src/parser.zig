@@ -624,6 +624,31 @@ test "parses expanded identifiers operators relations and aliases" {
     try expectSymbol(.logical_or, alias_tree.node(alias_children[7]).?);
 }
 
+test "parses large operators with semantic scripts" {
+    var result = try parseAlloc(std.testing.allocator, "\\sum_{i=0}^n+\\int_0^1", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 3), children.len);
+
+    const sum_scripts = switch (tree.node(children[0]).?.data) {
+        .subsup => |value| value,
+        else => return error.ExpectedCombinedScripts,
+    };
+    try expectSymbol(.summation, tree.node(sum_scripts.base).?);
+    try expectData(.group, tree.node(sum_scripts.subscript).?);
+    try expectData(.identifier, tree.node(sum_scripts.superscript).?);
+
+    const integral_scripts = switch (tree.node(children[2]).?.data) {
+        .subsup => |value| value,
+        else => return error.ExpectedCombinedScripts,
+    };
+    try expectSymbol(.integral, tree.node(integral_scripts.base).?);
+    try expectData(.number, tree.node(integral_scripts.subscript).?);
+    try expectData(.number, tree.node(integral_scripts.superscript).?);
+}
+
 test "parses fractions with semantic numerator and denominator" {
     const source = "\\frac{a+1}{\\beta_2}";
     var result = try parseAlloc(std.testing.allocator, source, .{});

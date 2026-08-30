@@ -65,6 +65,10 @@ pub const Symbol = enum {
     infinity,
     partial_derivative,
     nabla,
+    summation,
+    product,
+    coproduct,
+    integral,
 };
 
 pub const Role = enum {
@@ -76,12 +80,19 @@ pub const AtomClass = enum {
     ordinary,
     binary,
     relation,
+    large_operator,
+};
+
+pub const LimitBehavior = enum {
+    scripts,
+    display_limits,
 };
 
 pub const SymbolInfo = struct {
     scalar: u21,
     role: Role,
     atom_class: AtomClass,
+    limit_behavior: LimitBehavior = .scripts,
 };
 
 pub const Action = union(enum) {
@@ -161,6 +172,10 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('∞', .identifier, .ordinary),
     symbolInfo('∂', .identifier, .ordinary),
     symbolInfo('∇', .identifier, .ordinary),
+    largeOperatorInfo('∑', .display_limits),
+    largeOperatorInfo('∏', .display_limits),
+    largeOperatorInfo('∐', .display_limits),
+    largeOperatorInfo('∫', .scripts),
 };
 
 /// The authoritative initial command set. Aliases are separate entries that
@@ -235,6 +250,10 @@ pub const entries = [_]Entry{
     symbolCommand("infty", .infinity),
     symbolCommand("partial", .partial_derivative),
     symbolCommand("nabla", .nabla),
+    symbolCommand("sum", .summation),
+    symbolCommand("prod", .product),
+    symbolCommand("coprod", .coproduct),
+    symbolCommand("int", .integral),
     .{ .name = "frac", .action = .fraction },
     .{ .name = "sqrt", .action = .square_root },
     .{ .name = "text", .action = .text },
@@ -253,6 +272,15 @@ pub fn lookupSymbol(symbol: Symbol) *const SymbolInfo {
 
 fn symbolInfo(scalar: u21, role: Role, atom_class: AtomClass) SymbolInfo {
     return .{ .scalar = scalar, .role = role, .atom_class = atom_class };
+}
+
+fn largeOperatorInfo(scalar: u21, limit_behavior: LimitBehavior) SymbolInfo {
+    return .{
+        .scalar = scalar,
+        .role = .operator,
+        .atom_class = .large_operator,
+        .limit_behavior = limit_behavior,
+    };
 }
 
 fn symbolCommand(name: []const u8, semantic_symbol: Symbol) Entry {
@@ -303,7 +331,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 72), entries.len);
+    try std.testing.expectEqual(@as(usize, 76), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         for (entry.name) |byte| try std.testing.expect(std.ascii.isAlphabetic(byte));
@@ -319,4 +347,12 @@ test "registry names and symbol metadata are complete" {
         var scalar_bytes: [4]u8 = undefined;
         _ = try std.unicode.utf8Encode(lookupSymbol(semantic_symbol).scalar, &scalar_bytes);
     }
+}
+
+test "large operators declare limit placement behavior" {
+    try std.testing.expectEqual(AtomClass.large_operator, lookupSymbol(.summation).atom_class);
+    try std.testing.expectEqual(LimitBehavior.display_limits, lookupSymbol(.summation).limit_behavior);
+    try std.testing.expectEqual(LimitBehavior.display_limits, lookupSymbol(.product).limit_behavior);
+    try std.testing.expectEqual(LimitBehavior.display_limits, lookupSymbol(.coproduct).limit_behavior);
+    try std.testing.expectEqual(LimitBehavior.scripts, lookupSymbol(.integral).limit_behavior);
 }

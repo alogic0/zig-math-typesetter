@@ -79,7 +79,11 @@ const Context = struct {
                 var scalar_bytes: [4]u8 = undefined;
                 const scalar_len = std.unicode.utf8Encode(symbol_info.scalar, &scalar_bytes) catch unreachable;
                 try context.writer.printStringEscaped(scalar_bytes[0..scalar_len]);
-                try context.writer.print(" {t} {t})", .{ symbol_info.role, symbol_info.atom_class });
+                try context.writer.print(" {t} {t}", .{ symbol_info.role, symbol_info.atom_class });
+                if (symbol_info.atom_class == .large_operator) {
+                    try context.writer.print(" {t}", .{symbol_info.limit_behavior});
+                }
+                try context.writer.writeByte(')');
             },
             .identifier => try context.renderLeaf("identifier", node, depth),
             .number => try context.renderLeaf("number", node, depth),
@@ -291,6 +295,22 @@ test "renders text with syntax and content spans" {
     try std.testing.expectEqualStrings(
         \\(row 0..12
         \\  (text 0..12 "a & b")
+        \\)
+        \\
+    , output);
+}
+
+test "renders large-operator limit metadata" {
+    var result = try parser.parseAlloc(std.testing.allocator, "\\sum\\int", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..8
+        \\  (symbol 0..4 summation "\xe2\x88\x91" operator large_operator display_limits)
+        \\  (symbol 4..8 integral "\xe2\x88\xab" operator large_operator scripts)
         \\)
         \\
     , output);

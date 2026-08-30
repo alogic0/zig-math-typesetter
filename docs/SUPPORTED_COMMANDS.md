@@ -83,10 +83,18 @@ backends. MathML rendering is not implemented yet.
 | `\infty` | ∞ | identifier | ordinary |
 | `\partial` | ∂ | identifier | ordinary |
 | `\nabla` | ∇ | identifier | ordinary |
+| `\sum` | ∑ | operator | large operator |
+| `\prod` | ∏ | operator | large operator |
+| `\coprod` | ∐ | operator | large operator |
+| `\int` | ∫ | operator | large operator |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair
 stores the same semantic symbol ID in the AST.
+
+The large operators carry an additional limit-placement contract: `\sum`,
+`\prod`, and `\coprod` use under/over limits in display style and side scripts
+otherwise. `\int` keeps side scripts in both styles.
 
 ## Structured commands
 
@@ -131,6 +139,6 @@ opening brace. Future MathML rendering will XML-escape all preserved content.
 
 ## Deferred commands
 
-Fences, large operators, spacing, accents, arrays, and macro-related commands
-remain unsupported. They return `unknown_command` until their registry entries
-and parser behavior are implemented and documented.
+Fences, spacing, accents, arrays, and macro-related commands remain unsupported.
+They return `unknown_command` until their registry entries and parser behavior
+are implemented and documented.

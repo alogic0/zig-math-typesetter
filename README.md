@@ -12,7 +12,8 @@ The repository currently contains the foundational public contracts, bounded
 UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands, including variants, arrows, and set notation. The
-first structured command, `\frac`, supports
+registry also distinguishes display-limit operators such as `\sum` from
+side-script operators such as `\int`. The first structured command, `\frac`, supports
 nested and scripted fractions with two required brace-group arguments. Square
 and indexed roots are available through `\sqrt`. A deterministic debug-tree
 backend is available for parser review. `\text` supports an initial flat,
