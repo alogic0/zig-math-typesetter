@@ -17,7 +17,9 @@ side-script operators such as `\int`, and includes upright named operators such
 as `\sin`, `\log`, and `\lim`. The first structured command, `\frac`,
 supports nested and scripted fractions with two required brace-group arguments.
 Square and indexed roots are available through `\sqrt`. A deterministic
-debug-tree backend is available for parser review. `\text` supports an initial flat,
+debug-tree backend is available for parser review. Narrow diacritic and wide
+arrow accents complement the initial hat, tilde, bar, dot, and vector set.
+`\text` supports an initial flat,
 verbatim plain-text subset. Common accents, overlines, underlines, and explicit
 over/under annotations are represented semantically. `\left` and `\right` provide bounded,
 nested pairing for the documented basic fence set. Seven explicit spacing

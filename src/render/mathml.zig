@@ -766,6 +766,36 @@ test "renders wide accents with fixed stretching hints" {
     ) != null);
 }
 
+test "renders expanded narrow and arrow accents" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\acute a+\\grave b+\\check c+\\breve d+\\mathring e+" ++
+            "\\overrightarrow{xy}+\\overleftarrow{xy}+\\overleftrightarrow{xy}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    for ([_][]const u8{ "´", "\x60", "ˇ", "˘", "˚" }) |accent| {
+        const fragment = try std.fmt.allocPrint(std.testing.allocator, "<mo>{s}</mo>", .{accent});
+        defer std.testing.allocator.free(fragment);
+        try std.testing.expect(std.mem.indexOf(u8, output, fragment) != null);
+    }
+    for ([_][]const u8{ "→", "←", "↔" }) |accent| {
+        const fragment = try std.fmt.allocPrint(
+            std.testing.allocator,
+            "<mo stretchy=\"true\">{s}</mo>",
+            .{accent},
+        );
+        defer std.testing.allocator.free(fragment);
+        try std.testing.expect(std.mem.indexOf(u8, output, fragment) != null);
+    }
+}
+
 test "renders stretchable overbrace and underbrace structures" {
     var parse_result = try parser.parseAlloc(
         std.testing.allocator,

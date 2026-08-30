@@ -185,8 +185,16 @@ pub const Accent = enum {
     tilde,
     dot,
     double_dot,
+    acute,
+    grave,
+    check,
+    breve,
+    math_ring,
     wide_hat,
     wide_tilde,
+    over_right_arrow,
+    over_left_arrow,
+    over_left_right_arrow,
 };
 
 /// A scoped mathematical alphabet selection. Rendering backends decide how to
@@ -484,8 +492,16 @@ pub const accent_infos = [_]AccentInfo{
     .{ .scalar = '~' },
     .{ .scalar = '˙' },
     .{ .scalar = '¨' },
+    .{ .scalar = '´' },
+    .{ .scalar = '`' },
+    .{ .scalar = 'ˇ' },
+    .{ .scalar = '˘' },
+    .{ .scalar = '˚' },
     .{ .scalar = '^', .wide = true },
     .{ .scalar = '~', .wide = true },
+    .{ .scalar = '→', .wide = true },
+    .{ .scalar = '←', .wide = true },
+    .{ .scalar = '↔', .wide = true },
 };
 
 pub const named_operator_infos = [_]NamedOperatorInfo{
@@ -746,8 +762,16 @@ pub const entries = [_]Entry{
     .{ .name = "tilde", .action = .{ .accent = .tilde } },
     .{ .name = "dot", .action = .{ .accent = .dot } },
     .{ .name = "ddot", .action = .{ .accent = .double_dot } },
+    .{ .name = "acute", .action = .{ .accent = .acute } },
+    .{ .name = "grave", .action = .{ .accent = .grave } },
+    .{ .name = "check", .action = .{ .accent = .check } },
+    .{ .name = "breve", .action = .{ .accent = .breve } },
+    .{ .name = "mathring", .action = .{ .accent = .math_ring } },
     .{ .name = "widehat", .action = .{ .accent = .wide_hat } },
     .{ .name = "widetilde", .action = .{ .accent = .wide_tilde } },
+    .{ .name = "overrightarrow", .action = .{ .accent = .over_right_arrow } },
+    .{ .name = "overleftarrow", .action = .{ .accent = .over_left_arrow } },
+    .{ .name = "overleftrightarrow", .action = .{ .accent = .over_left_right_arrow } },
     .{ .name = "overset", .action = .overset },
     .{ .name = "underset", .action = .underset },
     .{ .name = "left", .action = .left_fence },
@@ -897,7 +921,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 239), entries.len);
+    try std.testing.expectEqual(@as(usize, 247), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

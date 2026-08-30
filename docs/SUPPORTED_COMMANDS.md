@@ -399,6 +399,11 @@ accent commands, but carry a distinct semantic kind. They emit fixed
 `accent="true"` and `stretchy="true"` hints so MathML layout can stretch the
 compiled `^` or `~` character over a multi-atom body.
 
+The narrow `\acute`, `\grave`, `\check`, `\breve`, and `\mathring` commands
+use the same single-primary or grouped-body grammar and emit compiled accent
+characters. The wide `\overrightarrow`, `\overleftarrow`, and
+`\overleftrightarrow` commands emit compiled stretchable arrow accents.
+
 ### `\overbrace{body}` and `\underbrace{body}`
 
 These commands require one brace-group body and emit compiled stretchable `⏞`
@@ -491,7 +496,7 @@ because the environment has exactly one column.
 
 ## Deferred commands
 
-Wide and extensible accents, definition commands such as `\def` and
+Unlisted accents, definition commands such as `\def` and
 `\newcommand` inside expressions, and macro mutation commands remain
 unsupported. They return `unknown_command` until their registry entries and
 parser behavior are implemented and documented.

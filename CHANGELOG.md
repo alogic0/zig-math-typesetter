@@ -7,6 +7,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Five narrow diacritic accents and three stretchable over-arrow accents.
 - Generic bounded `array` rows with validated `l`, `c`, and `r` column
   specifications.
 - Bounded `alignedat` rows with a required positive alignment-pair count.

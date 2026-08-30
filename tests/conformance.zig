@@ -41,6 +41,7 @@ test "reviewed core corpus has stable structures in both styles" {
         .{ .source = "\\left(\\frac{a}{b}\\right]", .fragment = "<mfrac>" },
         .{ .source = "\\overline{x}+\\underline{y}", .fragment = "<mover>" },
         .{ .source = "\\hat{\\xi}+\\vec{x}+\\ddot{y}", .fragment = "<mi>ξ</mi>" },
+        .{ .source = "\\acute a+\\mathring b+\\overleftrightarrow{xy}", .fragment = "stretchy=\"true\">↔" },
         .{ .source = "\\sin^2 x+\\lim_{x\\to0}", .fragment = "<mi>lim</mi>" },
         .{ .source = "\\operatorname*{argmax}_{x}+\\mathop{F}_n", .fragment = "mathvariant=\"normal\">argmax" },
         .{ .source = "\\overset{n}{x}+\\underset{i}{y}", .fragment = "<munder>" },
