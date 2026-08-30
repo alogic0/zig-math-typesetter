@@ -39,6 +39,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - A compact, undecorated `smallmatrix` environment in the optional AMS profile.
 - Scoped `\mathfrak` Latin letters through MathML Core-safe Unicode mapping.
 - Explicit `\limits` and `\nolimits` overrides for large and named operators.
+- Display-limit custom operators through `\operatorname*{name}` and grouped
+  expression promotion through `\mathop{body}`.
 
 ## [0.4.0] - 2026-08-30
 

@@ -41,6 +41,11 @@ pub const LimitModified = struct {
     modifier: command_registry.LimitModifier,
 };
 
+pub const MathOperator = struct {
+    body: NodeIndex,
+    limit_behavior: command_registry.LimitBehavior,
+};
+
 pub const Fraction = struct {
     numerator: NodeIndex,
     denominator: NodeIndex,
@@ -128,6 +133,7 @@ pub const Data = union(enum) {
     superscript: Script,
     subsup: Subsup,
     limit_modified: LimitModified,
+    math_operator: MathOperator,
     fraction: Fraction,
     root: Root,
     text: Span,

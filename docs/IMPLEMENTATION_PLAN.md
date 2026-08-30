@@ -4,7 +4,7 @@
 
 Version 0.4.0 includes the complete 0.2 core profile plus an optional cumulative
 AMS table profile. The library includes
-bounded parsing, the documented 238-entry command registry, optional bounded
+bounded parsing, the documented 239-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
 and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
@@ -436,12 +436,13 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 238 control-sequence spellings to
+The compile-time registry currently maps 239 control-sequence spellings to
 typed parser actions: 160 spellings for 150 semantic symbols, 29 named operators,
-seven spacing commands, one no-op, and 41 structured commands. The structured
+seven spacing commands, one no-op, and 42 structured commands. The structured
 set includes `\frac`, `\sqrt`, `\text`, line and point accents, annotations,
 paired fences, one-column `\substack` limits, AMS environment delimiters, and eight scoped mathematical
-alphabets. The symbol set
+alphabets. Custom display-limit operators are available through starred
+`\operatorname*{name}` and grouped `\mathop{body}` forms. The symbol set
 includes lowercase and uppercase Greek, common variants,
 arrows, set notation, relations, binary operators, and ordinary mathematical
 symbols. `\sum`, `\prod`, and `\coprod` carry display-limit metadata, while

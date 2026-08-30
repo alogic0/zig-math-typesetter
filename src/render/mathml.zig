@@ -583,6 +583,29 @@ test "renders custom upright operator names and escapes their text" {
     ) != null);
 }
 
+test "renders starred operator names and promoted math operators" {
+    const options: options_module.Options = .{ .display_mode = .display_math };
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\operatorname*{argmax}_{x\\in X}+\\mathop{F}_{n}+\\mathop{G}\\nolimits_k",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"block\"><mrow>" ++
+            "<munder><mi mathvariant=\"normal\">argmax</mi><mrow><mi>x</mi><mo>∈</mo><mi>X</mi></mrow></munder>" ++
+            "<mo>+</mo><munder><mrow><mi>F</mi></mrow><mrow><mi>n</mi></mrow></munder>" ++
+            "<mo>+</mo><msub><mrow><mi>G</mi></mrow><mi>k</mi></msub></mrow></math>",
+        output,
+    );
+}
+
 test "renders parenthesized modulo with compiled text and spacing" {
     var parse_result = try parser.parseAlloc(std.testing.allocator, "a\\equiv b\\pmod{n+1}", .{});
     defer parse_result.deinit();

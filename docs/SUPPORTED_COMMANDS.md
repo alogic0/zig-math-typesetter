@@ -207,8 +207,9 @@ operators use display limits like `\sum`.
 
 ### Limit placement modifiers
 
-`\limits` and `\nolimits` may follow a large operator, named operator, or
-`\operatorname` and must appear before `_` and `^` scripts. `\limits` forces
+`\limits` and `\nolimits` may follow a large operator, named operator,
+`\operatorname`, `\operatorname*`, or `\mathop` and must appear before `_` and
+`^` scripts. `\limits` forces
 under/over placement in both inline and display styles; `\nolimits` forces side
 scripts in both styles. For example, `\int\limits_0^1` uses `munderover`, while
 `\sum\nolimits_{i=0}^n` uses `msubsup` even in display math. Misplaced,
@@ -348,6 +349,20 @@ creates one semantic operator atom and renders it as an upright `mi` with the
 fixed `mathvariant="normal"` value. Scripts attach to the complete operator and
 remain side scripts. Nested groups and embedded commands are rejected, and all
 preserved content is XML-escaped.
+
+The immediate starred form `\operatorname*{name}` uses the same flat content
+grammar and upright rendering, but places scripts under and over the operator in
+display math. Inline math keeps side scripts. Both forms accept explicit
+`\limits` and `\nolimits` overrides before scripts.
+
+### `\mathop{body}`
+
+`\mathop` promotes one required brace-group expression to an operator with the
+same default placement as `\operatorname*`: under/over limits in display math
+and side scripts inline. Unlike `\operatorname`, its body is a normal parsed
+math expression and may contain nested structures and supported commands.
+Explicit `\limits` and `\nolimits` overrides must follow the closing brace and
+precede any `_` or `^` scripts.
 
 ### `\pmod{modulus}`
 

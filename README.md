@@ -38,6 +38,9 @@ Explicit display, text, script, and scriptscript commands apply fixed MathML
 styles to one primary atom or brace-group body.
 Explicit `\limits` and `\nolimits` modifiers can override script placement on
 large and named operators without expanding the MathML attribute allowlist.
+Custom operators can be written as flat upright `\operatorname{name}`,
+display-limit `\operatorname*{name}`, or expression-based `\mathop{body}`
+forms; the starred and promoted forms use limits in display math by default.
 
 The optional `ams` profile adds bounded `matrix`, `pmatrix`, `bmatrix`,
 `Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, `aligned`, and `smallmatrix` environments. These

@@ -234,6 +234,7 @@ const Normalizer = struct {
                 style,
             ),
             .limit_modified => |modified| normalizer.normalizeNode(modified.base, style),
+            .math_operator => |operator| normalizer.normalizeNode(operator.body, style),
             .fraction => |fraction| normalizer.addNode(.{
                 .span = parsed_node.span,
                 .style = style,
@@ -525,6 +526,7 @@ const Normalizer = struct {
         return switch (base.data) {
             .symbol => |value| command_registry.lookupSymbol(value).limit_behavior,
             .named_operator => |value| command_registry.lookupNamedOperator(value).limit_behavior,
+            .math_operator => |operator| operator.limit_behavior,
             .math_style => |styled| normalizer.limitBehavior(styled.body),
             .limit_modified => |modified| normalizer.limitBehavior(modified.base),
             .group => |body| normalizer.limitBehavior(body),
@@ -545,6 +547,7 @@ const Normalizer = struct {
         return switch (normalizer.parsed_tree.node(parsed_index).?.data) {
             .math_style => |styled| styleForCommand(styled.kind),
             .limit_modified => |modified| normalizer.styleForParsedBase(modified.base, inherited),
+            .math_operator => |operator| normalizer.styleForParsedBase(operator.body, inherited),
             else => inherited,
         };
     }
@@ -696,6 +699,45 @@ test "explicit limit modifiers override style and operator defaults" {
         else => return error.ExpectedScripts,
     };
     try std.testing.expectEqual(ScriptPlacement.side, display_sum.placement);
+}
+
+test "custom math operators use display limits and accept overrides" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\operatorname*{argmax}_x+\\mathop{F}_n+\\mathop{G}\\nolimits_k",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+
+    var display = try normalizeAlloc(std.testing.allocator, &parsed, .{
+        .display_mode = .display_math,
+    });
+    defer display.deinit();
+    const display_children = display.rowChildren(display.root()).?;
+    for ([_]usize{ 0, 2 }) |index| {
+        const scripts = switch (display.node(display_children[index]).?.data) {
+            .scripts => |value| value,
+            else => return error.ExpectedScripts,
+        };
+        try std.testing.expectEqual(ScriptPlacement.limits, scripts.placement);
+    }
+    const overridden = switch (display.node(display_children[4]).?.data) {
+        .scripts => |value| value,
+        else => return error.ExpectedScripts,
+    };
+    try std.testing.expectEqual(ScriptPlacement.side, overridden.placement);
+
+    var inline_document = try normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer inline_document.deinit();
+    const inline_children = inline_document.rowChildren(inline_document.root()).?;
+    for ([_]usize{ 0, 2 }) |index| {
+        const scripts = switch (inline_document.node(inline_children[index]).?.data) {
+            .scripts => |value| value,
+            else => return error.ExpectedScripts,
+        };
+        try std.testing.expectEqual(ScriptPlacement.side, scripts.placement);
+    }
 }
 
 test "normalization preserves accent style and resolves named operator limits" {

@@ -299,6 +299,7 @@ pub const Action = union(enum) {
     square_root,
     text,
     operator_name,
+    math_operator,
     parenthesized_modulo,
     substack,
     overline,
@@ -718,6 +719,7 @@ pub const entries = [_]Entry{
     .{ .name = "sqrt", .action = .square_root },
     .{ .name = "text", .action = .text },
     .{ .name = "operatorname", .action = .operator_name },
+    .{ .name = "mathop", .action = .math_operator },
     .{ .name = "pmod", .action = .parenthesized_modulo },
     .{ .name = "substack", .action = .substack },
     .{ .name = "mathrm", .action = .{ .math_alphabet = .roman } },
@@ -809,7 +811,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .math_alphabet, .math_style, .limit_modifier, .fraction, .square_root, .text, .operator_name, .parenthesized_modulo, .substack, .overline, .underline, .overbrace, .underbrace, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
+        .named_operator, .accent, .math_alphabet, .math_style, .limit_modifier, .fraction, .square_root, .text, .operator_name, .math_operator, .parenthesized_modulo, .substack, .overline, .underline, .overbrace, .underbrace, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
     };
 }
 
@@ -846,6 +848,10 @@ test "registry resolves symbols, aliases, and structured actions" {
     try std.testing.expectEqual(
         std.meta.Tag(Action).text,
         std.meta.activeTag(lookup("text").?.action),
+    );
+    try std.testing.expectEqual(
+        std.meta.Tag(Action).math_operator,
+        std.meta.activeTag(lookup("mathop").?.action),
     );
     try std.testing.expectEqual(
         std.meta.Tag(Action).overset,
@@ -891,7 +897,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 238), entries.len);
+    try std.testing.expectEqual(@as(usize, 239), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

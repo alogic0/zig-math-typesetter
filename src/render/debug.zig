@@ -58,6 +58,18 @@ const Context = struct {
                     depth,
                 );
             },
+            .math_operator => |operator| {
+                const children = [_]NodeIndex{operator.body};
+                try context.renderBranch(
+                    switch (operator.limit_behavior) {
+                        .scripts => "math-operator",
+                        .display_limits => "math-operator-display-limits",
+                    },
+                    node.span,
+                    &children,
+                    depth,
+                );
+            },
             .fraction => |fraction| {
                 const children = [_]NodeIndex{
                     fraction.numerator,
@@ -467,6 +479,24 @@ test "renders explicit script placement modifiers" {
 
     try std.testing.expect(std.mem.indexOf(u8, output, "(limits 0..11") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "(nolimits 16..29") != null);
+}
+
+test "renders custom math operator metadata" {
+    var result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\operatorname*{argmax}_x+\\mathop{F}_n",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqual(
+        @as(usize, 2),
+        std.mem.count(u8, output, "(math-operator-display-limits"),
+    );
+    try std.testing.expect(std.mem.indexOf(u8, output, "(operator-name") != null);
 }
 
 test "renders over and under annotations in semantic order" {

@@ -389,6 +389,7 @@ const Parser = struct {
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
             .operator_name => parser.parseOperatorName(command_token, depth),
+            .math_operator => parser.parseMathOperator(command_token, depth),
             .parenthesized_modulo => parser.parseUnaryStructure(
                 command_token,
                 depth,
@@ -572,11 +573,37 @@ const Parser = struct {
     }
 
     fn parseText(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        parser.cursor += 1;
         return parser.parseFlatText(command_token, depth, .text);
     }
 
     fn parseOperatorName(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
-        return parser.parseFlatText(command_token, depth, .operator_name);
+        parser.cursor += 1;
+        const starred = parser.current().kind == .operator and
+            std.mem.eql(u8, parser.current().lexeme(parser.source).?, "*");
+        if (starred) parser.cursor += 1;
+
+        const name = try parser.parseFlatText(command_token, depth, .operator_name);
+        if (!starred) return name;
+        return parser.addNode(.{
+            .span = parser.nodeSpan(name),
+            .data = .{ .math_operator = .{
+                .body = name,
+                .limit_behavior = .display_limits,
+            } },
+        });
+    }
+
+    fn parseMathOperator(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const body = try parser.parseRequiredGroup(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
+            .data = .{ .math_operator = .{
+                .body = body,
+                .limit_behavior = .display_limits,
+            } },
+        });
     }
 
     fn parseFlatText(
@@ -585,7 +612,6 @@ const Parser = struct {
         depth: u16,
         comptime tag: std.meta.Tag(ast.Data),
     ) ParseError!NodeIndex {
-        parser.cursor += 1;
         parser.skipIgnored();
         const opening = parser.current();
         if (opening.kind != .open_group) {
@@ -795,7 +821,7 @@ const Parser = struct {
     fn supportsLimitModifier(parser: Parser, base: NodeIndex) bool {
         return switch (parser.nodes.items[@intCast(base)].data) {
             .symbol => |symbol| command_registry.lookupSymbol(symbol).atom_class == .large_operator,
-            .named_operator, .operator_name => true,
+            .named_operator, .operator_name, .math_operator => true,
             .math_style => |styled| parser.supportsLimitModifier(styled.body),
             else => false,
         };
@@ -1584,6 +1610,47 @@ test "operatorname parses flat upright text and attaches scripts" {
     var embedded = try parseAlloc(std.testing.allocator, "\\operatorname{\\alpha}", .{});
     defer embedded.deinit();
     try expectDiagnostic(embedded, .unsupported_command, .{ .start = 14, .end = 20 });
+}
+
+test "starred operatorname and mathop create display-limit operators" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\operatorname*{argmax}_{x}+\\mathop{F}\\nolimits_n",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+
+    const custom_script = switch (tree.node(children[0]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    const custom_operator = switch (tree.node(custom_script.base).?.data) {
+        .math_operator => |value| value,
+        else => return error.ExpectedMathOperator,
+    };
+    try std.testing.expectEqual(
+        command_registry.LimitBehavior.display_limits,
+        custom_operator.limit_behavior,
+    );
+    try expectData(.operator_name, tree.node(custom_operator.body).?);
+
+    const promoted_script = switch (tree.node(children[2]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    const modifier = switch (tree.node(promoted_script.base).?.data) {
+        .limit_modified => |value| value,
+        else => return error.ExpectedLimitModifier,
+    };
+    try std.testing.expectEqual(command_registry.LimitModifier.no_limits, modifier.modifier);
+    try expectData(.math_operator, tree.node(modifier.base).?);
+
+    var missing_group = try parseAlloc(std.testing.allocator, "\\mathop x", .{});
+    defer missing_group.deinit();
+    try expectDiagnostic(missing_group, .missing_argument, .{ .start = 8, .end = 9 });
 }
 
 test "pmod requires one brace-group argument" {

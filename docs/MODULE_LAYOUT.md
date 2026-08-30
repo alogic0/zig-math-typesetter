@@ -194,7 +194,7 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 238 exact control-sequence spellings
+The implemented registry contains 239 exact control-sequence spellings
 dispatched through typed parser actions. One hundred sixty spellings map to 150
 semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,
@@ -202,7 +202,8 @@ ordinary mathematical symbols, and large operators. Large operators declare
 whether scripts move to limits in display style. Twenty-nine named operators
 carry compiled upright text and limit-placement metadata. Symbol metadata is
 stored once per semantic ID, independently of command aliases. The remaining
-entries select structured alphabet, explicit style and limit placement, fraction, root, text, accent, annotation,
+entries select structured alphabet, explicit style and limit placement, custom
+operator promotion, fraction, root, text, accent, annotation,
 paired-fence, AMS environment, no-op, or spacing parsing. Every entry declares
 the minimum cumulative profile that enables it. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
