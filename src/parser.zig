@@ -371,6 +371,7 @@ const Parser = struct {
                 });
             },
             .accent => |accent| parser.parseAccent(command_token, depth, accent),
+            .math_alphabet => |alphabet| parser.parseMathAlphabet(command_token, depth, alphabet),
             .fraction => parser.parseFraction(command_token, depth),
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
@@ -412,6 +413,20 @@ const Parser = struct {
                 .numerator = numerator,
                 .denominator = denominator,
             } },
+        });
+    }
+
+    fn parseMathAlphabet(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        alphabet: command_registry.MathAlphabet,
+    ) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const body = try parser.parseRequiredGroup(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
+            .data = .{ .math_alphabet = .{ .body = body, .kind = alphabet } },
         });
     }
 
@@ -1439,6 +1454,29 @@ test "accents accept grouped or single-atom bodies" {
         else => return error.ExpectedAccent,
     };
     try expectData(.identifier, tree.node(accent.body).?);
+}
+
+test "math alphabet commands require and scope a brace-group body" {
+    var result = try parseAlloc(std.testing.allocator, "\\mathbf{Ax1}y", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const root_children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 2), root_children.len);
+
+    const alphabet_node = tree.node(root_children[0]).?;
+    const alphabet = switch (alphabet_node.data) {
+        .math_alphabet => |value| value,
+        else => return error.ExpectedMathAlphabet,
+    };
+    try std.testing.expectEqual(command_registry.MathAlphabet.bold, alphabet.kind);
+    try std.testing.expectEqual(Span{ .start = 0, .end = 12 }, alphabet_node.span);
+    try expectData(.group, tree.node(alphabet.body).?);
+    try expectData(.identifier, tree.node(root_children[1]).?);
+
+    var missing = try parseAlloc(std.testing.allocator, "\\mathbb R", .{});
+    defer missing.deinit();
+    try expectDiagnostic(missing, .missing_argument, .{ .start = 8, .end = 9 });
 }
 
 test "parses paired fences and semantic delimiters" {

@@ -5,6 +5,13 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ## [Unreleased]
 
+### Added
+
+- Scoped semantic support for `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`,
+  `\mathtt`, `\mathbb`, and `\mathcal`.
+- MathML Core-safe Unicode mathematical alphabet rendering with a fixed
+  `mathvariant="normal"` exception for roman identifiers.
+
 ## [0.4.0] - 2026-08-30
 
 ### Added

@@ -44,6 +44,7 @@ test "reviewed core corpus has stable structures in both styles" {
         .{ .source = "\\sin^2 x+\\lim_{x\\to0}", .fragment = "<mi>lim</mi>" },
         .{ .source = "\\overset{n}{x}+\\underset{i}{y}", .fragment = "<munder>" },
         .{ .source = "\\text{speed & distance [m/s]}", .fragment = "speed &amp; distance" },
+        .{ .source = "\\mathbf{x}+\\mathbb{R}+\\mathrm{d}", .fragment = "<mi>𝐱</mi>" },
         .{ .source = "a\\!b\\,c\\:d\\;e\\ f\\quad g\\qquad h", .fragment = "<mspace" },
     };
 
@@ -322,6 +323,7 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
     return switch (entry.action) {
         .symbol, .named_operator, .spacing => std.fmt.allocPrint(allocator, "\\{s}", .{entry.name}),
         .accent => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
+        .math_alphabet => std.fmt.allocPrint(allocator, "\\{s}{{Ax1}}", .{entry.name}),
         .fraction => allocator.dupe(u8, "\\frac{x}{y}"),
         .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
         .text => allocator.dupe(u8, "\\text{plain text}"),
@@ -405,6 +407,7 @@ fn expectAllowedTag(tag: []const u8) !void {
 
     if (std.mem.eql(u8, tag, "mtd columnalign=\"right\"") or
         std.mem.eql(u8, tag, "mtd columnalign=\"left\"")) return;
+    if (std.mem.eql(u8, tag, "mi mathvariant=\"normal\"")) return;
 
     const prefix = "mspace width=\"";
     if (std.mem.startsWith(u8, tag, prefix) and std.mem.endsWith(u8, tag, "\"/")) {

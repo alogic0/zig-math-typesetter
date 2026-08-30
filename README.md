@@ -31,6 +31,9 @@ reusable, explicitly owned sessions. Expansion is bounded by independent
 recursion, invocation, token, and byte limits.
 Separate declaration buffers can be parsed through a restricted, allocator-owned
 `\newcommand` API without enabling definition commands inside expressions.
+Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`, and
+`\mathcal` alphabets render Latin letters and available digits through the
+MathML Core-compatible mathematical alphanumeric Unicode repertoire.
 
 The optional `ams` profile adds bounded `matrix`, `pmatrix`, `bmatrix`,
 `Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, and `aligned` environments. These

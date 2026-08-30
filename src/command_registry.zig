@@ -113,6 +113,18 @@ pub const Accent = enum {
     double_dot,
 };
 
+/// A scoped mathematical alphabet selection. Rendering backends decide how to
+/// express these semantic variants without exposing arbitrary style input.
+pub const MathAlphabet = enum {
+    roman,
+    bold,
+    italic,
+    sans_serif,
+    monospace,
+    double_struck,
+    script,
+};
+
 pub const AccentInfo = struct {
     scalar: u21,
 };
@@ -188,6 +200,7 @@ pub const Action = union(enum) {
     symbol: Symbol,
     named_operator: NamedOperator,
     accent: Accent,
+    math_alphabet: MathAlphabet,
     fraction,
     square_root,
     text,
@@ -459,6 +472,13 @@ pub const entries = [_]Entry{
     .{ .name = "frac", .action = .fraction },
     .{ .name = "sqrt", .action = .square_root },
     .{ .name = "text", .action = .text },
+    .{ .name = "mathrm", .action = .{ .math_alphabet = .roman } },
+    .{ .name = "mathbf", .action = .{ .math_alphabet = .bold } },
+    .{ .name = "mathit", .action = .{ .math_alphabet = .italic } },
+    .{ .name = "mathsf", .action = .{ .math_alphabet = .sans_serif } },
+    .{ .name = "mathtt", .action = .{ .math_alphabet = .monospace } },
+    .{ .name = "mathbb", .action = .{ .math_alphabet = .double_struck } },
+    .{ .name = "mathcal", .action = .{ .math_alphabet = .script } },
     .{ .name = "overline", .action = .overline },
     .{ .name = "underline", .action = .underline },
     .{ .name = "hat", .action = .{ .accent = .hat } },
@@ -530,7 +550,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
+        .named_operator, .accent, .math_alphabet, .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
     };
 }
 
@@ -573,6 +593,13 @@ test "registry resolves symbols, aliases, and structured actions" {
         std.meta.activeTag(lookup("overset").?.action),
     );
     try std.testing.expectEqual(
+        MathAlphabet.double_struck,
+        switch (lookup("mathbb").?.action) {
+            .math_alphabet => |value| value,
+            else => return error.ExpectedMathAlphabet,
+        },
+    );
+    try std.testing.expectEqual(
         NamedOperator.lim,
         switch (lookup("lim").?.action) {
             .named_operator => |value| value,
@@ -591,7 +618,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 142), entries.len);
+    try std.testing.expectEqual(@as(usize, 149), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

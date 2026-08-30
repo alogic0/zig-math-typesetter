@@ -18,7 +18,8 @@ The public renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
 `class="zig-math"` and `display="inline|block"`. Descendant attributes are a
 renderer-selected `width` on `mspace`, drawn from `-0.1667em`, `0.1667em`,
 `0.2222em`, `0.2778em`, `0.3333em`, `1em`, or `2em`, and
-`columnalign="right|left"` on `mtd` within `aligned`.
+`columnalign="right|left"` on `mtd` within `aligned`. The only other descendant
+attribute is the fixed `mathvariant="normal"` on `mi` emitted by `\mathrm`.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -146,6 +147,30 @@ under/over placement in display math and side scripts in inline math. All other
 named operators keep side scripts in both styles.
 
 ## Structured commands
+
+### Mathematical alphabets
+
+| Command | Semantic alphabet | Rendered repertoire |
+| --- | --- | --- |
+| `\mathrm{body}` | roman | original characters; `mathvariant="normal"` on `mi` |
+| `\mathbf{body}` | bold | mathematical bold Latin letters and digits |
+| `\mathit{body}` | italic | mathematical italic Latin letters |
+| `\mathsf{body}` | sans serif | mathematical sans-serif Latin letters and digits |
+| `\mathtt{body}` | monospace | mathematical monospace Latin letters and digits |
+| `\mathbb{body}` | double struck | mathematical double-struck Latin letters and digits |
+| `\mathcal{body}` | script | mathematical script Latin letters |
+
+Each command requires one brace-group body and creates a scoped semantic
+alphabet node. Alphabet nodes may nest; an inner selection overrides its outer
+selection only for the inner body. Ordinary operators, punctuation, spacing,
+text, and named operators are unchanged. Unsupported characters are preserved
+rather than approximated.
+
+Except for `\mathrm`, the renderer emits Unicode Mathematical Alphanumeric
+Symbols instead of legacy `mathvariant` values. This follows MathML Core's
+portable rendering model while keeping the output contract free of
+source-controlled attributes. Script has no digit repertoire, so digits inside
+`\mathcal` are preserved.
 
 ### `\relax`
 

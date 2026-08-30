@@ -62,6 +62,11 @@ pub const Accent = struct {
     kind: command_registry.Accent,
 };
 
+pub const Alphabet = struct {
+    body: NodeIndex,
+    kind: command_registry.MathAlphabet,
+};
+
 pub const Fence = struct {
     left: ast.FenceDelimiter,
     body: NodeIndex,
@@ -84,6 +89,7 @@ pub const Data = union(enum) {
     root: Root,
     text: Span,
     accent: Accent,
+    math_alphabet: Alphabet,
     overline: NodeIndex,
     underline: NodeIndex,
     overset: Annotation,
@@ -248,6 +254,14 @@ const Normalizer = struct {
                 .data = .{ .accent = .{
                     .body = try normalizer.normalizeNode(accent.body, style),
                     .kind = accent.kind,
+                } },
+            }),
+            .math_alphabet => |alphabet| normalizer.addNode(.{
+                .span = parsed_node.span,
+                .style = style,
+                .data = .{ .math_alphabet = .{
+                    .body = try normalizer.normalizeNode(alphabet.body, style),
+                    .kind = alphabet.kind,
                 } },
             }),
             .overline => |body| normalizer.addUnary(parsed_node.span, body, style, .overline),

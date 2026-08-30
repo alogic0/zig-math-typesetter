@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const ast = @import("../ast.zig");
 const command_registry = @import("../command_registry.zig");
+const math_alphabet = @import("../math_alphabet.zig");
 const normalize = @import("../normalize.zig");
 const options_module = @import("../options.zig");
 const parser = @import("../parser.zig");
@@ -13,6 +14,7 @@ const Context = struct {
     source: []const u8,
     document: *const normalize.Document,
     writer: *Writer,
+    alphabet: ?command_registry.MathAlphabet = null,
 
     fn renderNode(context: Context, index: normalize.NodeIndex) Writer.Error!void {
         const node = context.document.node(index) orelse unreachable;
@@ -55,6 +57,11 @@ const Context = struct {
                 try context.renderScalar(command_registry.lookupAccent(accent.kind).scalar);
                 try context.writer.writeAll("</mo></mover>");
             },
+            .math_alphabet => |alphabet| {
+                var nested = context;
+                nested.alphabet = alphabet.kind;
+                try nested.renderNode(alphabet.body);
+            },
             .overline => |body| {
                 try context.writer.writeAll("<mover>");
                 try context.renderNode(body);
@@ -96,8 +103,9 @@ const Context = struct {
                     .identifier => "mi",
                     .operator => "mo",
                 };
-                try context.writer.print("<{s}>", .{element});
-                try context.renderScalar(info.scalar);
+                const apply_alphabet = info.role == .identifier;
+                try context.renderTokenOpen(element, apply_alphabet);
+                try context.renderAlphabetScalar(info.scalar, apply_alphabet);
                 try context.writer.print("</{s}>", .{element});
             },
             .named_operator => |operator| {
@@ -106,9 +114,9 @@ const Context = struct {
                 try context.writer.writeAll("</mi>");
             },
             .relax => {},
-            .identifier => try context.renderSourceLeaf("mi", node.span),
-            .number => try context.renderSourceLeaf("mn", node.span),
-            .operator, .punctuation => try context.renderSourceLeaf("mo", node.span),
+            .identifier => try context.renderSourceLeaf("mi", node.span, true),
+            .number => try context.renderSourceLeaf("mn", node.span, true),
+            .operator, .punctuation => try context.renderSourceLeaf("mo", node.span, false),
         }
     }
 
@@ -201,6 +209,22 @@ const Context = struct {
         try writeEscaped(context.writer, scalar_bytes[0..scalar_len]);
     }
 
+    fn renderAlphabetScalar(context: Context, scalar: u21, apply_alphabet: bool) Writer.Error!void {
+        const rendered = if (apply_alphabet)
+            if (context.alphabet) |alphabet| math_alphabet.mapScalar(alphabet, scalar) else scalar
+        else
+            scalar;
+        try context.renderScalar(rendered);
+    }
+
+    fn renderTokenOpen(context: Context, element: []const u8, apply_alphabet: bool) Writer.Error!void {
+        if (apply_alphabet and context.alphabet == .roman and std.mem.eql(u8, element, "mi")) {
+            try context.writer.print("<{s} mathvariant=\"normal\">", .{element});
+        } else {
+            try context.writer.print("<{s}>", .{element});
+        }
+    }
+
     fn renderFence(context: Context, delimiter: ast.FenceDelimiter) Writer.Error!void {
         const bytes = switch (delimiter) {
             .left_parenthesis => "(",
@@ -217,10 +241,36 @@ const Context = struct {
         try context.writer.writeAll("</mo>");
     }
 
-    fn renderSourceLeaf(context: Context, element: []const u8, span: @import("../diagnostic.zig").Span) Writer.Error!void {
-        try context.writer.print("<{s}>", .{element});
-        try writeEscaped(context.writer, sourceSlice(context.source, span));
+    fn renderSourceLeaf(
+        context: Context,
+        element: []const u8,
+        span: @import("../diagnostic.zig").Span,
+        apply_alphabet: bool,
+    ) Writer.Error!void {
+        try context.renderTokenOpen(element, apply_alphabet);
+        const source = sourceSlice(context.source, span);
+        if (apply_alphabet and context.alphabet != null and context.alphabet != .roman) {
+            try context.writeMappedAscii(source, context.alphabet.?);
+        } else {
+            try writeEscaped(context.writer, source);
+        }
         try context.writer.print("</{s}>", .{element});
+    }
+
+    fn writeMappedAscii(
+        context: Context,
+        source: []const u8,
+        alphabet: command_registry.MathAlphabet,
+    ) Writer.Error!void {
+        for (source) |byte| {
+            const mapped = math_alphabet.mapScalar(alphabet, byte);
+            if (mapped != byte) {
+                try context.renderScalar(mapped);
+            } else {
+                const one = [1]u8{byte};
+                try writeEscaped(context.writer, &one);
+            }
+        }
     }
 };
 
@@ -333,6 +383,52 @@ test "renders display limits and integral side scripts" {
         "<math class=\"zig-math\" display=\"block\"><mrow>" ++
             "<munderover><mo>∑</mo><mi>i</mi><mi>n</mi></munderover><mo>+</mo>" ++
             "<msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup></mrow></math>",
+        output,
+    );
+}
+
+test "renders scoped mathematical alphabets with MathML Core-safe output" {
+    const source = "\\mathrm{M}\\mathbf{Ax7}\\mathit{Ah}\\mathsf{Az8}" ++
+        "\\mathtt{Az9}\\mathbb{CRa0}\\mathcal{BMo7}+x";
+    var parse_result = try parser.parseAlloc(std.testing.allocator, source, .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow>" ++
+            "<mrow><mi mathvariant=\"normal\">M</mi></mrow>" ++
+            "<mrow><mi>𝐀</mi><mi>𝐱</mi><mn>𝟕</mn></mrow>" ++
+            "<mrow><mi>𝐴</mi><mi>ℎ</mi></mrow>" ++
+            "<mrow><mi>𝖠</mi><mi>𝗓</mi><mn>𝟪</mn></mrow>" ++
+            "<mrow><mi>𝙰</mi><mi>𝚣</mi><mn>𝟿</mn></mrow>" ++
+            "<mrow><mi>ℂ</mi><mi>ℝ</mi><mi>𝕒</mi><mn>𝟘</mn></mrow>" ++
+            "<mrow><mi>ℬ</mi><mi>ℳ</mi><mi>ℴ</mi><mn>7</mn></mrow>" ++
+            "<mo>+</mo><mi>x</mi></mrow></math>",
+        output,
+    );
+}
+
+test "nested math alphabets override only their own scope" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\mathrm{A\\mathbf{x}B}y",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow><mrow>" ++
+            "<mi mathvariant=\"normal\">A</mi><mrow><mi>𝐱</mi></mrow>" ++
+            "<mi mathvariant=\"normal\">B</mi></mrow><mi>y</mi></mrow></math>",
         output,
     );
 }

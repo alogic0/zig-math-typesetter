@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 const command_registry = @import("command_registry.zig");
 const AccentKind = command_registry.Accent;
 const NamedOperator = command_registry.NamedOperator;
+const MathAlphabet = command_registry.MathAlphabet;
 const Spacing = command_registry.Spacing;
 const Symbol = command_registry.Symbol;
 const Span = @import("diagnostic.zig").Span;
@@ -53,6 +54,11 @@ pub const Annotation = struct {
 pub const Accent = struct {
     body: NodeIndex,
     kind: AccentKind,
+};
+
+pub const Alphabet = struct {
+    body: NodeIndex,
+    kind: MathAlphabet,
 };
 
 pub const FenceDelimiter = enum {
@@ -105,6 +111,7 @@ pub const Data = union(enum) {
     root: Root,
     text: Span,
     accent: Accent,
+    math_alphabet: Alphabet,
     overline: NodeIndex,
     underline: NodeIndex,
     overset: Annotation,

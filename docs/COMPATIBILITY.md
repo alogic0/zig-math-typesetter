@@ -2,8 +2,8 @@
 
 ## Profile
 
-Version 0.4.0 retains the version 0.3.0 command surface in the default `core`
-profile. The optional cumulative `ams` profile additionally enables the documented matrix,
+Version 0.4.0 extends the default `core` profile with the documented scoped
+mathematical alphabets. The optional cumulative `ams` profile additionally enables the documented matrix,
 cases, and aligned environments. The complete, case-sensitive surface is
 [Supported commands](SUPPORTED_COMMANDS.md). A construct is supported only when
 the registry, parser semantics, normalization, MathML output, diagnostics,
@@ -21,7 +21,7 @@ network, font, or DOM behavior.
 - generic arrays with source-defined column specifications, `alignedat`, and
   other unlisted environments;
 - equation numbering and cross-references;
-- style, size, color, font, and class commands;
+- unlisted style and size commands, color commands, and class commands;
 - URLs, images, arbitrary HTML, SVG, CSS, and event attributes;
 - chemistry, diagrams, and drawing packages; and
 - HTML/CSS, SVG, canvas, or raster layout backends.
@@ -45,8 +45,8 @@ The only output vocabulary is documented in
 [Supported commands](SUPPORTED_COMMANDS.md#mathml-output-contract). All
 source-derived text is XML-escaped. The library neither trusts nor inserts DOM
 nodes; a browser host must independently allowlist the exact namespace,
-elements, root attributes, fixed `mspace` widths, and fixed `mtd` alignment
-values.
+elements, root attributes, fixed `mspace` widths, fixed `mtd` alignment values,
+and fixed `mathvariant="normal"` values on `mi`.
 
 Native MathML presentation and accessibility depend on the consuming browser,
 platform, fonts, and assistive technology. Hosts should test representative
