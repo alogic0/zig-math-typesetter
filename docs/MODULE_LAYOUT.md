@@ -101,6 +101,10 @@ Allocator and writer errors remain Zig errors rather than source diagnostics.
 Defines internal token kinds and source spans. Tokens should refer to offsets in
 the document's owned source rather than store unstable slices.
 
+The implemented token representation stores only a kind and half-open byte
+span. Its checked `lexeme` helper borrows from source supplied by the caller;
+tokens themselves own and borrow no source memory.
+
 ### `src/lexer.zig`
 
 Converts source bytes into TeX-like tokens. It owns:
@@ -114,6 +118,13 @@ Converts source bytes into TeX-like tokens. It owns:
 - invalid UTF-8 policy.
 
 The lexer must not decide command semantics.
+
+The implemented allocating lexer validates the complete source as UTF-8,
+collapses whitespace runs, retains comments as single tokens, distinguishes
+control words and control symbols, and always appends an end-of-input token.
+Its result owns the successful token slice and provides `deinit`; diagnostic
+results own no memory. Source and token limits are checked before unbounded work
+or allocation.
 
 ### `src/macro_expander.zig`
 

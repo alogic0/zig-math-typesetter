@@ -43,9 +43,27 @@ pub fn build(b: *std.Build) void {
         }),
     });
     wasm_check.entry = .disabled;
+    const wasm_lexer_check = b.addExecutable(.{
+        .name = "math-typesetter-lexer-wasm-check",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/wasm_lexer_check.zig"),
+            .target = wasm_target,
+            .optimize = optimize,
+            .imports = &.{.{
+                .name = "math_typesetter_lexer",
+                .module = b.createModule(.{
+                    .root_source_file = b.path("src/lexer.zig"),
+                    .target = wasm_target,
+                    .optimize = optimize,
+                }),
+            }},
+        }),
+    });
+    wasm_lexer_check.entry = .disabled;
     const wasm_check_step = b.step(
         "check-wasm",
         "Compile the public package for wasm32-freestanding",
     );
     wasm_check_step.dependOn(&wasm_check.step);
+    wasm_check_step.dependOn(&wasm_lexer_check.step);
 }

@@ -22,7 +22,8 @@ pub const Profile = options.Profile;
 pub const MacroPolicy = options.MacroPolicy;
 pub const Options = options.Options;
 
-test "package scaffold loads" {
+test "public contract and internal lexer load" {
     std.testing.refAllDecls(@This());
+    std.testing.refAllDecls(@import("lexer.zig"));
     try std.testing.expectEqualStrings("0.0.0", version);
 }

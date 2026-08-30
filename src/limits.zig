@@ -4,6 +4,7 @@ const std = @import("std");
 
 pub const Limits = struct {
     max_source_bytes: u32 = 64 * 1024,
+    /// Includes the lexer's final end-of-input token.
     max_tokens: u32 = 32 * 1024,
     max_nodes: u32 = 16 * 1024,
     max_nesting_depth: u16 = 64,
