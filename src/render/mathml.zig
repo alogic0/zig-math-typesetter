@@ -243,6 +243,13 @@ const Context = struct {
             .left_brace => "{",
             .right_brace => "}",
             .vertical_bar => "|",
+            .left_angle => "⟨",
+            .right_angle => "⟩",
+            .left_floor => "⌊",
+            .right_floor => "⌋",
+            .left_ceiling => "⌈",
+            .right_ceiling => "⌉",
+            .double_vertical => "‖",
             .invisible => return,
         };
         try context.writer.writeAll("<mo>");
@@ -509,6 +516,25 @@ test "renders fences accents annotations and spacing" {
             "</mrow><mo>]</mo></mrow></mrow></math>",
         output,
     );
+}
+
+test "renders the expanded compiled fence repertoire" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\left\\langle x\\right\\rangle+\\left\\lfloor y\\right\\rfloor+" ++
+            "\\left\\lceil z\\right\\rceil+\\left\\Vert v\\right\\Vert",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    for ([_][]const u8{ "<mo>⟨</mo>", "<mo>⟩</mo>", "<mo>⌊</mo>", "<mo>⌋</mo>", "<mo>⌈</mo>", "<mo>⌉</mo>", "<mo>‖</mo>" }) |fragment| {
+        try std.testing.expect(std.mem.indexOf(u8, output, fragment) != null);
+    }
 }
 
 test "renders Greek accents and named operators with stable MathML" {

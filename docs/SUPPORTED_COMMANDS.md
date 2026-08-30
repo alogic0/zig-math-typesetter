@@ -118,6 +118,13 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\prod` | ∏ | operator | large operator |
 | `\coprod` | ∐ | operator | large operator |
 | `\int` | ∫ | operator | large operator |
+| `\langle` | ⟨ | operator | ordinary |
+| `\rangle` | ⟩ | operator | ordinary |
+| `\lfloor` | ⌊ | operator | ordinary |
+| `\rfloor` | ⌋ | operator | ordinary |
+| `\lceil` | ⌈ | operator | ordinary |
+| `\rceil` | ⌉ | operator | ordinary |
+| `\Vert` | ‖ | operator | ordinary |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair
@@ -262,7 +269,9 @@ position.
 ### `\left delimiter ... \right delimiter`
 
 Paired fences accept `(` and `)`; `[` and `]`; escaped braces `\{` and `\}`;
-the symmetric vertical bar `|`; and `.` for an invisible side. Opening sides
+angle brackets `\langle` and `\rangle`; floors `\lfloor` and `\rfloor`;
+ceilings `\lceil` and `\rceil`; the symmetric vertical bars `|` and `\Vert`;
+and `.` for an invisible side. Opening sides
 accept only opening delimiters, closing sides accept only closing delimiters,
 and the two visible shapes need not match. Whitespace and comments may precede
 either delimiter.

@@ -70,6 +70,13 @@ pub const FenceDelimiter = enum {
     left_brace,
     right_brace,
     vertical_bar,
+    left_angle,
+    right_angle,
+    left_floor,
+    right_floor,
+    left_ceiling,
+    right_ceiling,
+    double_vertical,
     invisible,
 };
 

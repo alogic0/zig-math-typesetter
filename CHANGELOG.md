@@ -14,6 +14,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - Bold and italic mathematical Greek mapping for ordinary letters, variants,
   nabla, and partial differential.
 - `\dfrac`, `\tfrac`, and `\binom` with fixed MathML Core fraction attributes.
+- Angle-bracket, floor, ceiling, and double-vertical delimiter commands for
+  standalone symbols and `\left`/`\right` fences.
 
 ## [0.4.0] - 2026-08-30
 

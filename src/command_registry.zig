@@ -85,6 +85,13 @@ pub const Symbol = enum {
     product,
     coproduct,
     integral,
+    left_angle,
+    right_angle,
+    left_floor,
+    right_floor,
+    left_ceiling,
+    right_ceiling,
+    double_vertical,
 };
 
 pub const Role = enum {
@@ -313,6 +320,13 @@ pub const symbol_infos = [_]SymbolInfo{
     largeOperatorInfo('∏', .display_limits),
     largeOperatorInfo('∐', .display_limits),
     largeOperatorInfo('∫', .scripts),
+    symbolInfo('⟨', .operator, .ordinary),
+    symbolInfo('⟩', .operator, .ordinary),
+    symbolInfo('⌊', .operator, .ordinary),
+    symbolInfo('⌋', .operator, .ordinary),
+    symbolInfo('⌈', .operator, .ordinary),
+    symbolInfo('⌉', .operator, .ordinary),
+    symbolInfo('‖', .operator, .ordinary),
 };
 
 pub const accent_infos = [_]AccentInfo{
@@ -447,6 +461,13 @@ pub const entries = [_]Entry{
     symbolCommand("prod", .product),
     symbolCommand("coprod", .coproduct),
     symbolCommand("int", .integral),
+    symbolCommand("langle", .left_angle),
+    symbolCommand("rangle", .right_angle),
+    symbolCommand("lfloor", .left_floor),
+    symbolCommand("rfloor", .right_floor),
+    symbolCommand("lceil", .left_ceiling),
+    symbolCommand("rceil", .right_ceiling),
+    symbolCommand("Vert", .double_vertical),
     namedOperatorCommand("sin", .sin),
     namedOperatorCommand("cos", .cos),
     namedOperatorCommand("tan", .tan),
@@ -628,7 +649,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 152), entries.len);
+    try std.testing.expectEqual(@as(usize, 159), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

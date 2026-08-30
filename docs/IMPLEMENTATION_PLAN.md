@@ -4,7 +4,7 @@
 
 Version 0.4.0 includes the complete 0.2 core profile plus an optional cumulative
 AMS table profile. The library includes
-bounded parsing, the documented 152-entry command registry, optional bounded
+bounded parsing, the documented 159-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
 and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
@@ -432,8 +432,8 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 152 control-sequence spellings to
-typed parser actions: 88 spellings for 81 semantic symbols, 29 named operators,
+The compile-time registry currently maps 159 control-sequence spellings to
+typed parser actions: 95 spellings for 88 semantic symbols, 29 named operators,
 seven spacing commands, one no-op, and 27 structured commands. The structured
 set includes `\frac`, `\sqrt`, `\text`, line and point accents, annotations,
 paired fences, AMS environment delimiters, and seven scoped mathematical
@@ -445,7 +445,8 @@ symbols. `\sum`, `\prod`, and `\coprod` carry display-limit metadata, while
 rejecting nested groups and embedded commands. Accents and explicit over/under
 annotations use typed semantic children and accept scripts. Other
 structured commands remain for subsequent parser slices. Paired fences support
-parentheses, brackets, escaped braces, vertical bars, and invisible sides with
+parentheses, brackets, escaped braces, angle brackets, floors, ceilings,
+vertical bars, and invisible sides with
 dedicated delimiter and pairing diagnostics. Seven explicit spacing commands
 store signed eighteenth-em units and reject scripts. Deterministic
 debug-tree output now covers every implemented AST node through writer and

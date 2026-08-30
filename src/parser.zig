@@ -621,6 +621,22 @@ const Parser = struct {
                 .right_brace
             else
                 return parser.fail(.invalid_fence_delimiter, delimiter.span),
+            .control_word => if (std.mem.eql(u8, lexeme, "\\langle"))
+                .left_angle
+            else if (std.mem.eql(u8, lexeme, "\\rangle"))
+                .right_angle
+            else if (std.mem.eql(u8, lexeme, "\\lfloor"))
+                .left_floor
+            else if (std.mem.eql(u8, lexeme, "\\rfloor"))
+                .right_floor
+            else if (std.mem.eql(u8, lexeme, "\\lceil"))
+                .left_ceiling
+            else if (std.mem.eql(u8, lexeme, "\\rceil"))
+                .right_ceiling
+            else if (std.mem.eql(u8, lexeme, "\\Vert"))
+                .double_vertical
+            else
+                return parser.fail(.invalid_fence_delimiter, delimiter.span),
             .operator => if (std.mem.eql(u8, lexeme, "|"))
                 .vertical_bar
             else
@@ -629,11 +645,11 @@ const Parser = struct {
         };
         const valid = switch (side) {
             .left => switch (value) {
-                .left_parenthesis, .left_bracket, .left_brace, .vertical_bar, .invisible => true,
+                .left_parenthesis, .left_bracket, .left_brace, .vertical_bar, .left_angle, .left_floor, .left_ceiling, .double_vertical, .invisible => true,
                 else => false,
             },
             .right => switch (value) {
-                .right_parenthesis, .right_bracket, .right_brace, .vertical_bar, .invisible => true,
+                .right_parenthesis, .right_bracket, .right_brace, .vertical_bar, .right_angle, .right_floor, .right_ceiling, .double_vertical, .invisible => true,
                 else => false,
             },
         };
@@ -1549,6 +1565,30 @@ test "fences nest and accept scripts" {
     const outer_children = tree.rowChildren(outer.body).?;
     try std.testing.expectEqual(@as(usize, 1), outer_children.len);
     try expectData(.fraction, tree.node(outer_children[0]).?);
+}
+
+test "parses angle floor ceiling and double-vertical fences" {
+    const cases = [_]struct {
+        source: []const u8,
+        left: ast.FenceDelimiter,
+        right: ast.FenceDelimiter,
+    }{
+        .{ .source = "\\left\\langle x\\right\\rangle", .left = .left_angle, .right = .right_angle },
+        .{ .source = "\\left\\lfloor x\\right\\rfloor", .left = .left_floor, .right = .right_floor },
+        .{ .source = "\\left\\lceil x\\right\\rceil", .left = .left_ceiling, .right = .right_ceiling },
+        .{ .source = "\\left\\Vert x\\right\\Vert", .left = .double_vertical, .right = .double_vertical },
+    };
+    for (cases) |case| {
+        var result = try parseAlloc(std.testing.allocator, case.source, .{});
+        defer result.deinit();
+        const parsed = try expectParsed(result);
+        const fence = switch (parsed.tree().node(parsed.tree().rowChildren(parsed.tree().root()).?[0]).?.data) {
+            .fence => |value| value,
+            else => return error.ExpectedFence,
+        };
+        try std.testing.expectEqual(case.left, fence.left);
+        try std.testing.expectEqual(case.right, fence.right);
+    }
 }
 
 test "reports fence pairing and delimiter diagnostics" {
