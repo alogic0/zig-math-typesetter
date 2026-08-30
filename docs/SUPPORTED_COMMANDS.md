@@ -172,6 +172,16 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\nwarrow` | ↖ | operator | relation |
 | `\hookleftarrow` | ↩ | operator | relation |
 | `\hookrightarrow` | ↪ | operator | relation |
+| `\mp` | ∓ | operator | binary |
+| `\circ` | ∘ | operator | binary |
+| `\bullet` | ∙ | operator | binary |
+| `\star` | ⋆ | operator | binary |
+| `\diamond` | ⋄ | operator | binary |
+| `\uplus` | ⊎ | operator | binary |
+| `\sqcap` | ⊓ | operator | binary |
+| `\sqcup` | ⊔ | operator | binary |
+| `\triangleleft` | ◁ | operator | binary |
+| `\triangleright` | ▷ | operator | binary |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair

@@ -729,6 +729,23 @@ test "renders vertical diagonal and hooked arrows" {
     }
 }
 
+test "renders the extended binary operator set" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\mp\\circ\\bullet\\star\\diamond\\uplus\\sqcap\\sqcup\\triangleleft\\triangleright",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+    for ([_][]const u8{ "∓", "∘", "∙", "⋆", "⋄", "⊎", "⊓", "⊔", "◁", "▷" }) |symbol| {
+        try std.testing.expect(std.mem.indexOf(u8, output, symbol) != null);
+    }
+}
+
 test "renders an AMS matrix through table elements" {
     const source = "\\begin{matrix}a&b\\\\c&\\frac{d}{e}\\end{matrix}";
     var parse_result = try parser.parseAllocWithProfile(

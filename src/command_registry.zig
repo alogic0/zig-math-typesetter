@@ -135,6 +135,16 @@ pub const Symbol = enum {
     north_west_arrow,
     hook_left_arrow,
     hook_right_arrow,
+    minus_plus,
+    composition,
+    bullet_operator,
+    star_operator,
+    diamond_operator,
+    multiset_union,
+    square_intersection,
+    square_union,
+    triangle_left,
+    triangle_right,
 };
 
 pub const Role = enum {
@@ -425,6 +435,16 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('↖', .operator, .relation),
     symbolInfo('↩', .operator, .relation),
     symbolInfo('↪', .operator, .relation),
+    symbolInfo('∓', .operator, .binary),
+    symbolInfo('∘', .operator, .binary),
+    symbolInfo('∙', .operator, .binary),
+    symbolInfo('⋆', .operator, .binary),
+    symbolInfo('⋄', .operator, .binary),
+    symbolInfo('⊎', .operator, .binary),
+    symbolInfo('⊓', .operator, .binary),
+    symbolInfo('⊔', .operator, .binary),
+    symbolInfo('◁', .operator, .binary),
+    symbolInfo('▷', .operator, .binary),
 };
 
 pub const accent_infos = [_]AccentInfo{
@@ -614,6 +634,16 @@ pub const entries = [_]Entry{
     symbolCommand("nwarrow", .north_west_arrow),
     symbolCommand("hookleftarrow", .hook_left_arrow),
     symbolCommand("hookrightarrow", .hook_right_arrow),
+    symbolCommand("mp", .minus_plus),
+    symbolCommand("circ", .composition),
+    symbolCommand("bullet", .bullet_operator),
+    symbolCommand("star", .star_operator),
+    symbolCommand("diamond", .diamond_operator),
+    symbolCommand("uplus", .multiset_union),
+    symbolCommand("sqcap", .square_intersection),
+    symbolCommand("sqcup", .square_union),
+    symbolCommand("triangleleft", .triangle_left),
+    symbolCommand("triangleright", .triangle_right),
     namedOperatorCommand("sin", .sin),
     namedOperatorCommand("cos", .cos),
     namedOperatorCommand("tan", .tan),
@@ -802,7 +832,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 212), entries.len);
+    try std.testing.expectEqual(@as(usize, 222), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

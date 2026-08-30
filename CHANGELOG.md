@@ -28,6 +28,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   relation commands.
 - Multiple and contour integrals plus six display-limit big operators.
 - Vertical, diagonal, and hooked arrow commands.
+- Ten additional binary operators covering composition, multiset and square
+  operations, and triangle operators.
 
 ## [0.4.0] - 2026-08-30
 
