@@ -62,6 +62,12 @@ const Context = struct {
                     try context.renderBranch("sqrt", node.span, &children, depth);
                 }
             },
+            .text => |content_span| {
+                try context.indent(depth);
+                try context.writer.print("(text {}..{} ", .{ node.span.start, node.span.end });
+                try context.writer.printStringEscaped(sourceSlice(context.source, content_span));
+                try context.writer.writeByte(')');
+            },
             .symbol => |symbol| {
                 const symbol_info = command_registry.lookupSymbol(symbol);
                 try context.indent(depth);
@@ -275,6 +281,21 @@ test "renders square and indexed roots in semantic order" {
     , indexed_output);
 }
 
+test "renders text with syntax and content spans" {
+    var result = try parser.parseAlloc(std.testing.allocator, "\\text{a & b}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..12
+        \\  (text 0..12 "a & b")
+        \\)
+        \\
+    , output);
+}
+
 test "renders empty rows and aliases semantically" {
     var empty_result = try parser.parseAlloc(std.testing.allocator, "", .{});
     defer empty_result.deinit();
@@ -319,7 +340,7 @@ test "propagates writer failure" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parser.parseAlloc(allocator, "\\frac{\\sqrt[3]{\\alpha_i}}{2}^{2}+{x,y}", .{});
+    var result = try parser.parseAlloc(allocator, "\\text{area} + \\frac{\\sqrt[3]{\\alpha_i}}{2}^{2}+{x,y}", .{});
     defer result.deinit();
     const parsed = try expectParsed(result);
     const output = try renderAlloc(allocator, &parsed);

@@ -49,6 +49,7 @@ pub const Data = union(enum) {
     subsup: Subsup,
     fraction: Fraction,
     root: Root,
+    text: Span,
     symbol: Symbol,
     identifier,
     number,

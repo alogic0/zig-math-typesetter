@@ -177,6 +177,7 @@ const Parser = struct {
             },
             .fraction => parser.parseFraction(command_token, depth),
             .square_root => parser.parseRoot(command_token, depth),
+            .text => parser.parseText(command_token, depth),
         };
     }
 
@@ -241,6 +242,44 @@ const Parser = struct {
         std.debug.assert(closing.kind == .close_optional);
         parser.cursor += 1;
         return body;
+    }
+
+    fn parseText(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        parser.cursor += 1;
+        parser.skipIgnored();
+        const opening = parser.current();
+        if (opening.kind != .open_group) {
+            return parser.fail(.missing_argument, opening.span);
+        }
+        if (depth >= parser.limits.max_nesting_depth) {
+            return parser.fail(.nesting_too_deep, opening.span);
+        }
+        parser.cursor += 1;
+
+        while (true) {
+            const current_token = parser.current();
+            switch (current_token.kind) {
+                .end_of_input => return parser.fail(.unclosed_group, opening.span),
+                .close_group => {
+                    parser.cursor += 1;
+                    return parser.addNode(.{
+                        .span = .{
+                            .start = command_token.span.start,
+                            .end = current_token.span.end,
+                        },
+                        .data = .{ .text = .{
+                            .start = opening.span.end,
+                            .end = current_token.span.start,
+                        } },
+                    });
+                },
+                .open_group => return parser.fail(.unexpected_token, current_token.span),
+                .control_word, .control_symbol, .row_separator => {
+                    return parser.fail(.unsupported_command, current_token.span);
+                },
+                else => parser.cursor += 1,
+            }
+        }
     }
 
     fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
@@ -749,6 +788,74 @@ test "roots require a closed optional index and brace-group radicand" {
     try expectDiagnostic(mismatched_index, .unexpected_token, .{ .start = 7, .end = 8 });
 }
 
+test "parses verbatim plain text and attaches scripts" {
+    const source = "\\text{speed & distance [m/s]}_0";
+    var result = try parseAlloc(std.testing.allocator, source, .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const scripted_node = tree.node(tree.rowChildren(tree.root()).?[0]).?;
+    const script = switch (scripted_node.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    const text_node = tree.node(script.base).?;
+    const content_span = switch (text_node.data) {
+        .text => |value| value,
+        else => return error.ExpectedText,
+    };
+    try std.testing.expectEqual(Span{ .start = 0, .end = 29 }, text_node.span);
+    try std.testing.expectEqualStrings("speed & distance [m/s]", contentSpanSlice(parsed.source(), content_span));
+    try expectData(.number, tree.node(script.script).?);
+}
+
+test "text preserves whitespace comments and empty content" {
+    const source = "\\text{  plain % text\n }";
+    var result = try parseAlloc(std.testing.allocator, source, .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const text_node = tree.node(tree.rowChildren(tree.root()).?[0]).?;
+    const content_span = switch (text_node.data) {
+        .text => |value| value,
+        else => return error.ExpectedText,
+    };
+    try std.testing.expectEqualStrings("  plain % text\n ", contentSpanSlice(parsed.source(), content_span));
+
+    var empty_result = try parseAlloc(std.testing.allocator, "\\text{}", .{});
+    defer empty_result.deinit();
+    const empty = try expectParsed(empty_result);
+    const empty_tree = empty.tree();
+    const empty_node = empty_tree.node(empty_tree.rowChildren(empty_tree.root()).?[0]).?;
+    const empty_span = switch (empty_node.data) {
+        .text => |value| value,
+        else => return error.ExpectedText,
+    };
+    try std.testing.expect(empty_span.isEmpty());
+}
+
+test "text requires a flat brace group" {
+    var missing = try parseAlloc(std.testing.allocator, "\\text", .{});
+    defer missing.deinit();
+    try expectDiagnostic(missing, .missing_argument, .{ .start = 5, .end = 5 });
+
+    var ungrouped = try parseAlloc(std.testing.allocator, "\\text x", .{});
+    defer ungrouped.deinit();
+    try expectDiagnostic(ungrouped, .missing_argument, .{ .start = 6, .end = 7 });
+
+    var unclosed = try parseAlloc(std.testing.allocator, "\\text{plain", .{});
+    defer unclosed.deinit();
+    try expectDiagnostic(unclosed, .unclosed_group, .{ .start = 5, .end = 6 });
+
+    var nested = try parseAlloc(std.testing.allocator, "\\text{a{b}}", .{});
+    defer nested.deinit();
+    try expectDiagnostic(nested, .unexpected_token, .{ .start = 7, .end = 8 });
+
+    var command = try parseAlloc(std.testing.allocator, "\\text{a \\alpha}", .{});
+    defer command.deinit();
+    try expectDiagnostic(command, .unsupported_command, .{ .start = 8, .end = 14 });
+}
+
 test "parses individual superscript and subscript nodes" {
     var superscript_result = try parseAlloc(std.testing.allocator, "x^2", .{});
     defer superscript_result.deinit();
@@ -952,9 +1059,13 @@ test "checks nesting and node limits" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "\\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2} \\le \\pi", .{});
+    var result = try parseAlloc(allocator, "\\text{area} = \\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2} \\le \\pi", .{});
     defer result.deinit();
     _ = try expectParsed(result);
+}
+
+fn contentSpanSlice(source: []const u8, span: Span) []const u8 {
+    return source[@intCast(span.start)..@intCast(span.end)];
 }
 
 test "parser cleans up every allocation failure" {

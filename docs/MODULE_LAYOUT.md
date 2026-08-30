@@ -165,13 +165,14 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 24 exact control-word spellings dispatched
+The implemented registry contains 25 exact control-word spellings dispatched
 through typed parser actions. Twenty-two spellings map to 19 semantic symbols:
 lowercase Greek identifiers plus a small binary and relation set. Symbol
 metadata is stored once per semantic ID, independently of command aliases. The
-remaining entries select structured fraction or root parsing. Tests enforce
-unique, lexer-compatible names, complete symbol metadata, and action lookup. The
-exact current surface is listed in [Supported Commands](SUPPORTED_COMMANDS.md).
+remaining entries select structured fraction, root, or text parsing. Tests
+enforce unique, lexer-compatible names, complete symbol metadata, and action
+lookup. The exact current surface is listed in
+[Supported Commands](SUPPORTED_COMMANDS.md).
 
 ### `src/parser.zig`
 
@@ -198,6 +199,11 @@ and indexed roots may nest and take scripts. Unregistered commands produce
 `unknown_command`; other deferred syntax produces `unexpected_token` until its
 dedicated increment lands.
 
+The initial `\text` action requires one brace group and stores its flat interior
+as a source span, preserving UTF-8 bytes and whitespace verbatim. Nested braces
+return `unexpected_token`; embedded control sequences return
+`unsupported_command`. Scripts may attach to the complete text node.
+
 Missing script arguments point to the marker that requires the argument.
 Repeated superscript or subscript markers return the stable `duplicate_script`
 diagnostic at the repeated marker.
@@ -223,10 +229,11 @@ array. Rows refer to checked ranges in that array, groups refer to a body node,
 script nodes refer to their base and arguments by index, and fraction nodes use
 named numerator and denominator indices. Root nodes use a radicand index and an
 optional degree index. Combined scripts use named subscript and superscript
-fields independent of source order. Leaf nodes carry only their semantic kind
-and source span; registered symbol commands store a semantic symbol ID rather
-than a borrowed command-name slice. The tree owns no source slices and exposes
-checked node and row-child lookup helpers.
+fields independent of source order. Text nodes carry a separate content span so
+their node span can still cover the complete `\text{...}` syntax. Other leaf
+nodes carry only their semantic kind and source span; registered symbol commands
+store a semantic symbol ID rather than a borrowed command-name slice. The tree
+owns no source slices and exposes checked node and row-child lookup helpers.
 
 ## Normalization
 
@@ -268,6 +275,7 @@ base/subscript/superscript order, independent of their source marker order.
 Fractions render their numerator before their denominator.
 Square roots render their radicand; indexed roots render the radicand before the
 index, matching semantic and future MathML child order rather than source order.
+Text output shows the full syntax span and escapes the verbatim content span.
 
 `render` writes to `std.Io.Writer` without allocating and propagates
 `WriteFailed`. `renderAlloc` returns caller-owned bytes and reports allocation

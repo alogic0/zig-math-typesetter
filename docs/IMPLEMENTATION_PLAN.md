@@ -7,8 +7,8 @@ public contracts, the internal source-spanned lexer, allocator-owned documents,
 and semantic parsing for rows, groups, leaf atoms, superscripts, and subscripts.
 An initial compile-time symbol-command registry and deterministic debug-tree
 backend are implemented. Typed registry actions and the first structured
-commands, `\frac` and `\sqrt` with optional indices, are implemented. Text,
-normalization, and typesetting are not implemented yet.
+commands, `\frac`, `\sqrt` with optional indices, and flat verbatim `\text`, are
+implemented. Normalization and typesetting are not implemented yet.
 
 ## Objective
 
@@ -378,11 +378,13 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 24 control-word spellings to typed
+The compile-time registry currently maps 25 control-word spellings to typed
 parser actions: 22 spellings for 19 Greek, binary, and relation symbols plus
-`\frac` and `\sqrt`. Other structured commands remain for subsequent parser
-slices. Deterministic debug-tree output now covers every implemented AST node
-through writer and allocating APIs.
+`\frac`, `\sqrt`, and `\text`. The initial text action preserves a flat UTF-8
+content span while rejecting nested groups and embedded commands. Other
+structured commands remain for subsequent parser slices. Deterministic
+debug-tree output now covers every implemented AST node through writer and
+allocating APIs.
 
 - Implement rows, atoms, groups, scripts, fractions, roots, text, symbols, and
   operators.

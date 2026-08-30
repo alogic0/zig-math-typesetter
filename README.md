@@ -14,8 +14,9 @@ rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands. The first structured command, `\frac`, supports
 nested and scripted fractions with two required brace-group arguments. Square
 and indexed roots are available through `\sqrt`. A deterministic debug-tree
-backend is available for parser review. Text commands, normalization, and
-formula rendering are not implemented yet.
+backend is available for parser review. `\text` supports an initial flat,
+verbatim plain-text subset. Normalization and formula rendering are not
+implemented yet.
 
 ## Documents
 

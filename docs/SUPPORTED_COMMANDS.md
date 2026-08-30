@@ -68,8 +68,21 @@ the end-of-input point. An index without a closing `]` returns `unclosed_group`
 at its opening bracket; a mismatched closer returns `unexpected_token` at that
 closer.
 
+### `\text{plain text}`
+
+`\text` creates one semantic text node and preserves the bytes between its
+braces verbatim, including whitespace, `%`, brackets, script markers, alignment
+characters, and ordinary punctuation. Empty text is accepted, and scripts may
+attach to the complete text node.
+
+This initial subset is deliberately flat: nested braces return
+`unexpected_token`, and embedded control words, control symbols, or row
+separators return `unsupported_command`. A missing or ungrouped argument returns
+`missing_argument`; a missing closing brace returns `unclosed_group` at the
+opening brace. Future MathML rendering will XML-escape all preserved content.
+
 ## Deferred commands
 
-Text, fences, large operators, spacing, accents, arrays, and macro-related
-commands remain unsupported. They return `unknown_command` until their registry
-entries and parser behavior are implemented and documented.
+Fences, large operators, spacing, accents, arrays, and macro-related commands
+remain unsupported. They return `unknown_command` until their registry entries
+and parser behavior are implemented and documented.
