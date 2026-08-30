@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const Symbol = @import("command_registry.zig").Symbol;
+const command_registry = @import("command_registry.zig");
+const Spacing = command_registry.Spacing;
+const Symbol = command_registry.Symbol;
 const Span = @import("diagnostic.zig").Span;
 
 pub const NodeIndex = u32;
@@ -77,6 +79,7 @@ pub const Data = union(enum) {
     overset: Annotation,
     underset: Annotation,
     fence: Fence,
+    spacing: Spacing,
     symbol: Symbol,
     identifier,
     number,

@@ -175,6 +175,8 @@ const Parser = struct {
 
     fn parseAtom(parser: *Parser, depth: u16) ParseError!NodeIndex {
         const base = try parser.parsePrimary(depth);
+        const base_item = parser.nodes.items[@intCast(base)];
+        if (base_item.data == .spacing) return base;
         return parser.parseScripts(base, depth);
     }
 
@@ -186,13 +188,12 @@ const Parser = struct {
             .operator => parser.consumeLeaf(.operator),
             .punctuation => parser.consumeLeaf(.punctuation),
             .open_group => parser.parseGroup(depth),
-            .control_word => parser.parseControlWord(depth),
-            .control_symbol => parser.fail(.unknown_command, current_token.span),
+            .control_word, .control_symbol => parser.parseCommand(depth),
             else => parser.fail(.unexpected_token, current_token.span),
         };
     }
 
-    fn parseControlWord(parser: *Parser, depth: u16) ParseError!NodeIndex {
+    fn parseCommand(parser: *Parser, depth: u16) ParseError!NodeIndex {
         const command_token = parser.current();
         const lexeme = command_token.lexeme(parser.source) orelse unreachable;
         std.debug.assert(lexeme.len > 1 and lexeme[0] == '\\');
@@ -217,6 +218,13 @@ const Parser = struct {
             .underset => parser.parseAnnotation(command_token, depth, .underset),
             .left_fence => parser.parseFence(command_token, depth),
             .right_fence => parser.fail(.unmatched_right, command_token.span),
+            .spacing => |spacing| spacing_node: {
+                parser.cursor += 1;
+                break :spacing_node parser.addNode(.{
+                    .span = command_token.span,
+                    .data = .{ .spacing = spacing },
+                });
+            },
         };
     }
 
@@ -1203,6 +1211,42 @@ test "reports fence pairing and delimiter diagnostics" {
     try expectDiagnostic(missing_right, .invalid_fence_delimiter, .{ .start = 13, .end = 13 });
 }
 
+test "parses explicit spacing commands with semantic widths" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "a\\,b\\:c\\;d\\!e\\ f\\quad g\\qquad h",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 15), children.len);
+    const expected = [_]command_registry.Spacing{
+        .thin,
+        .medium,
+        .thick,
+        .negative_thin,
+        .interword,
+        .quad,
+        .double_quad,
+    };
+    for (expected, 0..) |spacing, index| {
+        const spacing_node = tree.node(children[index * 2 + 1]).?;
+        const actual = switch (spacing_node.data) {
+            .spacing => |value| value,
+            else => return error.ExpectedSpacing,
+        };
+        try std.testing.expectEqual(spacing, actual);
+    }
+}
+
+test "spacing commands cannot take scripts" {
+    var result = try parseAlloc(std.testing.allocator, "\\quad^2", .{});
+    defer result.deinit();
+    try expectDiagnostic(result, .unexpected_token, .{ .start = 5, .end = 6 });
+}
+
 test "parses individual superscript and subscript nodes" {
     var superscript_result = try parseAlloc(std.testing.allocator, "x^2", .{});
     defer superscript_result.deinit();
@@ -1412,7 +1456,7 @@ test "checks nesting and node limits" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "\\left(\\overset{n}{\\sum} \\text{area} = \\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2}\\right) \\le \\pi", .{});
+    var result = try parseAlloc(allocator, "\\left(\\overset{n}{\\sum} \\; \\text{area} = \\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2}\\right) \\le \\pi", .{});
     defer result.deinit();
     _ = try expectParsed(result);
 }

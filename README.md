@@ -20,7 +20,8 @@ backend is available for parser review. `\text` supports an initial flat,
 verbatim plain-text subset. Overlines, underlines, and explicit over/under
 annotations are represented semantically. Normalization and formula rendering
 are not implemented yet. `\left` and `\right` provide bounded, nested pairing
-for the documented basic fence set.
+for the documented basic fence set. Seven explicit spacing commands carry exact
+eighteenth-em widths for later normalization and output.
 
 ## Documents
 

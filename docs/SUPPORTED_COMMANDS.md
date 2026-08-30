@@ -3,7 +3,7 @@
 ## Contract
 
 Command names are exact and case-sensitive. The parser accepts only the control
-words listed below; an unlisted control word returns `unknown_command`. Registry
+sequences listed below; an unlisted control sequence returns `unknown_command`. Registry
 entries dispatch either a semantic symbol or a structured parser action.
 Aliases map to one semantic symbol before any output backend runs.
 
@@ -165,8 +165,24 @@ Unsupported or wrongly oriented delimiters return `invalid_fence_delimiter`.
 Missing `\right` returns `unclosed_fence` at `\left`; a standalone `\right`
 returns `unmatched_right`.
 
+## Spacing commands
+
+| Command | Semantic width |
+| --- | ---: |
+| `\!` | −3/18 em |
+| `\,` | 3/18 em |
+| `\:` | 4/18 em |
+| `\;` | 5/18 em |
+| `\ ` | 6/18 em |
+| `\quad` | 18/18 em |
+| `\qquad` | 36/18 em |
+
+Spacing commands create semantic spacing nodes and cannot take scripts. Their
+signed widths are exact input to normalization and output backends; source
+spellings are not retained in the AST.
+
 ## Deferred commands
 
-Spacing, other accents, arrays, and macro-related commands remain unsupported.
-They return `unknown_command` until their registry entries and parser behavior
-are implemented and documented.
+Other accents, arrays, and macro-related commands remain unsupported. They
+return `unknown_command` until their registry entries and parser behavior are
+implemented and documented.

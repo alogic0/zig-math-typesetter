@@ -88,6 +88,29 @@ pub const LimitBehavior = enum {
     display_limits,
 };
 
+/// Explicit spacing measured in eighteenth-em units.
+pub const Spacing = enum {
+    negative_thin,
+    thin,
+    medium,
+    thick,
+    interword,
+    quad,
+    double_quad,
+
+    pub fn units(spacing: Spacing) i8 {
+        return switch (spacing) {
+            .negative_thin => -3,
+            .thin => 3,
+            .medium => 4,
+            .thick => 5,
+            .interword => 6,
+            .quad => 18,
+            .double_quad => 36,
+        };
+    }
+};
+
 pub const SymbolInfo = struct {
     scalar: u21,
     role: Role,
@@ -106,10 +129,11 @@ pub const Action = union(enum) {
     underset,
     left_fence,
     right_fence,
+    spacing: Spacing,
 };
 
 pub const Entry = struct {
-    /// ASCII control-word name without the leading backslash.
+    /// ASCII command spelling without the leading backslash.
     name: []const u8,
     action: Action,
 };
@@ -269,6 +293,13 @@ pub const entries = [_]Entry{
     .{ .name = "underset", .action = .underset },
     .{ .name = "left", .action = .left_fence },
     .{ .name = "right", .action = .right_fence },
+    .{ .name = ",", .action = .{ .spacing = .thin } },
+    .{ .name = ":", .action = .{ .spacing = .medium } },
+    .{ .name = ";", .action = .{ .spacing = .thick } },
+    .{ .name = "!", .action = .{ .spacing = .negative_thin } },
+    .{ .name = " ", .action = .{ .spacing = .interword } },
+    .{ .name = "quad", .action = .{ .spacing = .quad } },
+    .{ .name = "qquad", .action = .{ .spacing = .double_quad } },
 };
 
 pub fn lookup(name: []const u8) ?*const Entry {
@@ -302,7 +333,7 @@ fn symbolCommand(name: []const u8, semantic_symbol: Symbol) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence => null,
+        .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .spacing => null,
     };
 }
 
@@ -347,10 +378,15 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 82), entries.len);
+    try std.testing.expectEqual(@as(usize, 89), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
-        for (entry.name) |byte| try std.testing.expect(std.ascii.isAlphabetic(byte));
+        const control_word = std.ascii.isAlphabetic(entry.name[0]);
+        if (control_word) {
+            for (entry.name) |byte| try std.testing.expect(std.ascii.isAlphabetic(byte));
+        } else {
+            try std.testing.expectEqual(@as(usize, 1), entry.name.len);
+        }
         for (entries[index + 1 ..]) |other| {
             try std.testing.expect(!std.mem.eql(u8, entry.name, other.name));
         }
@@ -362,6 +398,26 @@ test "registry names and symbol metadata are complete" {
     for (symbols) |semantic_symbol| {
         var scalar_bytes: [4]u8 = undefined;
         _ = try std.unicode.utf8Encode(lookupSymbol(semantic_symbol).scalar, &scalar_bytes);
+    }
+}
+
+test "spacing commands map to exact eighteenth-em units" {
+    const expected = [_]struct { name: []const u8, spacing: Spacing, units: i8 }{
+        .{ .name = ",", .spacing = .thin, .units = 3 },
+        .{ .name = ":", .spacing = .medium, .units = 4 },
+        .{ .name = ";", .spacing = .thick, .units = 5 },
+        .{ .name = "!", .spacing = .negative_thin, .units = -3 },
+        .{ .name = " ", .spacing = .interword, .units = 6 },
+        .{ .name = "quad", .spacing = .quad, .units = 18 },
+        .{ .name = "qquad", .spacing = .double_quad, .units = 36 },
+    };
+    for (expected) |item| {
+        const spacing = switch (lookup(item.name).?.action) {
+            .spacing => |value| value,
+            else => return error.ExpectedSpacing,
+        };
+        try std.testing.expectEqual(item.spacing, spacing);
+        try std.testing.expectEqual(item.units, spacing.units());
     }
 }
 

@@ -6,7 +6,7 @@ const internal = @import("math_typesetter_internal");
 export fn mathTypesetterDebugOutputLength() u32 {
     var result = internal.parser.parseAlloc(
         std.heap.wasm_allocator,
-        "\\left(\\overset{n}{\\sum}_{i=0}^n \\frac{\\sqrt[3]{\\Gamma_i}}{2}\\right) \\Rightarrow \\infty",
+        "\\left(\\overset{n}{\\sum}_{i=0}^n \\; \\frac{\\sqrt[3]{\\Gamma_i}}{2}\\right) \\Rightarrow \\infty",
         .{},
     ) catch return 0;
     defer result.deinit();

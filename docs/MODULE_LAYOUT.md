@@ -165,13 +165,14 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 82 exact control-word spellings dispatched
+The implemented registry contains 89 exact control-sequence spellings dispatched
 through typed parser actions. Seventy-three spellings map to 66 semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,
 ordinary mathematical symbols, and large operators. Large operators declare
 whether scripts move to limits in display style. Symbol metadata is stored once
 per semantic ID, independently of command aliases. The remaining entries select
-structured fraction, root, text, line-accent, annotation, or paired-fence parsing. Tests
+structured fraction, root, text, line-accent, annotation, paired-fence, or
+spacing parsing. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
 lookup. The exact current surface is listed in
 [Supported Commands](SUPPORTED_COMMANDS.md).
@@ -216,6 +217,10 @@ structural `\right`. Nested fence rows participate in the parser nesting limit.
 Delimiter orientation, missing closers, and unmatched `\right` commands return
 dedicated stable diagnostics before a tree can escape.
 
+Spacing control words and control symbols use the same registry dispatch path.
+Each spacing action stores an enum with an exact signed width in eighteenth-em
+units. Spacing nodes cannot take scripts.
+
 Missing script arguments point to the marker that requires the argument.
 Repeated superscript or subscript markers return the stable `duplicate_script`
 diagnostic at the repeated marker.
@@ -249,6 +254,7 @@ store a semantic symbol ID rather than a borrowed command-name slice. The tree
 owns no source slices and exposes checked node and row-child lookup helpers.
 Fence nodes store explicit left and right delimiter kinds plus a semantic body
 row; the delimiter source is never reinterpreted by output backends.
+Spacing nodes store a semantic width enum rather than their command spelling.
 
 ## Normalization
 
@@ -293,6 +299,7 @@ index, matching semantic and future MathML child order rather than source order.
 Text output shows the full syntax span and escapes the verbatim content span.
 Over/under annotation nodes render the base before the annotation.
 Fence output includes both semantic delimiter kinds before its body row.
+Spacing output includes both its semantic name and signed eighteenth-em width.
 
 `render` writes to `std.Io.Writer` without allocating and propagates
 `WriteFailed`. `renderAlloc` returns caller-owned bytes and reports allocation

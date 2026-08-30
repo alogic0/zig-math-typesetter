@@ -97,6 +97,15 @@ const Context = struct {
                 try context.indent(depth);
                 try context.writer.writeByte(')');
             },
+            .spacing => |spacing| {
+                try context.indent(depth);
+                try context.writer.print("(spacing {}..{} {t} {})", .{
+                    node.span.start,
+                    node.span.end,
+                    spacing,
+                    spacing.units(),
+                });
+            },
             .symbol => |symbol| {
                 const symbol_info = command_registry.lookupSymbol(symbol);
                 try context.indent(depth);
@@ -392,6 +401,25 @@ test "renders paired fence metadata and body" {
         \\      (identifier 6..7 "x")
         \\    )
         \\  )
+        \\)
+        \\
+    , output);
+}
+
+test "renders spacing kind and exact units" {
+    var result = try parser.parseAlloc(std.testing.allocator, "x\\,y\\quad z", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..11
+        \\  (identifier 0..1 "x")
+        \\  (spacing 1..3 thin 3)
+        \\  (identifier 3..4 "y")
+        \\  (spacing 4..9 quad 18)
+        \\  (identifier 10..11 "z")
         \\)
         \\
     , output);
