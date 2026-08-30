@@ -14,14 +14,15 @@ uses this scalar rather than copying command spellings into output.
 
 The public renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
 `mspace`, `mfrac`, `msqrt`, `mroot`, `msub`, `msup`, `msubsup`, `munder`,
-`mover`, `munderover`, `mtable`, `mtr`, and `mtd`. Root attributes are fixed to
+`mover`, `munderover`, `mstyle`, `mtable`, `mtr`, and `mtd`. Root attributes are fixed to
 `class="zig-math"` and `display="inline|block"`. Descendant attributes are a
 renderer-selected `width` on `mspace`, drawn from `-0.1667em`, `0.1667em`,
 `0.2222em`, `0.2778em`, `0.3333em`, `1em`, or `2em`, and
 `columnalign="right|left"` on `mtd` within `aligned`. Other fixed descendant
 attributes are `mathvariant="normal"` on `mi`, `displaystyle="true|false"` on
 `mfrac`, `linethickness="0"` on binomial `mfrac` elements,
-`accent="true"` on wide-accent `mover`, and `stretchy="true"` on their `mo`.
+`accent="true"` on wide-accent `mover`, `stretchy="true"` on their `mo`, and
+four compiled `displaystyle`/`scriptlevel` combinations on `mstyle`.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -185,6 +186,21 @@ Bold and italic mapping covers ordinary uppercase and lowercase Greek letters,
 final sigma, nabla, partial differential, and the supported epsilon, theta,
 kappa, phi, rho, and pi variants. Greek scalars are preserved in alphabets that
 do not define a corresponding Unicode repertoire.
+
+### Explicit math styles
+
+| Command | Fixed MathML style |
+| --- | --- |
+| `\displaystyle body` | `displaystyle="true" scriptlevel="0"` |
+| `\textstyle body` | `displaystyle="false" scriptlevel="0"` |
+| `\scriptstyle body` | `displaystyle="false" scriptlevel="1"` |
+| `\scriptscriptstyle body` | `displaystyle="false" scriptlevel="2"` |
+
+Each style command consumes one following primary atom. A brace group can scope
+the style over a complete row, as in `\displaystyle{\sum_i^n}`. Scripts may
+attach to an ungrouped styled atom; their normalization and large-operator limit
+placement use the selected style. The renderer emits one `mstyle` with only the
+fixed attribute pair shown above.
 
 ### `\relax`
 

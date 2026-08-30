@@ -68,6 +68,11 @@ pub const Alphabet = struct {
     kind: command_registry.MathAlphabet,
 };
 
+pub const Styled = struct {
+    body: NodeIndex,
+    kind: command_registry.MathStyle,
+};
+
 pub const Fence = struct {
     left: ast.FenceDelimiter,
     body: NodeIndex,
@@ -92,6 +97,7 @@ pub const Data = union(enum) {
     operator_name: Span,
     accent: Accent,
     math_alphabet: Alphabet,
+    math_style: Styled,
     overline: NodeIndex,
     underline: NodeIndex,
     overset: Annotation,
@@ -272,6 +278,14 @@ const Normalizer = struct {
                     .kind = alphabet.kind,
                 } },
             }),
+            .math_style => |styled| normalizer.addNode(.{
+                .span = parsed_node.span,
+                .style = style,
+                .data = .{ .math_style = .{
+                    .body = try normalizer.normalizeNode(styled.body, styleForCommand(styled.kind)),
+                    .kind = styled.kind,
+                } },
+            }),
             .overline => |body| normalizer.addUnary(parsed_node.span, body, style, .overline),
             .underline => |body| normalizer.addUnary(parsed_node.span, body, style, .underline),
             .overset => |annotation| normalizer.normalizeAnnotation(
@@ -392,20 +406,21 @@ const Normalizer = struct {
         parsed_superscript: ?ast.NodeIndex,
         style: Style,
     ) Allocator.Error!NodeIndex {
+        const base_style = normalizer.styleForParsedBase(parsed_base, style);
         return normalizer.addNode(.{
             .span = span,
             .style = style,
             .data = .{ .scripts = .{
-                .base = try normalizer.normalizeNode(parsed_base, style),
+                .base = try normalizer.normalizeNode(parsed_base, base_style),
                 .subscript = if (parsed_subscript) |subscript|
-                    try normalizer.normalizeNode(subscript, scriptStyle(style))
+                    try normalizer.normalizeNode(subscript, scriptStyle(base_style))
                 else
                     null,
                 .superscript = if (parsed_superscript) |superscript|
-                    try normalizer.normalizeNode(superscript, scriptStyle(style))
+                    try normalizer.normalizeNode(superscript, scriptStyle(base_style))
                 else
                     null,
-                .placement = normalizer.scriptPlacement(parsed_base, style),
+                .placement = normalizer.scriptPlacement(parsed_base, base_style),
             } },
         });
     }
@@ -469,15 +484,37 @@ const Normalizer = struct {
         style: Style,
     ) ScriptPlacement {
         if (style != .display) return .side;
-        const base = normalizer.parsed_tree.node(parsed_base).?;
-        const limit_behavior = switch (base.data) {
-            .symbol => |value| command_registry.lookupSymbol(value).limit_behavior,
-            .named_operator => |value| command_registry.lookupNamedOperator(value).limit_behavior,
-            else => return .side,
-        };
+        const limit_behavior = normalizer.limitBehavior(parsed_base) orelse return .side;
         return switch (limit_behavior) {
             .display_limits => .limits,
             .scripts => .side,
+        };
+    }
+
+    fn limitBehavior(normalizer: Normalizer, parsed_index: ast.NodeIndex) ?command_registry.LimitBehavior {
+        const base = normalizer.parsed_tree.node(parsed_index).?;
+        return switch (base.data) {
+            .symbol => |value| command_registry.lookupSymbol(value).limit_behavior,
+            .named_operator => |value| command_registry.lookupNamedOperator(value).limit_behavior,
+            .math_style => |styled| normalizer.limitBehavior(styled.body),
+            .group => |body| normalizer.limitBehavior(body),
+            .row => |range| row: {
+                const children = normalizer.parsed_tree.children(range).?;
+                if (children.len != 1) break :row null;
+                break :row normalizer.limitBehavior(children[0]);
+            },
+            else => null,
+        };
+    }
+
+    fn styleForParsedBase(
+        normalizer: Normalizer,
+        parsed_index: ast.NodeIndex,
+        inherited: Style,
+    ) Style {
+        return switch (normalizer.parsed_tree.node(parsed_index).?.data) {
+            .math_style => |styled| styleForCommand(styled.kind),
+            else => inherited,
         };
     }
 };
@@ -503,6 +540,15 @@ fn scriptStyle(style: Style) Style {
     return switch (style) {
         .display, .text => .script,
         .script, .script_script => .script_script,
+    };
+}
+
+fn styleForCommand(style: command_registry.MathStyle) Style {
+    return switch (style) {
+        .display => .display,
+        .text => .text,
+        .script => .script,
+        .script_script => .script_script,
     };
 }
 

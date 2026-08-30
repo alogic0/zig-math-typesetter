@@ -141,6 +141,13 @@ pub const FractionKind = enum {
     binomial,
 };
 
+pub const MathStyle = enum {
+    display,
+    text,
+    script,
+    script_script,
+};
+
 pub const AccentInfo = struct {
     scalar: u21,
     wide: bool = false,
@@ -218,6 +225,7 @@ pub const Action = union(enum) {
     named_operator: NamedOperator,
     accent: Accent,
     math_alphabet: MathAlphabet,
+    math_style: MathStyle,
     fraction: FractionKind,
     square_root,
     text,
@@ -517,6 +525,10 @@ pub const entries = [_]Entry{
     .{ .name = "mathtt", .action = .{ .math_alphabet = .monospace } },
     .{ .name = "mathbb", .action = .{ .math_alphabet = .double_struck } },
     .{ .name = "mathcal", .action = .{ .math_alphabet = .script } },
+    .{ .name = "displaystyle", .action = .{ .math_style = .display } },
+    .{ .name = "textstyle", .action = .{ .math_style = .text } },
+    .{ .name = "scriptstyle", .action = .{ .math_style = .script } },
+    .{ .name = "scriptscriptstyle", .action = .{ .math_style = .script_script } },
     .{ .name = "overline", .action = .overline },
     .{ .name = "underline", .action = .underline },
     .{ .name = "hat", .action = .{ .accent = .hat } },
@@ -590,7 +602,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .math_alphabet, .fraction, .square_root, .text, .operator_name, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
+        .named_operator, .accent, .math_alphabet, .math_style, .fraction, .square_root, .text, .operator_name, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
     };
 }
 
@@ -658,7 +670,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 162), entries.len);
+    try std.testing.expectEqual(@as(usize, 166), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

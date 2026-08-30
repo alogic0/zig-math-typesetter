@@ -21,7 +21,7 @@ network, font, or DOM behavior.
 - generic arrays with source-defined column specifications, `alignedat`, and
   other unlisted environments;
 - equation numbering and cross-references;
-- unlisted style and size commands, color commands, and class commands;
+- unlisted style commands, size commands, color commands, and class commands;
 - URLs, images, arbitrary HTML, SVG, CSS, and event attributes;
 - chemistry, diagrams, and drawing packages; and
 - HTML/CSS, SVG, canvas, or raster layout backends.
@@ -47,6 +47,8 @@ source-derived text is XML-escaped. The library neither trusts nor inserts DOM
 nodes; a browser host must independently allowlist the exact namespace,
 elements, root attributes, fixed `mspace` widths, fixed `mtd` alignment values,
 and fixed `mathvariant="normal"` values on `mi`.
+Explicit math styles additionally admit only the four documented fixed
+`displaystyle` and `scriptlevel` pairs on `mstyle`.
 
 Native MathML presentation and accessibility depend on the consuming browser,
 platform, fonts, and assistive technology. Hosts should test representative

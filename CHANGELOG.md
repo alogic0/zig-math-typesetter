@@ -20,6 +20,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   operators.
 - Semantic `\widehat` and `\widetilde` accents with fixed MathML stretching
   hints.
+- Scoped `\displaystyle`, `\textstyle`, `\scriptstyle`, and
+  `\scriptscriptstyle` commands with fixed MathML Core style pairs.
 
 ## [0.4.0] - 2026-08-30
 

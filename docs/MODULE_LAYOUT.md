@@ -194,7 +194,7 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 162 exact control-sequence spellings
+The implemented registry contains 166 exact control-sequence spellings
 dispatched through typed parser actions. Ninety-five spellings map to 88
 semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,
@@ -202,7 +202,7 @@ ordinary mathematical symbols, and large operators. Large operators declare
 whether scripts move to limits in display style. Twenty-nine named operators
 carry compiled upright text and limit-placement metadata. Symbol metadata is
 stored once per semantic ID, independently of command aliases. The remaining
-entries select structured alphabet, fraction, root, text, accent, annotation,
+entries select structured alphabet, explicit style, fraction, root, text, accent, annotation,
 paired-fence, AMS environment, no-op, or spacing parsing. Every entry declares
 the minimum cumulative profile that enables it. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
@@ -353,7 +353,8 @@ It must never emit scriptable attributes, URLs, embedded HTML, embedded SVG,
 The implemented backend writes one compact `<math class="zig-math"
 display="inline|block">` tree to `std.Io.Writer`. Rows, token roles, scripts,
 display limits, fractions, square and indexed roots, text, line accents,
-annotations, fences, spacing, tables, and scoped mathematical alphabets all map
+annotations, fences, spacing, tables, scoped mathematical alphabets, and
+explicit styles all map
 from normalized semantics without reinterpreting TeX commands.
 
 Every source-derived identifier, number, operator, punctuation, and text byte

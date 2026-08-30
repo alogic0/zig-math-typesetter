@@ -372,6 +372,7 @@ const Parser = struct {
             },
             .accent => |accent| parser.parseAccent(command_token, depth, accent),
             .math_alphabet => |alphabet| parser.parseMathAlphabet(command_token, depth, alphabet),
+            .math_style => |style| parser.parseMathStyle(command_token, depth, style),
             .fraction => |kind| parser.parseFraction(command_token, depth, kind),
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
@@ -434,6 +435,20 @@ const Parser = struct {
         return parser.addNode(.{
             .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
             .data = .{ .math_alphabet = .{ .body = body, .kind = alphabet } },
+        });
+    }
+
+    fn parseMathStyle(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        style: command_registry.MathStyle,
+    ) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const body = try parser.parseRequiredAtom(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
+            .data = .{ .math_style = .{ .body = body, .kind = style } },
         });
     }
 
@@ -1571,6 +1586,29 @@ test "math alphabet commands require and scope a brace-group body" {
     var missing = try parseAlloc(std.testing.allocator, "\\mathbb R", .{});
     defer missing.deinit();
     try expectDiagnostic(missing, .missing_argument, .{ .start = 8, .end = 9 });
+}
+
+test "math style commands accept grouped or single-primary bodies" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\displaystyle\\sum_i+\\textstyle{x}+\\scriptstyle y+\\scriptscriptstyle{z}",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 7), children.len);
+    const first_scripts = switch (tree.node(children[0]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    const first = switch (tree.node(first_scripts.base).?.data) {
+        .math_style => |value| value,
+        else => return error.ExpectedMathStyle,
+    };
+    try std.testing.expectEqual(command_registry.MathStyle.display, first.kind);
+    try expectSymbol(.summation, tree.node(first.body).?);
 }
 
 test "parses paired fences and semantic delimiters" {

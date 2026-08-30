@@ -62,6 +62,11 @@ pub const Alphabet = struct {
     kind: MathAlphabet,
 };
 
+pub const Styled = struct {
+    body: NodeIndex,
+    kind: command_registry.MathStyle,
+};
+
 pub const FenceDelimiter = enum {
     left_parenthesis,
     right_parenthesis,
@@ -121,6 +126,7 @@ pub const Data = union(enum) {
     operator_name: Span,
     accent: Accent,
     math_alphabet: Alphabet,
+    math_style: Styled,
     overline: NodeIndex,
     underline: NodeIndex,
     overset: Annotation,

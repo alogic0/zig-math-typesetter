@@ -324,6 +324,7 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .symbol, .named_operator, .spacing => std.fmt.allocPrint(allocator, "\\{s}", .{entry.name}),
         .accent => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
         .math_alphabet => std.fmt.allocPrint(allocator, "\\{s}{{Ax1}}", .{entry.name}),
+        .math_style => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
         .fraction => std.fmt.allocPrint(allocator, "\\{s}{{x}}{{y}}", .{entry.name}),
         .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
         .text => allocator.dupe(u8, "\\text{plain text}"),
@@ -396,9 +397,9 @@ fn expectAllowedTag(tag: []const u8) !void {
         std.mem.eql(u8, tag, "/math")) return;
 
     const plain_tags = [_][]const u8{
-        "mrow", "mi",   "mn",      "mo",     "mtext", "mfrac",      "msqrt",  "mroot",
-        "msub", "msup", "msubsup", "munder", "mover", "munderover", "mtable", "mtr",
-        "mtd",
+        "mrow", "mi",     "mn",      "mo",     "mtext", "mfrac",      "msqrt",  "mroot",
+        "msub", "msup",   "msubsup", "munder", "mover", "munderover", "mtable", "mtr",
+        "mtd",  "mstyle",
     };
     for (plain_tags) |name| {
         if (std.mem.eql(u8, tag, name)) return;
@@ -414,6 +415,10 @@ fn expectAllowedTag(tag: []const u8) !void {
         std.mem.eql(u8, tag, "mfrac linethickness=\"0\"")) return;
     if (std.mem.eql(u8, tag, "mover accent=\"true\"") or
         std.mem.eql(u8, tag, "mo stretchy=\"true\"")) return;
+    if (std.mem.eql(u8, tag, "mstyle displaystyle=\"true\" scriptlevel=\"0\"") or
+        std.mem.eql(u8, tag, "mstyle displaystyle=\"false\" scriptlevel=\"0\"") or
+        std.mem.eql(u8, tag, "mstyle displaystyle=\"false\" scriptlevel=\"1\"") or
+        std.mem.eql(u8, tag, "mstyle displaystyle=\"false\" scriptlevel=\"2\"")) return;
 
     const prefix = "mspace width=\"";
     if (std.mem.startsWith(u8, tag, prefix) and std.mem.endsWith(u8, tag, "\"/")) {

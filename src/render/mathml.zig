@@ -77,6 +77,16 @@ const Context = struct {
                 nested.alphabet = alphabet.kind;
                 try nested.renderNode(alphabet.body);
             },
+            .math_style => |styled| {
+                try context.writer.writeAll(switch (styled.kind) {
+                    .display => "<mstyle displaystyle=\"true\" scriptlevel=\"0\">",
+                    .text => "<mstyle displaystyle=\"false\" scriptlevel=\"0\">",
+                    .script => "<mstyle displaystyle=\"false\" scriptlevel=\"1\">",
+                    .script_script => "<mstyle displaystyle=\"false\" scriptlevel=\"2\">",
+                });
+                try context.renderNode(styled.body);
+                try context.writer.writeAll("</mstyle>");
+            },
             .overline => |body| {
                 try context.writer.writeAll("<mover>");
                 try context.renderNode(body);
@@ -414,6 +424,32 @@ test "renders display text and binomial fraction variants" {
             "<mrow><mi>k</mi></mrow></mfrac><mo>)</mo></mrow></mrow></math>",
         output,
     );
+}
+
+test "renders explicit math styles and styled large-operator limits" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\displaystyle\\sum_i+\\textstyle{x}+\\scriptstyle{y}+\\scriptscriptstyle{z}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<munder><mstyle displaystyle=\"true\" scriptlevel=\"0\"><mo>∑</mo></mstyle>" ++
+            "<mi>i</mi></munder>",
+    ) != null);
+    for ([_][]const u8{
+        "<mstyle displaystyle=\"false\" scriptlevel=\"0\">",
+        "<mstyle displaystyle=\"false\" scriptlevel=\"1\">",
+        "<mstyle displaystyle=\"false\" scriptlevel=\"2\">",
+    }) |fragment| try std.testing.expect(std.mem.indexOf(u8, output, fragment) != null);
 }
 
 test "renders display limits and integral side scripts" {
