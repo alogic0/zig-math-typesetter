@@ -130,6 +130,8 @@ pub const Data = union(enum) {
     math_style: Styled,
     overline: NodeIndex,
     underline: NodeIndex,
+    overbrace: NodeIndex,
+    underbrace: NodeIndex,
     overset: Annotation,
     underset: Annotation,
     fence: Fence,

@@ -133,6 +133,14 @@ const Context = struct {
                 const children = [_]NodeIndex{body};
                 try context.renderBranch("underline", node.span, &children, depth);
             },
+            .overbrace => |body| {
+                const children = [_]NodeIndex{body};
+                try context.renderBranch("overbrace", node.span, &children, depth);
+            },
+            .underbrace => |body| {
+                const children = [_]NodeIndex{body};
+                try context.renderBranch("underbrace", node.span, &children, depth);
+            },
             .overset => |annotation| {
                 const children = [_]NodeIndex{ annotation.base, annotation.annotation };
                 try context.renderBranch("overset", node.span, &children, depth);

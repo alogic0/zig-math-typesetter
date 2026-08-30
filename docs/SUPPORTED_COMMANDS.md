@@ -22,7 +22,8 @@ renderer-selected `width` on `mspace`, drawn from `-0.1667em`, `0.1667em`,
 attributes are `mathvariant="normal"` on `mi`, `displaystyle="true|false"` on
 `mfrac`, `linethickness="0"` on binomial `mfrac` elements,
 `accent="true"` on wide-accent `mover`, `stretchy="true"` on their `mo`, and
-four compiled `displaystyle`/`scriptlevel` combinations on `mstyle`.
+`accentunder="true"` on underbrace `munder`, plus four compiled
+`displaystyle`/`scriptlevel` combinations on `mstyle`.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -364,6 +365,13 @@ Wide accents accept the same grouped or single-primary grammar as the narrow
 accent commands, but carry a distinct semantic kind. They emit fixed
 `accent="true"` and `stretchy="true"` hints so MathML layout can stretch the
 compiled `^` or `~` character over a multi-atom body.
+
+### `\overbrace{body}` and `\underbrace{body}`
+
+These commands require one brace-group body and emit compiled stretchable `⏞`
+and `⏟` accents. The fixed `accent="true"` or `accentunder="true"` hint keeps
+attached superscript or subscript annotations at the expected level. Missing or
+ungrouped bodies return `missing_argument`.
 
 ### `\overset{annotation}{base}` and `\underset{annotation}{base}`
 

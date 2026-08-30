@@ -101,6 +101,8 @@ pub const Data = union(enum) {
     math_style: Styled,
     overline: NodeIndex,
     underline: NodeIndex,
+    overbrace: NodeIndex,
+    underbrace: NodeIndex,
     overset: Annotation,
     underset: Annotation,
     fence: Fence,
@@ -295,6 +297,8 @@ const Normalizer = struct {
             }),
             .overline => |body| normalizer.addUnary(parsed_node.span, body, style, .overline),
             .underline => |body| normalizer.addUnary(parsed_node.span, body, style, .underline),
+            .overbrace => |body| normalizer.addUnary(parsed_node.span, body, style, .overbrace),
+            .underbrace => |body| normalizer.addUnary(parsed_node.span, body, style, .underbrace),
             .overset => |annotation| normalizer.normalizeAnnotation(
                 parsed_node.span,
                 annotation,

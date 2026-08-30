@@ -384,6 +384,8 @@ const Parser = struct {
             ),
             .overline => parser.parseUnaryStructure(command_token, depth, .overline),
             .underline => parser.parseUnaryStructure(command_token, depth, .underline),
+            .overbrace => parser.parseUnaryStructure(command_token, depth, .overbrace),
+            .underbrace => parser.parseUnaryStructure(command_token, depth, .underbrace),
             .overset => parser.parseAnnotation(command_token, depth, .overset),
             .underset => parser.parseAnnotation(command_token, depth, .underset),
             .left_fence => parser.parseFence(command_token, depth),
@@ -1498,6 +1500,28 @@ test "over and under structures require brace-group arguments" {
     var ungrouped_base = try parseAlloc(std.testing.allocator, "\\underset{a}x", .{});
     defer ungrouped_base.deinit();
     try expectDiagnostic(ungrouped_base, .missing_argument, .{ .start = 12, .end = 13 });
+}
+
+test "overbrace and underbrace require grouped bodies and accept scripts" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\overbrace{x+y}^{n}+\\underbrace{a+b}_{m}",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    const over = switch (tree.node(children[0]).?.data) {
+        .superscript => |value| value,
+        else => return error.ExpectedSuperscript,
+    };
+    try expectData(.overbrace, tree.node(over.base).?);
+    const under = switch (tree.node(children[2]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    try expectData(.underbrace, tree.node(under.base).?);
 }
 
 test "parses accents and named operators as semantic atoms" {

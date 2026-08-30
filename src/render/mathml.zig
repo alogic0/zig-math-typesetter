@@ -105,6 +105,16 @@ const Context = struct {
                 try context.renderNode(body);
                 try context.writer.writeAll("<mo>_</mo></munder>");
             },
+            .overbrace => |body| {
+                try context.writer.writeAll("<mover accent=\"true\">");
+                try context.renderNode(body);
+                try context.writer.writeAll("<mo stretchy=\"true\">⏞</mo></mover>");
+            },
+            .underbrace => |body| {
+                try context.writer.writeAll("<munder accentunder=\"true\">");
+                try context.renderNode(body);
+                try context.writer.writeAll("<mo stretchy=\"true\">⏟</mo></munder>");
+            },
             .overset => |annotation| {
                 try context.writer.writeAll("<mover>");
                 try context.renderNode(annotation.base);
@@ -653,6 +663,32 @@ test "renders wide accents with fixed stretching hints" {
         output,
         "<mover accent=\"true\"><mrow><mi>a</mi><mi>b</mi></mrow>" ++
             "<mo stretchy=\"true\">~</mo></mover>",
+    ) != null);
+}
+
+test "renders stretchable overbrace and underbrace structures" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\overbrace{x+y}^{n}+\\underbrace{a+b}_{m}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mover accent=\"true\"><mrow><mi>x</mi><mo>+</mo><mi>y</mi></mrow>" ++
+            "<mo stretchy=\"true\">⏞</mo></mover>",
+    ) != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<munder accentunder=\"true\"><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow>" ++
+            "<mo stretchy=\"true\">⏟</mo></munder>",
     ) != null);
 }
 

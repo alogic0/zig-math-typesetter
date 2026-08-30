@@ -332,6 +332,8 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .parenthesized_modulo => allocator.dupe(u8, "\\pmod{n}"),
         .overline => allocator.dupe(u8, "\\overline{x}"),
         .underline => allocator.dupe(u8, "\\underline{x}"),
+        .overbrace => allocator.dupe(u8, "\\overbrace{x}"),
+        .underbrace => allocator.dupe(u8, "\\underbrace{x}"),
         .overset => allocator.dupe(u8, "\\overset{n}{x}"),
         .underset => allocator.dupe(u8, "\\underset{i}{x}"),
         .left_fence, .right_fence => allocator.dupe(u8, "\\left(x\\right)"),
@@ -415,6 +417,7 @@ fn expectAllowedTag(tag: []const u8) !void {
         std.mem.eql(u8, tag, "mfrac displaystyle=\"false\"") or
         std.mem.eql(u8, tag, "mfrac linethickness=\"0\"")) return;
     if (std.mem.eql(u8, tag, "mover accent=\"true\"") or
+        std.mem.eql(u8, tag, "munder accentunder=\"true\"") or
         std.mem.eql(u8, tag, "mo stretchy=\"true\"")) return;
     if (std.mem.eql(u8, tag, "mstyle displaystyle=\"true\" scriptlevel=\"0\"") or
         std.mem.eql(u8, tag, "mstyle displaystyle=\"false\" scriptlevel=\"0\"") or
