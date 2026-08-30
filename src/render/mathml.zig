@@ -511,7 +511,7 @@ test "renders extended integrals with side scripts and big operators with displa
 
 test "renders scoped mathematical alphabets with MathML Core-safe output" {
     const source = "\\mathrm{M}\\mathbf{Ax7}\\mathit{Ah}\\mathsf{Az8}" ++
-        "\\mathtt{Az9}\\mathbb{CRa0}\\mathcal{BMo7}+x";
+        "\\mathtt{Az9}\\mathbb{CRa0}\\mathcal{BMo7}\\mathfrak{CHIRZab7}+x";
     var parse_result = try parser.parseAlloc(std.testing.allocator, source, .{});
     defer parse_result.deinit();
     const parsed = try expectParsed(parse_result);
@@ -529,6 +529,8 @@ test "renders scoped mathematical alphabets with MathML Core-safe output" {
             "<mrow><mi>𝙰</mi><mi>𝚣</mi><mn>𝟿</mn></mrow>" ++
             "<mrow><mi>ℂ</mi><mi>ℝ</mi><mi>𝕒</mi><mn>𝟘</mn></mrow>" ++
             "<mrow><mi>ℬ</mi><mi>ℳ</mi><mi>ℴ</mi><mn>7</mn></mrow>" ++
+            "<mrow><mi>ℭ</mi><mi>ℌ</mi><mi>ℑ</mi><mi>ℜ</mi><mi>ℨ</mi>" ++
+            "<mi>𝔞</mi><mi>𝔟</mi><mn>7</mn></mrow>" ++
             "<mo>+</mo><mi>x</mi></mrow></math>",
         output,
     );

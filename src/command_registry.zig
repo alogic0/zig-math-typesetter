@@ -194,6 +194,7 @@ pub const MathAlphabet = enum {
     monospace,
     double_struck,
     script,
+    fraktur,
 };
 
 pub const FractionKind = enum {
@@ -720,6 +721,7 @@ pub const entries = [_]Entry{
     .{ .name = "mathtt", .action = .{ .math_alphabet = .monospace } },
     .{ .name = "mathbb", .action = .{ .math_alphabet = .double_struck } },
     .{ .name = "mathcal", .action = .{ .math_alphabet = .script } },
+    .{ .name = "mathfrak", .action = .{ .math_alphabet = .fraktur } },
     .{ .name = "displaystyle", .action = .{ .math_style = .display } },
     .{ .name = "textstyle", .action = .{ .math_style = .text } },
     .{ .name = "scriptstyle", .action = .{ .math_style = .script } },
@@ -849,6 +851,13 @@ test "registry resolves symbols, aliases, and structured actions" {
         },
     );
     try std.testing.expectEqual(
+        MathAlphabet.fraktur,
+        switch (lookup("mathfrak").?.action) {
+            .math_alphabet => |value| value,
+            else => return error.ExpectedMathAlphabet,
+        },
+    );
+    try std.testing.expectEqual(
         NamedOperator.lim,
         switch (lookup("lim").?.action) {
             .named_operator => |value| value,
@@ -867,7 +876,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 235), entries.len);
+    try std.testing.expectEqual(@as(usize, 236), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

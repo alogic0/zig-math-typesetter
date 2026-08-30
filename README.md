@@ -31,8 +31,8 @@ reusable, explicitly owned sessions. Expansion is bounded by independent
 recursion, invocation, token, and byte limits.
 Separate declaration buffers can be parsed through a restricted, allocator-owned
 `\newcommand` API without enabling definition commands inside expressions.
-Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`, and
-`\mathcal` alphabets render Latin letters and available digits through the
+Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`,
+`\mathcal`, and `\mathfrak` alphabets render Latin letters and available digits through the
 MathML Core-compatible mathematical alphanumeric Unicode repertoire.
 Explicit display, text, script, and scriptscript commands apply fixed MathML
 styles to one primary atom or brace-group body.

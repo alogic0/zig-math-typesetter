@@ -45,6 +45,7 @@ test "reviewed core corpus has stable structures in both styles" {
         .{ .source = "\\overset{n}{x}+\\underset{i}{y}", .fragment = "<munder>" },
         .{ .source = "\\text{speed & distance [m/s]}", .fragment = "speed &amp; distance" },
         .{ .source = "\\mathbf{x}+\\mathbb{R}+\\mathrm{d}", .fragment = "<mi>𝐱</mi>" },
+        .{ .source = "\\mathfrak{AbRz7}", .fragment = "<mi>𝔄</mi>" },
         .{ .source = "a\\!b\\,c\\:d\\;e\\ f\\quad g\\qquad h", .fragment = "<mspace" },
     };
 

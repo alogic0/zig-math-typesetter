@@ -37,6 +37,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - Stretchable semantic `\overbrace` and `\underbrace` structures.
 - Bounded one-column `\substack` rows for multi-line scripts and limits.
 - A compact, undecorated `smallmatrix` environment in the optional AMS profile.
+- Scoped `\mathfrak` Latin letters through MathML Core-safe Unicode mapping.
 
 ## [0.4.0] - 2026-08-30
 

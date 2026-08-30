@@ -238,6 +238,7 @@ named operators keep side scripts in both styles.
 | `\mathtt{body}` | monospace | mathematical monospace Latin letters and digits |
 | `\mathbb{body}` | double struck | mathematical double-struck Latin letters and digits |
 | `\mathcal{body}` | script | mathematical script Latin letters |
+| `\mathfrak{body}` | Fraktur | mathematical Fraktur Latin letters |
 
 Each command requires one brace-group body and creates a scoped semantic
 alphabet node. Alphabet nodes may nest; an inner selection overrides its outer
@@ -248,8 +249,8 @@ rather than approximated.
 Except for `\mathrm`, the renderer emits Unicode Mathematical Alphanumeric
 Symbols instead of legacy `mathvariant` values. This follows MathML Core's
 portable rendering model while keeping the output contract free of
-source-controlled attributes. Script has no digit repertoire, so digits inside
-`\mathcal` are preserved.
+source-controlled attributes. Script and Fraktur have no digit repertoire, so
+digits inside `\mathcal` and `\mathfrak` are preserved.
 
 Bold and italic mapping covers ordinary uppercase and lowercase Greek letters,
 final sigma, nabla, partial differential, and the supported epsilon, theta,

@@ -16,6 +16,7 @@ pub fn mapScalar(alphabet: MathAlphabet, scalar: u21) u21 {
         .monospace => mapContiguous(scalar, 0x1D670, 0x1D68A, 0x1D7F6),
         .double_struck => mapDoubleStruck(scalar),
         .script => mapScript(scalar),
+        .fraktur => mapFraktur(scalar),
     };
 }
 
@@ -75,6 +76,19 @@ fn mapScript(scalar: u21) u21 {
     if (scalar >= 'A' and scalar <= 'Z') return scriptUpper(scalar);
     if (scalar >= 'a' and scalar <= 'z') return scriptLower(scalar);
     return scalar;
+}
+
+fn mapFraktur(scalar: u21) u21 {
+    if (scalar >= 'a' and scalar <= 'z') return 0x1D51E + scalar - 'a';
+    if (scalar < 'A' or scalar > 'Z') return scalar;
+    return switch (scalar) {
+        'C' => 0x212D,
+        'H' => 0x210C,
+        'I' => 0x2111,
+        'R' => 0x211C,
+        'Z' => 0x2128,
+        else => 0x1D504 + scalar - 'A',
+    };
 }
 
 fn scriptUpper(scalar: u21) u21 {
@@ -153,6 +167,14 @@ test "maps every supported mathematical alphabet" {
     try std.testing.expectEqual(@as(u21, 0x1D552), mapScalar(.double_struck, 'a'));
     try std.testing.expectEqual(@as(u21, 0x2133), mapScalar(.script, 'M'));
     try std.testing.expectEqual(@as(u21, 0x2134), mapScalar(.script, 'o'));
+    try std.testing.expectEqual(@as(u21, 0x1D504), mapScalar(.fraktur, 'A'));
+    try std.testing.expectEqual(@as(u21, 0x212D), mapScalar(.fraktur, 'C'));
+    try std.testing.expectEqual(@as(u21, 0x210C), mapScalar(.fraktur, 'H'));
+    try std.testing.expectEqual(@as(u21, 0x2111), mapScalar(.fraktur, 'I'));
+    try std.testing.expectEqual(@as(u21, 0x211C), mapScalar(.fraktur, 'R'));
+    try std.testing.expectEqual(@as(u21, 0x2128), mapScalar(.fraktur, 'Z'));
+    try std.testing.expectEqual(@as(u21, 0x1D51E), mapScalar(.fraktur, 'a'));
+    try std.testing.expectEqual(@as(u21, 0x1D537), mapScalar(.fraktur, 'z'));
     try std.testing.expectEqual(@as(u21, 0x1D6AA), mapScalar(.bold, 'Γ'));
     try std.testing.expectEqual(@as(u21, 0x1D6BA), mapScalar(.bold, 'Σ'));
     try std.testing.expectEqual(@as(u21, 0x1D6D3), mapScalar(.bold, 'ς'));
@@ -162,4 +184,5 @@ test "maps every supported mathematical alphabet" {
     try std.testing.expectEqual(@as(u21, 'α'), mapScalar(.double_struck, 'α'));
     try std.testing.expectEqual(@as(u21, '+'), mapScalar(.bold, '+'));
     try std.testing.expectEqual(@as(u21, '7'), mapScalar(.script, '7'));
+    try std.testing.expectEqual(@as(u21, '7'), mapScalar(.fraktur, '7'));
 }
