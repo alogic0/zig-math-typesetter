@@ -1,6 +1,7 @@
 //! Compile-time supported-command registry.
 
 const std = @import("std");
+const Profile = @import("options.zig").Profile;
 
 pub const Symbol = enum {
     alpha,
@@ -196,6 +197,8 @@ pub const Action = union(enum) {
     underset,
     left_fence,
     right_fence,
+    begin_environment,
+    end_environment,
     relax,
     spacing: Spacing,
 };
@@ -204,6 +207,7 @@ pub const Entry = struct {
     /// ASCII command spelling without the leading backslash.
     name: []const u8,
     action: Action,
+    required_profile: Profile = .core,
 };
 
 /// One metadata record per semantic symbol, in `Symbol` declaration order.
@@ -467,6 +471,8 @@ pub const entries = [_]Entry{
     .{ .name = "underset", .action = .underset },
     .{ .name = "left", .action = .left_fence },
     .{ .name = "right", .action = .right_fence },
+    .{ .name = "begin", .action = .begin_environment, .required_profile = .ams },
+    .{ .name = "end", .action = .end_environment, .required_profile = .ams },
     .{ .name = "relax", .action = .relax },
     .{ .name = ",", .action = .{ .spacing = .thin } },
     .{ .name = ":", .action = .{ .spacing = .medium } },
@@ -524,7 +530,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .relax, .spacing => null,
+        .named_operator, .accent, .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
     };
 }
 
@@ -585,7 +591,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 140), entries.len);
+    try std.testing.expectEqual(@as(usize, 142), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);
@@ -599,6 +605,9 @@ test "registry names and symbol metadata are complete" {
         }
         if (actionSymbol(entry.action)) |semantic_symbol| _ = lookupSymbol(semantic_symbol);
     }
+
+    try std.testing.expectEqual(Profile.ams, lookup("begin").?.required_profile);
+    try std.testing.expectEqual(Profile.ams, lookup("end").?.required_profile);
 
     const symbols = std.enums.values(Symbol);
     try std.testing.expectEqual(symbols.len, symbol_infos.len);

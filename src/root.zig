@@ -134,10 +134,11 @@ pub fn parse(
     source: []const u8,
     parse_options: Options,
 ) Allocator.Error!ParseResult {
-    const parsed_result = try internal_parser.parseAlloc(
+    const parsed_result = try internal_parser.parseAllocWithProfile(
         allocator,
         source,
         parse_options.limits,
+        parse_options.profile,
     );
     return switch (parsed_result) {
         .diagnostic => |failure| .{ .diagnostic = failure },

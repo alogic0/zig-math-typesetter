@@ -14,8 +14,8 @@ uses this scalar rather than copying command spellings into output.
 
 The public renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
 `mspace`, `mfrac`, `msqrt`, `mroot`, `msub`, `msup`, `msubsup`, `munder`,
-`mover`, and `munderover`. Root attributes are fixed to `class="zig-math"` and
-`display="inline|block"`. The only descendant attribute is a renderer-selected
+`mover`, `munderover`, `mtable`, `mtr`, and `mtd`. Root attributes are fixed to
+`class="zig-math"` and `display="inline|block"`. The only descendant attribute is a renderer-selected
 `width` on `mspace`, drawn from `-0.1667em`, `0.1667em`, `0.2222em`, `0.2778em`,
 `0.3333em`, `1em`, or `2em`.
 
@@ -245,9 +245,19 @@ Spacing commands create semantic spacing nodes and cannot take scripts. Their
 signed widths are exact input to normalization and output backends; source
 spellings are not retained in the AST.
 
+## AMS `matrix` environment
+
+With `profile = .ams`, `\begin{matrix} ... \end{matrix}` parses `&` as a cell
+separator and `\\` as a row separator. Cells contain normal expressions and
+may be empty. Matrix rows and columns are bounded independently by
+`max_matrix_rows` and `max_matrix_columns`. The environment renders as `mtable`
+with one `mtr` per row and one `mtd` per cell. The `\begin` and `\end` commands
+remain unknown in the default `core` profile.
+
 ## Deferred commands
 
-Wide and extensible accents, arrays, source-defined macros such as `\def` and
+Wide and extensible accents, fenced matrix variants, cases, aligned structures,
+source-defined macros such as `\def` and
 `\newcommand`, and macro mutation commands remain unsupported. They return
 `unknown_command` until their registry entries and parser behavior are
 implemented and documented.

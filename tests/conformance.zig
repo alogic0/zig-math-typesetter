@@ -9,7 +9,9 @@ test "every registered command renders and appears in the support contract" {
         const source = try sourceForEntry(std.testing.allocator, entry);
         defer std.testing.allocator.free(source);
 
-        var result = try math.renderMathMlAlloc(std.testing.allocator, source, .{});
+        var result = try math.renderMathMlAlloc(std.testing.allocator, source, .{
+            .profile = entry.required_profile,
+        });
         defer result.deinit(std.testing.allocator);
         const output = switch (result) {
             .output => |value| value,
@@ -200,6 +202,10 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .overset => allocator.dupe(u8, "\\overset{n}{x}"),
         .underset => allocator.dupe(u8, "\\underset{i}{x}"),
         .left_fence, .right_fence => allocator.dupe(u8, "\\left(x\\right)"),
+        .begin_environment, .end_environment => allocator.dupe(
+            u8,
+            "\\begin{matrix}a&b\\\\c&d\\end{matrix}",
+        ),
         .relax => allocator.dupe(u8, "\\relax"),
     };
 }
@@ -259,8 +265,9 @@ fn expectAllowedTag(tag: []const u8) !void {
         std.mem.eql(u8, tag, "/math")) return;
 
     const plain_tags = [_][]const u8{
-        "mrow", "mi",   "mn",      "mo",     "mtext", "mfrac",      "msqrt", "mroot",
-        "msub", "msup", "msubsup", "munder", "mover", "munderover",
+        "mrow", "mi",   "mn",      "mo",     "mtext", "mfrac",      "msqrt",  "mroot",
+        "msub", "msup", "msubsup", "munder", "mover", "munderover", "mtable", "mtr",
+        "mtd",
     };
     for (plain_tags) |name| {
         if (std.mem.eql(u8, tag, name)) return;

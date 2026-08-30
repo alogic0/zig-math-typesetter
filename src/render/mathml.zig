@@ -84,6 +84,8 @@ const Context = struct {
                 try context.renderFence(fence.right);
                 try context.writer.writeAll("</mrow>");
             },
+            .table => |table| try context.renderTable(table),
+            .table_row => |row| try context.renderTableRow(row),
             .spacing => |spacing| try context.writer.print(
                 "<mspace width=\"{s}\"/>",
                 .{spacingWidth(spacing)},
@@ -132,6 +134,25 @@ const Context = struct {
         if (scripts.subscript) |subscript| try context.renderNode(subscript);
         if (scripts.superscript) |superscript| try context.renderNode(superscript);
         try context.writer.print("</{s}>", .{tag});
+    }
+
+    fn renderTable(context: Context, table: normalize.Table) Writer.Error!void {
+        std.debug.assert(table.kind == .matrix);
+        try context.writer.writeAll("<mtable>");
+        for (context.document.children(table.rows) orelse unreachable) |row| {
+            try context.renderNode(row);
+        }
+        try context.writer.writeAll("</mtable>");
+    }
+
+    fn renderTableRow(context: Context, row: normalize.TableRow) Writer.Error!void {
+        try context.writer.writeAll("<mtr>");
+        for (context.document.children(row.cells) orelse unreachable) |cell| {
+            try context.writer.writeAll("<mtd>");
+            try context.renderNode(cell);
+            try context.writer.writeAll("</mtd>");
+        }
+        try context.writer.writeAll("</mtr>");
     }
 
     fn renderScalar(context: Context, scalar: u21) Writer.Error!void {
@@ -321,6 +342,35 @@ test "renders Greek accents and named operators with stable MathML" {
             "<msup><mi>sin</mi><mn>2</mn></msup><mi>x</mi><mo>+</mo>" ++
             "<munder><mi>lim</mi><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>" ++
             "</mrow></math>",
+        output,
+    );
+}
+
+test "renders an AMS matrix through table elements" {
+    const source = "\\begin{matrix}a&b\\\\c&\\frac{d}{e}\\end{matrix}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{
+        .display_mode = .display_math,
+        .profile = .ams,
+    };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"block\"><mrow><mtable>" ++
+            "<mtr><mtd><mrow><mi>a</mi></mrow></mtd><mtd><mrow><mi>b</mi></mrow></mtd></mtr>" ++
+            "<mtr><mtd><mrow><mi>c</mi></mrow></mtd><mtd><mrow><mfrac>" ++
+            "<mrow><mi>d</mi></mrow><mrow><mi>e</mi></mrow></mfrac></mrow></mtd></mtr>" ++
+            "</mtable></mrow></math>",
         output,
     );
 }

@@ -349,21 +349,12 @@ const Parser = struct {
         const command_token = parser.current();
         const lexeme = command_token.lexeme(parser.source) orelse unreachable;
         std.debug.assert(lexeme.len >= 1 and lexeme[0] == '\\');
-        if (std.mem.eql(u8, lexeme, "\\begin")) {
-            if (!parser.profile.includes(.ams)) {
-                return parser.fail(.unknown_command, command_token.span);
-            }
-            return parser.parseEnvironment(command_token, depth);
-        }
-        if (std.mem.eql(u8, lexeme, "\\end")) {
-            return parser.fail(
-                if (parser.profile.includes(.ams)) .mismatched_environment else .unknown_command,
-                command_token.span,
-            );
-        }
         const entry = command_registry.lookup(lexeme[1..]) orelse {
             return parser.fail(.unknown_command, command_token.span);
         };
+        if (!parser.profile.includes(entry.required_profile)) {
+            return parser.fail(.unknown_command, command_token.span);
+        }
 
         return switch (entry.action) {
             .symbol => |symbol| symbol_node: {
@@ -390,6 +381,8 @@ const Parser = struct {
             .underset => parser.parseAnnotation(command_token, depth, .underset),
             .left_fence => parser.parseFence(command_token, depth),
             .right_fence => parser.fail(.unmatched_right, command_token.span),
+            .begin_environment => parser.parseEnvironment(command_token, depth),
+            .end_environment => parser.fail(.mismatched_environment, command_token.span),
             .relax => relax_node: {
                 parser.cursor += 1;
                 break :relax_node parser.addNode(.{

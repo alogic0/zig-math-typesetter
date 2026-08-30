@@ -68,6 +68,15 @@ pub const Fence = struct {
     right: ast.FenceDelimiter,
 };
 
+pub const Table = struct {
+    rows: ChildRange,
+    kind: ast.TableKind,
+};
+
+pub const TableRow = struct {
+    cells: ChildRange,
+};
+
 pub const Data = union(enum) {
     row: ChildRange,
     scripts: Scripts,
@@ -80,6 +89,8 @@ pub const Data = union(enum) {
     overset: Annotation,
     underset: Annotation,
     fence: Fence,
+    table: Table,
+    table_row: TableRow,
     spacing: command_registry.Spacing,
     symbol: command_registry.Symbol,
     named_operator: command_registry.NamedOperator,
@@ -130,6 +141,22 @@ pub const Document = struct {
         const item = document.node(index) orelse return null;
         return switch (item.data) {
             .row => |range| document.children(range),
+            else => null,
+        };
+    }
+
+    pub fn tableRows(document: Document, index: NodeIndex) ?[]const NodeIndex {
+        const item = document.node(index) orelse return null;
+        return switch (item.data) {
+            .table => |table| document.children(table.rows),
+            else => null,
+        };
+    }
+
+    pub fn tableCells(document: Document, index: NodeIndex) ?[]const NodeIndex {
+        const item = document.node(index) orelse return null;
+        return switch (item.data) {
+            .table_row => |row| document.children(row.cells),
             else => null,
         };
     }
@@ -246,7 +273,8 @@ const Normalizer = struct {
                     .right = fence.right,
                 } },
             }),
-            .table, .table_row => unreachable,
+            .table => |table| normalizer.normalizeTable(parsed_node.span, table, style),
+            .table_row => |row| normalizer.normalizeTableRow(parsed_node.span, row, style),
             .spacing => |spacing| normalizer.addLeaf(parsed_node.span, style, .{ .spacing = spacing }),
             .symbol => |symbol| normalizer.addLeaf(parsed_node.span, style, .{ .symbol = symbol }),
             .named_operator => |operator| normalizer.addLeaf(
@@ -281,6 +309,56 @@ const Normalizer = struct {
             .span = span,
             .style = style,
             .data = .{ .row = .{ .start = start, .len = len } },
+        });
+    }
+
+    fn normalizeTable(
+        normalizer: *Normalizer,
+        span: Span,
+        parsed_table: ast.Table,
+        style: Style,
+    ) Allocator.Error!NodeIndex {
+        const parsed_rows = normalizer.parsed_tree.children(parsed_table.rows).?;
+        var rows: ArrayList(NodeIndex) = .empty;
+        defer rows.deinit(normalizer.allocator);
+        for (parsed_rows) |row| {
+            try rows.append(
+                normalizer.allocator,
+                try normalizer.normalizeNode(row, tableCellStyle(style)),
+            );
+        }
+        const start: u32 = @intCast(normalizer.child_indices.items.len);
+        const len: u32 = @intCast(rows.items.len);
+        try normalizer.child_indices.appendSlice(normalizer.allocator, rows.items);
+        return normalizer.addNode(.{
+            .span = span,
+            .style = style,
+            .data = .{ .table = .{
+                .rows = .{ .start = start, .len = len },
+                .kind = parsed_table.kind,
+            } },
+        });
+    }
+
+    fn normalizeTableRow(
+        normalizer: *Normalizer,
+        span: Span,
+        parsed_row: ast.TableRow,
+        style: Style,
+    ) Allocator.Error!NodeIndex {
+        const parsed_cells = normalizer.parsed_tree.children(parsed_row.cells).?;
+        var cells: ArrayList(NodeIndex) = .empty;
+        defer cells.deinit(normalizer.allocator);
+        for (parsed_cells) |cell| {
+            try cells.append(normalizer.allocator, try normalizer.normalizeNode(cell, style));
+        }
+        const start: u32 = @intCast(normalizer.child_indices.items.len);
+        const len: u32 = @intCast(cells.items.len);
+        try normalizer.child_indices.appendSlice(normalizer.allocator, cells.items);
+        return normalizer.addNode(.{
+            .span = span,
+            .style = style,
+            .data = .{ .table_row = .{ .cells = .{ .start = start, .len = len } } },
         });
     }
 
@@ -411,6 +489,14 @@ fn fractionChildStyle(style: Style) Style {
         .display => .text,
         .text => .script,
         .script, .script_script => .script_script,
+    };
+}
+
+fn tableCellStyle(style: Style) Style {
+    return switch (style) {
+        .display, .text => .text,
+        .script => .script,
+        .script_script => .script_script,
     };
 }
 
