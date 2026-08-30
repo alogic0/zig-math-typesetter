@@ -240,9 +240,8 @@ const Parser = struct {
         }
         parser.cursor += 1;
         const opening_name = try parser.parseEnvironmentName();
-        if (!std.mem.eql(u8, opening_name.value, "matrix")) {
+        const table_kind = tableKindForEnvironment(opening_name.value) orelse
             return parser.fail(.unknown_environment, opening_name.span);
-        }
 
         var rows: ArrayList(NodeIndex) = .empty;
         defer rows.deinit(parser.allocator);
@@ -309,7 +308,7 @@ const Parser = struct {
             },
             .data = .{ .table = .{
                 .rows = .{ .start = rows_start, .len = rows_len },
-                .kind = .matrix,
+                .kind = table_kind,
             } },
         });
     }
@@ -786,6 +785,16 @@ const Parser = struct {
         return parser.tokens[parser.cursor];
     }
 };
+
+fn tableKindForEnvironment(name: []const u8) ?ast.TableKind {
+    if (std.mem.eql(u8, name, "matrix")) return .matrix;
+    if (std.mem.eql(u8, name, "pmatrix")) return .parenthesized_matrix;
+    if (std.mem.eql(u8, name, "bmatrix")) return .bracketed_matrix;
+    if (std.mem.eql(u8, name, "Bmatrix")) return .braced_matrix;
+    if (std.mem.eql(u8, name, "vmatrix")) return .determinant;
+    if (std.mem.eql(u8, name, "Vmatrix")) return .double_determinant;
+    return null;
+}
 
 /// Copies and tokenizes one expression, then builds its initial semantic tree.
 /// The successful result owns all source, token, node, and child-index storage.

@@ -245,7 +245,7 @@ Spacing commands create semantic spacing nodes and cannot take scripts. Their
 signed widths are exact input to normalization and output backends; source
 spellings are not retained in the AST.
 
-## AMS `matrix` environment
+## AMS matrix environments
 
 With `profile = .ams`, `\begin{matrix} ... \end{matrix}` parses `&` as a cell
 separator and `\\` as a row separator. Cells contain normal expressions and
@@ -254,10 +254,14 @@ may be empty. Matrix rows and columns are bounded independently by
 with one `mtr` per row and one `mtd` per cell. The `\begin` and `\end` commands
 remain unknown in the default `core` profile.
 
+`pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`, and `Vmatrix` use the same table
+grammar and add compiled parentheses, brackets, braces, single vertical bars,
+or double vertical bars around the `mtable`. Environment names are exact and
+case-sensitive.
+
 ## Deferred commands
 
-Wide and extensible accents, fenced matrix variants, cases, aligned structures,
-source-defined macros such as `\def` and
+Wide and extensible accents, cases, aligned structures, source-defined macros such as `\def` and
 `\newcommand`, and macro mutation commands remain unsupported. They return
 `unknown_command` until their registry entries and parser behavior are
 implemented and documented.

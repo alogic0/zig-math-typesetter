@@ -137,12 +137,30 @@ const Context = struct {
     }
 
     fn renderTable(context: Context, table: normalize.Table) Writer.Error!void {
-        std.debug.assert(table.kind == .matrix);
+        const delimiters: ?struct { left: []const u8, right: []const u8 } = switch (table.kind) {
+            .matrix => null,
+            .parenthesized_matrix => .{ .left = "(", .right = ")" },
+            .bracketed_matrix => .{ .left = "[", .right = "]" },
+            .braced_matrix => .{ .left = "{", .right = "}" },
+            .determinant => .{ .left = "|", .right = "|" },
+            .double_determinant => .{ .left = "‖", .right = "‖" },
+            .cases, .aligned => unreachable,
+        };
+        if (delimiters) |fences| {
+            try context.writer.writeAll("<mrow><mo>");
+            try writeEscaped(context.writer, fences.left);
+            try context.writer.writeAll("</mo>");
+        }
         try context.writer.writeAll("<mtable>");
         for (context.document.children(table.rows) orelse unreachable) |row| {
             try context.renderNode(row);
         }
         try context.writer.writeAll("</mtable>");
+        if (delimiters) |fences| {
+            try context.writer.writeAll("<mo>");
+            try writeEscaped(context.writer, fences.right);
+            try context.writer.writeAll("</mo></mrow>");
+        }
     }
 
     fn renderTableRow(context: Context, row: normalize.TableRow) Writer.Error!void {
@@ -373,6 +391,57 @@ test "renders an AMS matrix through table elements" {
             "</mtable></mrow></math>",
         output,
     );
+}
+
+test "renders fenced AMS matrix variants with compiled delimiters" {
+    const cases = [_]struct {
+        environment: []const u8,
+        kind: ast.TableKind,
+        opening: []const u8,
+        closing: []const u8,
+    }{
+        .{ .environment = "pmatrix", .kind = .parenthesized_matrix, .opening = "(", .closing = ")" },
+        .{ .environment = "bmatrix", .kind = .bracketed_matrix, .opening = "[", .closing = "]" },
+        .{ .environment = "Bmatrix", .kind = .braced_matrix, .opening = "{", .closing = "}" },
+        .{ .environment = "vmatrix", .kind = .determinant, .opening = "|", .closing = "|" },
+        .{ .environment = "Vmatrix", .kind = .double_determinant, .opening = "‖", .closing = "‖" },
+    };
+    for (cases) |case| {
+        const source = try std.fmt.allocPrint(
+            std.testing.allocator,
+            "\\begin{{{s}}}x\\end{{{s}}}",
+            .{ case.environment, case.environment },
+        );
+        defer std.testing.allocator.free(source);
+        var parse_result = try parser.parseAllocWithProfile(
+            std.testing.allocator,
+            source,
+            .{},
+            .ams,
+        );
+        defer parse_result.deinit();
+        const parsed = try expectParsed(parse_result);
+        const table_index = parsed.tree().rowChildren(parsed.tree().root()).?[0];
+        try std.testing.expectEqual(
+            case.kind,
+            switch (parsed.tree().node(table_index).?.data) {
+                .table => |table| table.kind,
+                else => return error.ExpectedTable,
+            },
+        );
+        const options: options_module.Options = .{ .profile = .ams };
+        var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+        defer normalized.deinit();
+        const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+        defer std.testing.allocator.free(output);
+
+        const opening = try std.fmt.allocPrint(std.testing.allocator, "<mrow><mo>{s}</mo><mtable>", .{case.opening});
+        defer std.testing.allocator.free(opening);
+        const closing = try std.fmt.allocPrint(std.testing.allocator, "</mtable><mo>{s}</mo></mrow>", .{case.closing});
+        defer std.testing.allocator.free(closing);
+        try std.testing.expect(std.mem.indexOf(u8, output, opening) != null);
+        try std.testing.expect(std.mem.indexOf(u8, output, closing) != null);
+    }
 }
 
 test "propagates writer failure" {
