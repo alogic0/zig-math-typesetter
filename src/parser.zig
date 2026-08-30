@@ -253,6 +253,10 @@ const Parser = struct {
         const opening_name = try parser.parseEnvironmentName();
         const table_kind = tableKindForEnvironment(opening_name.value) orelse
             return parser.fail(.unknown_environment, opening_name.span);
+        const aligned_at_columns: ?usize = if (table_kind == .aligned_at)
+            @as(usize, try parser.parseAlignedAtPairCount()) * 2
+        else
+            null;
 
         var rows: ArrayList(NodeIndex) = .empty;
         defer rows.deinit(parser.allocator);
@@ -284,6 +288,12 @@ const Parser = struct {
                     }
                     parser.cursor += 1;
                     continue;
+                }
+
+                if (aligned_at_columns) |expected_columns| {
+                    if (cells.items.len != expected_columns) {
+                        return parser.fail(.unexpected_token, delimiter.span);
+                    }
                 }
 
                 const row = try parser.finishTableRow(&cells, .{
@@ -356,6 +366,34 @@ const Parser = struct {
             .span = name_span,
             .closing_span = closing.span,
         };
+    }
+
+    fn parseAlignedAtPairCount(parser: *Parser) ParseError!u16 {
+        parser.skipIgnored();
+        const opening = parser.current();
+        if (opening.kind != .open_group) return parser.fail(.missing_argument, opening.span);
+        parser.cursor += 1;
+        parser.skipIgnored();
+
+        const count_token = parser.current();
+        if (count_token.kind != .number) return parser.fail(.unexpected_token, count_token.span);
+        const count = std.fmt.parseInt(
+            u16,
+            count_token.lexeme(parser.source).?,
+            10,
+        ) catch return parser.fail(.too_many_matrix_columns, count_token.span);
+        if (count == 0) return parser.fail(.unexpected_token, count_token.span);
+        if (@as(usize, count) * 2 > parser.limits.max_matrix_columns) {
+            return parser.fail(.too_many_matrix_columns, count_token.span);
+        }
+        parser.cursor += 1;
+        parser.skipIgnored();
+
+        const closing = parser.current();
+        if (closing.kind == .end_of_input) return parser.fail(.unclosed_group, opening.span);
+        if (closing.kind != .close_group) return parser.fail(.unexpected_token, closing.span);
+        parser.cursor += 1;
+        return count;
     }
 
     fn parseCommand(parser: *Parser, depth: u16) ParseError!NodeIndex {
@@ -1004,6 +1042,7 @@ fn tableKindForEnvironment(name: []const u8) ?ast.TableKind {
     if (std.mem.eql(u8, name, "Vmatrix")) return .double_determinant;
     if (std.mem.eql(u8, name, "cases")) return .cases;
     if (std.mem.eql(u8, name, "aligned")) return .aligned;
+    if (std.mem.eql(u8, name, "alignedat")) return .aligned_at;
     if (std.mem.eql(u8, name, "gathered")) return .gathered;
     if (std.mem.eql(u8, name, "smallmatrix")) return .small_matrix;
     return null;
@@ -2384,6 +2423,55 @@ test "AMS profile parses gathered as bounded one-column rows" {
     );
     defer aligned_cell.deinit();
     try expectDiagnostic(aligned_cell, .unexpected_token, .{ .start = 17, .end = 18 });
+}
+
+test "AMS profile validates alignedat pair counts" {
+    var result = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{alignedat}{2}a&=b&c&=d\\\\x&=y&z&=w\\end{alignedat}",
+        .{},
+        .ams,
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const table = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .table => |value| value,
+        else => return error.ExpectedTable,
+    };
+    try std.testing.expectEqual(ast.TableKind.aligned_at, table.kind);
+    for (tree.children(table.rows).?) |row| {
+        try std.testing.expectEqual(@as(usize, 4), tree.tableCells(row).?.len);
+    }
+
+    const invalid_cases = [_][]const u8{
+        "\\begin{alignedat}{0}x&=1\\end{alignedat}",
+        "\\begin{alignedat}{2}x&=1\\end{alignedat}",
+        "\\begin{alignedat}x&=1\\end{alignedat}",
+    };
+    for (invalid_cases) |source| {
+        var invalid = try parseAllocWithProfile(std.testing.allocator, source, .{}, .ams);
+        defer invalid.deinit();
+        try std.testing.expect(switch (invalid) {
+            .diagnostic => true,
+            .document => false,
+        });
+    }
+
+    var bounded = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{alignedat}{2}a&=b&c&=d\\end{alignedat}",
+        .{ .max_matrix_columns = 3 },
+        .ams,
+    );
+    defer bounded.deinit();
+    try std.testing.expectEqual(
+        DiagnosticCode.too_many_matrix_columns,
+        switch (bounded) {
+            .diagnostic => |failure| failure.code,
+            .document => return error.ExpectedDiagnostic,
+        },
+    );
 }
 
 test "matrix syntax is profile gated and reports environment failures" {

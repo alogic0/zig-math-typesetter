@@ -469,6 +469,12 @@ piecewise definitions such as
 `columnalign="right"` and `columnalign="left"` values so relation markers can
 form aligned pairs without admitting source-controlled attributes.
 
+`alignedat` requires a positive alignment-pair count immediately after its
+opening environment name, as in `\begin{alignedat}{2}...`. Every row must
+contain exactly twice that many cells. The declared and actual column counts
+remain bounded by `max_matrix_columns`, and rendering uses the same fixed
+alternating alignment as `aligned`.
+
 `smallmatrix` uses the bounded table grammar without compiled delimiters and
 normalizes every cell in script style. Delimiters can be added explicitly with
 `\left` and `\right` when needed.

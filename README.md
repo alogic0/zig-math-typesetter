@@ -43,7 +43,7 @@ display-limit `\operatorname*{name}`, or expression-based `\mathop{body}`
 forms; the starred and promoted forms use limits in display math by default.
 
 The optional `ams` profile adds bounded `matrix`, `pmatrix`, `bmatrix`,
-`Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, `aligned`, `gathered`, and
+`Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, `aligned`, `alignedat`, `gathered`, and
 `smallmatrix` environments. These
 normalize to backend-neutral table nodes and render through a narrowly extended
 MathML contract; the default `core` profile does not recognize environment

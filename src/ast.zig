@@ -113,6 +113,7 @@ pub const TableKind = enum {
     double_determinant,
     cases,
     aligned,
+    aligned_at,
     gathered,
     substack,
     small_matrix,

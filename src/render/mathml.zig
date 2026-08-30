@@ -197,6 +197,7 @@ const Context = struct {
             .double_determinant => .{ .left = "‖", .right = "‖" },
             .cases => .{ .left = "{", .right = null },
             .aligned => .{ .left = null, .right = null },
+            .aligned_at => .{ .left = null, .right = null },
             .gathered => .{ .left = null, .right = null },
             .substack => .{ .left = null, .right = null },
             .small_matrix => .{ .left = null, .right = null },
@@ -216,7 +217,7 @@ const Context = struct {
                     .table_row => |value| value,
                     else => unreachable,
                 },
-                table.kind == .aligned,
+                table.kind == .aligned or table.kind == .aligned_at,
             );
         }
         try context.writer.writeAll("</mtable>");
@@ -1075,6 +1076,34 @@ test "renders gathered rows as centered table cells" {
             "</mtable></mrow></math>",
         output,
     );
+}
+
+test "renders alignedat with declared alternating column pairs" {
+    const source = "\\begin{alignedat}{2}a&=b&c&=d\\end{alignedat}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(
+        u8,
+        output,
+        "<mtd columnalign=\"right\">",
+    ));
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(
+        u8,
+        output,
+        "<mtd columnalign=\"left\">",
+    ));
 }
 
 test "propagates writer failure" {
