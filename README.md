@@ -18,10 +18,11 @@ nested and scripted fractions with two required brace-group arguments. Square
 and indexed roots are available through `\sqrt`. A deterministic debug-tree
 backend is available for parser review. `\text` supports an initial flat,
 verbatim plain-text subset. Overlines, underlines, and explicit over/under
-annotations are represented semantically. Normalization and formula rendering
-are not implemented yet. `\left` and `\right` provide bounded, nested pairing
-for the documented basic fence set. Seven explicit spacing commands carry exact
-eighteenth-em widths for later normalization and output.
+annotations are represented semantically. `\left` and `\right` provide bounded,
+nested pairing for the documented basic fence set. Seven explicit spacing
+commands carry exact eighteenth-em widths. An owned normalization pass now
+removes brace wrappers, propagates math styles, and resolves large-operator
+limit placement. Formula rendering is not implemented yet.
 
 ## Documents
 

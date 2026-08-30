@@ -12,12 +12,18 @@ export fn mathTypesetterDebugOutputLength() u32 {
     defer result.deinit();
     return switch (result) {
         .document => |value| output: {
+            var normalized = internal.normalize.normalizeAlloc(
+                std.heap.wasm_allocator,
+                &value,
+                .{ .display_mode = .display_math },
+            ) catch return 0;
+            defer normalized.deinit();
             const debug_output = internal.debug.renderAlloc(
                 std.heap.wasm_allocator,
                 &value,
             ) catch return 0;
             defer std.heap.wasm_allocator.free(debug_output);
-            break :output @intCast(debug_output.len);
+            break :output @intCast(debug_output.len + normalized.nodeCount());
         },
         .diagnostic => 0,
     };

@@ -8,7 +8,8 @@ and semantic parsing for rows, groups, leaf atoms, superscripts, and subscripts.
 An initial compile-time symbol-command registry and deterministic debug-tree
 backend are implemented. Typed registry actions and the first structured
 commands, `\frac`, `\sqrt` with optional indices, and flat verbatim `\text`, are
-implemented. Normalization and typesetting are not implemented yet.
+implemented. Backend-neutral normalization is implemented; MathML typesetting
+is not implemented yet.
 
 ## Objective
 
@@ -405,6 +406,11 @@ Exit criteria: all core expressions produce reviewed semantic trees and invalid
 expressions return source-spanned diagnostics.
 
 ### Milestone 3: Normalization and MathML vertical slice
+
+Progress: the owned normalized tree, parser-group removal, display/text/script
+style propagation, fraction and root child styles, annotation styles, and
+large-operator limit placement are implemented. The MathML backend and public
+rendering APIs remain.
 
 - Resolve inline/display style, scripts, operator classes, and large-operator
   limits.

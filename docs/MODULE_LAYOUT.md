@@ -273,6 +273,22 @@ Resolves input constructs into a backend-neutral math tree. It owns:
 Keeping this stage separate allows MathML and a possible future HTML layout
 backend to share the same semantics.
 
+The implemented normalizer allocates an owned node and child-index tree while
+borrowing only source spans from the parsed document. Parser-only brace-group
+nodes are removed. Rows and ordinary structures preserve semantic child order.
+Every normalized node records display, text, script, or script-script style.
+
+Fraction children step down according to TeX math styles, root indices use
+script-script style, and over/under annotations use script style. The three
+parser script shapes collapse to one normalized script node with optional named
+subscript and superscript children. In display style, sum-like operator metadata
+selects limit placement; integrals and inline formulas retain side scripts.
+
+Normalization creates no more nodes than parsing, so the parser node limit also
+bounds normalized storage. The normalized document owns its allocations and has
+exhaustive allocation-failure coverage. Its source spans remain valid while the
+corresponding parsed document is alive.
+
 ## Output backends
 
 ### `src/render/mathml.zig`
