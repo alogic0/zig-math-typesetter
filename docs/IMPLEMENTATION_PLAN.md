@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed. The repository contains an initial buildable scaffold; no parsing or
+In progress. The repository contains a buildable scaffold and its foundational
+options, diagnostics, source-span, and resource-limit contracts. No parsing or
 typesetting behavior is implemented yet.
 
 ## Objective
@@ -59,7 +60,7 @@ Target shape:
 const math = @import("math_typesetter");
 
 const options: math.Options = .{
-    .display_mode = .block,
+    .display_mode = .display_math,
     .strict = true,
     .profile = .core,
     .limits = .{},

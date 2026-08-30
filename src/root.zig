@@ -1,11 +1,26 @@
 //! Public package root for the Zig math typesetter.
 //!
-//! The repository is currently a design scaffold. Public parsing and rendering
-//! declarations will be introduced with the first implementation milestone.
+//! No public type in the current contract owns allocated memory. Future parsed
+//! documents will own their source and tree storage, while slices returned by
+//! allocating render functions will belong to the caller.
 
 const std = @import("std");
 
 pub const version = "0.0.0";
+
+pub const diagnostic = @import("diagnostic.zig");
+pub const limits = @import("limits.zig");
+pub const options = @import("options.zig");
+
+pub const Span = diagnostic.Span;
+pub const DiagnosticCode = diagnostic.Code;
+pub const Diagnostic = diagnostic.Diagnostic;
+pub const Limits = limits.Limits;
+pub const LimitCounter = limits.Counter;
+pub const DisplayMode = options.DisplayMode;
+pub const Profile = options.Profile;
+pub const MacroPolicy = options.MacroPolicy;
+pub const Options = options.Options;
 
 test "package scaffold loads" {
     std.testing.refAllDecls(@This());
