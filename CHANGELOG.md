@@ -22,6 +22,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   hints.
 - Scoped `\displaystyle`, `\textstyle`, `\scriptstyle`, and
   `\scriptscriptstyle` commands with fixed MathML Core style pairs.
+- Logic and quantifier symbols, including `\forall`, `\exists`, `\nexists`,
+  proof relations, and implication aliases.
 
 ## [0.4.0] - 2026-08-30
 

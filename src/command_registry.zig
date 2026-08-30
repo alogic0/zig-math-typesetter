@@ -92,6 +92,16 @@ pub const Symbol = enum {
     left_ceiling,
     right_ceiling,
     double_vertical,
+    universal_quantifier,
+    existential_quantifier,
+    not_exists,
+    logical_not,
+    top,
+    bottom,
+    proves,
+    models,
+    therefore,
+    because,
 };
 
 pub const Role = enum {
@@ -339,6 +349,16 @@ pub const symbol_infos = [_]SymbolInfo{
     symbolInfo('⌈', .operator, .ordinary),
     symbolInfo('⌉', .operator, .ordinary),
     symbolInfo('‖', .operator, .ordinary),
+    symbolInfo('∀', .operator, .ordinary),
+    symbolInfo('∃', .operator, .ordinary),
+    symbolInfo('∄', .operator, .ordinary),
+    symbolInfo('¬', .operator, .ordinary),
+    symbolInfo('⊤', .operator, .ordinary),
+    symbolInfo('⊥', .operator, .ordinary),
+    symbolInfo('⊢', .operator, .relation),
+    symbolInfo('⊨', .operator, .relation),
+    symbolInfo('∴', .operator, .relation),
+    symbolInfo('∵', .operator, .relation),
 };
 
 pub const accent_infos = [_]AccentInfo{
@@ -482,6 +502,19 @@ pub const entries = [_]Entry{
     symbolCommand("lceil", .left_ceiling),
     symbolCommand("rceil", .right_ceiling),
     symbolCommand("Vert", .double_vertical),
+    symbolCommand("forall", .universal_quantifier),
+    symbolCommand("exists", .existential_quantifier),
+    symbolCommand("nexists", .not_exists),
+    symbolCommand("neg", .logical_not),
+    symbolCommand("lnot", .logical_not),
+    symbolCommand("top", .top),
+    symbolCommand("bot", .bottom),
+    symbolCommand("vdash", .proves),
+    symbolCommand("models", .models),
+    symbolCommand("therefore", .therefore),
+    symbolCommand("because", .because),
+    symbolCommand("implies", .double_right_arrow),
+    symbolCommand("iff", .double_left_right_arrow),
     namedOperatorCommand("sin", .sin),
     namedOperatorCommand("cos", .cos),
     namedOperatorCommand("tan", .tan),
@@ -670,7 +703,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 166), entries.len);
+    try std.testing.expectEqual(@as(usize, 179), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

@@ -127,10 +127,24 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\lceil` | ⌈ | operator | ordinary |
 | `\rceil` | ⌉ | operator | ordinary |
 | `\Vert` | ‖ | operator | ordinary |
+| `\forall` | ∀ | operator | ordinary |
+| `\exists` | ∃ | operator | ordinary |
+| `\nexists` | ∄ | operator | ordinary |
+| `\neg`, `\lnot` | ¬ | operator | ordinary |
+| `\top` | ⊤ | operator | ordinary |
+| `\bot` | ⊥ | operator | ordinary |
+| `\vdash` | ⊢ | operator | relation |
+| `\models` | ⊨ | operator | relation |
+| `\therefore` | ∴ | operator | relation |
+| `\because` | ∵ | operator | relation |
+| `\implies` | ⇒ | operator | relation |
+| `\iff` | ⇔ | operator | relation |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair
 stores the same semantic symbol ID in the AST.
+`\neg`/`\lnot`, `\Rightarrow`/`\implies`, and
+`\Leftrightarrow`/`\iff` are aliases in the same way.
 
 The large operators carry an additional limit-placement contract: `\sum`,
 `\prod`, and `\coprod` use under/over limits in display style and side scripts
