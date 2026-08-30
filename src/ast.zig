@@ -110,6 +110,8 @@ pub const Data = union(enum) {
     overset: Annotation,
     underset: Annotation,
     fence: Fence,
+    table: Table,
+    table_row: TableRow,
     spacing: Spacing,
     symbol: Symbol,
     named_operator: NamedOperator,
@@ -175,6 +177,22 @@ pub const Tree = struct {
         const item = tree.node(index) orelse return null;
         return switch (item.data) {
             .row => |range| tree.children(range),
+            else => null,
+        };
+    }
+
+    pub fn tableRows(tree: Tree, index: NodeIndex) ?[]const NodeIndex {
+        const item = tree.node(index) orelse return null;
+        return switch (item.data) {
+            .table => |table| tree.children(table.rows),
+            else => null,
+        };
+    }
+
+    pub fn tableCells(tree: Tree, index: NodeIndex) ?[]const NodeIndex {
+        const item = tree.node(index) orelse return null;
+        return switch (item.data) {
+            .table_row => |row| tree.children(row.cells),
             else => null,
         };
     }

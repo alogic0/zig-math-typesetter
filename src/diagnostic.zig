@@ -58,6 +58,9 @@ pub const Code = enum(u16) {
     unmatched_right = 19,
     too_many_expanded_bytes = 20,
     macro_recursion_too_deep = 21,
+    unknown_environment = 22,
+    unclosed_environment = 23,
+    mismatched_environment = 24,
 };
 
 /// A compact source failure. Allocator and writer failures remain Zig errors
@@ -93,4 +96,5 @@ test "diagnostic code values remain stable" {
     try std.testing.expectEqual(@as(u16, 16), @backingInt(Code.duplicate_script));
     try std.testing.expectEqual(@as(u16, 19), @backingInt(Code.unmatched_right));
     try std.testing.expectEqual(@as(u16, 21), @backingInt(Code.macro_recursion_too_deep));
+    try std.testing.expectEqual(@as(u16, 24), @backingInt(Code.mismatched_environment));
 }

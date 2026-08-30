@@ -8,6 +8,7 @@ const command_registry = @import("command_registry.zig");
 const diagnostic = @import("diagnostic.zig");
 const document = @import("document.zig");
 const limits_module = @import("limits.zig");
+const options_module = @import("options.zig");
 const token = @import("token.zig");
 
 const Counter = limits_module.Counter;
@@ -17,6 +18,7 @@ const LexicalDocument = document.Document;
 const Limits = limits_module.Limits;
 const Node = ast.Node;
 const NodeIndex = ast.NodeIndex;
+const Profile = options_module.Profile;
 const Span = diagnostic.Span;
 const Symbol = command_registry.Symbol;
 const Token = token.Token;
@@ -69,6 +71,7 @@ const RowTerminator = union(enum) {
         opening_span: Span,
     },
     right_fence: Span,
+    table_cell: Span,
 };
 
 const FenceSide = enum { left, right };
@@ -78,11 +81,18 @@ const ParsedFenceDelimiter = struct {
     span: Span,
 };
 
+const ParsedEnvironmentName = struct {
+    value: []const u8,
+    span: Span,
+    closing_span: Span,
+};
+
 const Parser = struct {
     allocator: Allocator,
     source: []const u8,
     tokens: []const Token,
     limits: Limits,
+    profile: Profile,
     cursor: usize = 0,
     nodes: ArrayList(Node) = .empty,
     child_indices: ArrayList(NodeIndex) = .empty,
@@ -94,12 +104,14 @@ const Parser = struct {
         source: []const u8,
         tokens: []const Token,
         limits: Limits,
+        profile: Profile,
     ) Parser {
         return .{
             .allocator = allocator,
             .source = source,
             .tokens = tokens,
             .limits = limits,
+            .profile = profile,
             .node_count = Counter.init(limits.max_nodes),
         };
     }
@@ -128,6 +140,19 @@ const Parser = struct {
 
         while (true) {
             const current_token = parser.current();
+            if (parser.isCommand(current_token, "end")) {
+                if (terminator) |value| switch (value) {
+                    .table_cell => return parser.finishRow(&children, .{
+                        .start = start,
+                        .end = current_token.span.start,
+                    }),
+                    .token, .right_fence => {},
+                };
+                return parser.fail(
+                    if (parser.profile.includes(.ams)) .mismatched_environment else .unknown_command,
+                    current_token.span,
+                );
+            }
             if (parser.isRightFenceCommand(current_token)) {
                 if (terminator) |value| switch (value) {
                     .right_fence => {
@@ -137,6 +162,7 @@ const Parser = struct {
                         });
                     },
                     .token => {},
+                    .table_cell => {},
                 };
                 return parser.fail(.unmatched_right, current_token.span);
             }
@@ -151,6 +177,10 @@ const Parser = struct {
                             .unclosed_fence,
                             opening_span,
                         ),
+                        .table_cell => |opening_span| parser.fail(
+                            .unclosed_environment,
+                            opening_span,
+                        ),
                     };
                     return parser.finishRow(&children, .{ .start = start, .end = current_token.span.start });
                 },
@@ -161,11 +191,22 @@ const Parser = struct {
                     const token_terminator = switch (expected) {
                         .token => |value| value,
                         .right_fence => return parser.fail(.unexpected_token, current_token.span),
+                        .table_cell => return parser.fail(.unexpected_token, current_token.span),
                     };
                     if (current_token.kind != token_terminator.closing_kind) {
                         return parser.fail(.unexpected_token, current_token.span);
                     }
                     return parser.finishRow(&children, .{ .start = start, .end = current_token.span.start });
+                },
+                .alignment, .row_separator => {
+                    if (terminator) |value| switch (value) {
+                        .table_cell => return parser.finishRow(&children, .{
+                            .start = start,
+                            .end = current_token.span.start,
+                        }),
+                        .token, .right_fence => {},
+                    };
+                    return parser.fail(.unexpected_token, current_token.span);
                 },
                 .whitespace, .comment => parser.cursor += 1,
                 else => try children.append(parser.allocator, try parser.parseAtom(depth)),
@@ -193,10 +234,133 @@ const Parser = struct {
         };
     }
 
+    fn parseEnvironment(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        if (depth >= parser.limits.max_nesting_depth) {
+            return parser.fail(.nesting_too_deep, command_token.span);
+        }
+        parser.cursor += 1;
+        const opening_name = try parser.parseEnvironmentName();
+        if (!std.mem.eql(u8, opening_name.value, "matrix")) {
+            return parser.fail(.unknown_environment, opening_name.span);
+        }
+
+        var rows: ArrayList(NodeIndex) = .empty;
+        defer rows.deinit(parser.allocator);
+        var row_count = Counter.init(parser.limits.max_matrix_rows);
+
+        while (true) {
+            parser.skipIgnored();
+            if (parser.isCommand(parser.current(), "end")) break;
+
+            var cells: ArrayList(NodeIndex) = .empty;
+            defer cells.deinit(parser.allocator);
+            var column_count = Counter.init(parser.limits.max_matrix_columns);
+            const row_start = parser.current().span.start;
+
+            while (true) {
+                const cell_start = parser.current().span.start;
+                const cell = try parser.parseRow(depth + 1, cell_start, .{
+                    .table_cell = command_token.span,
+                });
+                column_count.consume(1) catch {
+                    return parser.fail(.too_many_matrix_columns, parser.nodeSpan(cell));
+                };
+                try cells.append(parser.allocator, cell);
+
+                const delimiter = parser.current();
+                if (delimiter.kind == .alignment) {
+                    parser.cursor += 1;
+                    continue;
+                }
+
+                const row = try parser.finishTableRow(&cells, .{
+                    .start = row_start,
+                    .end = parser.nodeSpan(cell).end,
+                });
+                row_count.consume(1) catch {
+                    return parser.fail(.too_many_matrix_rows, parser.nodeSpan(row));
+                };
+                try rows.append(parser.allocator, row);
+
+                if (delimiter.kind == .row_separator) {
+                    parser.cursor += 1;
+                    break;
+                }
+                std.debug.assert(parser.isCommand(delimiter, "end"));
+                break;
+            }
+        }
+
+        const ending_command = parser.current();
+        std.debug.assert(parser.isCommand(ending_command, "end"));
+        parser.cursor += 1;
+        const closing_name = try parser.parseEnvironmentName();
+        if (!std.mem.eql(u8, opening_name.value, closing_name.value)) {
+            return parser.fail(.mismatched_environment, closing_name.span);
+        }
+
+        const rows_start: u32 = @intCast(parser.child_indices.items.len);
+        const rows_len: u32 = @intCast(rows.items.len);
+        try parser.child_indices.appendSlice(parser.allocator, rows.items);
+        return parser.addNode(.{
+            .span = .{
+                .start = command_token.span.start,
+                .end = closing_name.closing_span.end,
+            },
+            .data = .{ .table = .{
+                .rows = .{ .start = rows_start, .len = rows_len },
+                .kind = .matrix,
+            } },
+        });
+    }
+
+    fn parseEnvironmentName(parser: *Parser) ParseError!ParsedEnvironmentName {
+        parser.skipIgnored();
+        const opening = parser.current();
+        if (opening.kind != .open_group) {
+            return parser.fail(.missing_argument, opening.span);
+        }
+        parser.cursor += 1;
+        const start = opening.span.end;
+        var has_name = false;
+        while (parser.current().kind != .close_group) {
+            const current_token = parser.current();
+            if (current_token.kind == .end_of_input) {
+                return parser.fail(.unclosed_group, opening.span);
+            }
+            if (current_token.kind != .identifier) {
+                return parser.fail(.unknown_environment, current_token.span);
+            }
+            has_name = true;
+            parser.cursor += 1;
+        }
+        const closing = parser.current();
+        const name_span: Span = .{ .start = start, .end = closing.span.start };
+        if (!has_name) return parser.fail(.unknown_environment, name_span);
+        parser.cursor += 1;
+        return .{
+            .value = parser.source[@intCast(name_span.start)..@intCast(name_span.end)],
+            .span = name_span,
+            .closing_span = closing.span,
+        };
+    }
+
     fn parseCommand(parser: *Parser, depth: u16) ParseError!NodeIndex {
         const command_token = parser.current();
         const lexeme = command_token.lexeme(parser.source) orelse unreachable;
         std.debug.assert(lexeme.len >= 1 and lexeme[0] == '\\');
+        if (std.mem.eql(u8, lexeme, "\\begin")) {
+            if (!parser.profile.includes(.ams)) {
+                return parser.fail(.unknown_command, command_token.span);
+            }
+            return parser.parseEnvironment(command_token, depth);
+        }
+        if (std.mem.eql(u8, lexeme, "\\end")) {
+            return parser.fail(
+                if (parser.profile.includes(.ams)) .mismatched_environment else .unknown_command,
+                command_token.span,
+            );
+        }
         const entry = command_registry.lookup(lexeme[1..]) orelse {
             return parser.fail(.unknown_command, command_token.span);
         };
@@ -570,6 +734,20 @@ const Parser = struct {
         });
     }
 
+    fn finishTableRow(
+        parser: *Parser,
+        cells: *ArrayList(NodeIndex),
+        span: Span,
+    ) ParseError!NodeIndex {
+        const start: u32 = @intCast(parser.child_indices.items.len);
+        const len: u32 = @intCast(cells.items.len);
+        try parser.child_indices.appendSlice(parser.allocator, cells.items);
+        return parser.addNode(.{
+            .span = span,
+            .data = .{ .table_row = .{ .cells = .{ .start = start, .len = len } } },
+        });
+    }
+
     fn addNode(parser: *Parser, node: Node) ParseError!NodeIndex {
         parser.node_count.consume(1) catch {
             return parser.fail(.too_many_nodes, node.span);
@@ -595,9 +773,14 @@ const Parser = struct {
     }
 
     fn isRightFenceCommand(parser: Parser, candidate: Token) bool {
+        return parser.isCommand(candidate, "right");
+    }
+
+    fn isCommand(parser: Parser, candidate: Token, name: []const u8) bool {
         if (candidate.kind != .control_word) return false;
         const lexeme = candidate.lexeme(parser.source) orelse unreachable;
-        return std.mem.eql(u8, lexeme, "\\right");
+        return lexeme.len == name.len + 1 and lexeme[0] == '\\' and
+            std.mem.eql(u8, lexeme[1..], name);
     }
 
     fn fail(parser: *Parser, code: DiagnosticCode, span: Span) ParseFailure {
@@ -618,6 +801,15 @@ pub fn parseAlloc(
     source: []const u8,
     limits: Limits,
 ) Allocator.Error!Result {
+    return parseAllocWithProfile(allocator, source, limits, .core);
+}
+
+pub fn parseAllocWithProfile(
+    allocator: Allocator,
+    source: []const u8,
+    limits: Limits,
+    profile: Profile,
+) Allocator.Error!Result {
     const lexical_result = try document.create(allocator, source, limits);
     switch (lexical_result) {
         .diagnostic => |failure| return .{ .diagnostic = failure },
@@ -630,6 +822,7 @@ pub fn parseAlloc(
                 lexical.source(),
                 lexical.tokens(),
                 limits,
+                profile,
             );
             return switch (tree_result) {
                 .diagnostic => |failure| diagnostic_result: {
@@ -650,8 +843,9 @@ fn parseTokensAlloc(
     source: []const u8,
     tokens: []const Token,
     limits: Limits,
+    profile: Profile,
 ) Allocator.Error!TreeResult {
-    var parser = Parser.init(allocator, source, tokens, limits);
+    var parser = Parser.init(allocator, source, tokens, limits, profile);
     defer parser.deinit();
 
     const tree = parser.buildTree() catch |err| switch (err) {
@@ -1579,5 +1773,102 @@ test "parser cleans up every allocation failure" {
         std.testing.allocator,
         exerciseAllocationFailures,
         .{},
+    );
+}
+
+test "AMS profile parses bounded matrix rows and cells" {
+    var result = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{matrix}a&b\\\\c&\\frac{d}{e}\\end{matrix}",
+        .{},
+        .ams,
+    );
+    defer result.deinit();
+    const parsed = switch (result) {
+        .document => |*value| value,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+    const tree = parsed.tree();
+    const root_children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 1), root_children.len);
+
+    const table = switch (tree.node(root_children[0]).?.data) {
+        .table => |value| value,
+        else => return error.ExpectedTable,
+    };
+    try std.testing.expectEqual(ast.TableKind.matrix, table.kind);
+    const rows = tree.children(table.rows).?;
+    try std.testing.expectEqual(@as(usize, 2), rows.len);
+    try std.testing.expectEqual(@as(usize, 2), tree.tableCells(rows[0]).?.len);
+    try std.testing.expectEqual(@as(usize, 2), tree.tableCells(rows[1]).?.len);
+
+    const second_cell = tree.tableCells(rows[1]).?[1];
+    const second_cell_children = tree.rowChildren(second_cell).?;
+    try std.testing.expectEqual(@as(usize, 1), second_cell_children.len);
+    try expectData(.fraction, tree.node(second_cell_children[0]).?);
+}
+
+test "matrix syntax is profile gated and reports environment failures" {
+    var core = try parseAlloc(std.testing.allocator, "\\begin{matrix}x\\end{matrix}", .{});
+    defer core.deinit();
+    try expectDiagnostic(core, .unknown_command, .{ .start = 0, .end = 6 });
+
+    var unknown = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{unknown}x\\end{unknown}",
+        .{},
+        .ams,
+    );
+    defer unknown.deinit();
+    try expectDiagnostic(unknown, .unknown_environment, .{ .start = 7, .end = 14 });
+
+    var mismatched = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{matrix}x\\end{unknown}",
+        .{},
+        .ams,
+    );
+    defer mismatched.deinit();
+    try expectDiagnostic(mismatched, .mismatched_environment, .{ .start = 20, .end = 27 });
+
+    var unclosed = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{matrix}x",
+        .{},
+        .ams,
+    );
+    defer unclosed.deinit();
+    try expectDiagnostic(unclosed, .unclosed_environment, .{ .start = 0, .end = 6 });
+}
+
+test "matrix parser enforces independent row and column limits" {
+    var rows = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{matrix}a\\\\b\\end{matrix}",
+        .{ .max_matrix_rows = 1 },
+        .ams,
+    );
+    defer rows.deinit();
+    try std.testing.expectEqual(
+        DiagnosticCode.too_many_matrix_rows,
+        switch (rows) {
+            .diagnostic => |failure| failure.code,
+            .document => return error.ExpectedDiagnostic,
+        },
+    );
+
+    var columns = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{matrix}a&b\\end{matrix}",
+        .{ .max_matrix_columns = 1 },
+        .ams,
+    );
+    defer columns.deinit();
+    try std.testing.expectEqual(
+        DiagnosticCode.too_many_matrix_columns,
+        switch (columns) {
+            .diagnostic => |failure| failure.code,
+            .document => return error.ExpectedDiagnostic,
+        },
     );
 }

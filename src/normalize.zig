@@ -246,6 +246,7 @@ const Normalizer = struct {
                     .right = fence.right,
                 } },
             }),
+            .table, .table_row => unreachable,
             .spacing => |spacing| normalizer.addLeaf(parsed_node.span, style, .{ .spacing = spacing }),
             .symbol => |symbol| normalizer.addLeaf(parsed_node.span, style, .{ .symbol = symbol }),
             .named_operator => |operator| normalizer.addLeaf(

@@ -114,6 +114,14 @@ const Context = struct {
                 try context.indent(depth);
                 try context.writer.writeByte(')');
             },
+            .table => |table| {
+                const rows = context.tree.children(table.rows) orelse unreachable;
+                try context.renderBranch(@tagName(table.kind), node.span, rows, depth);
+            },
+            .table_row => |row| {
+                const cells = context.tree.children(row.cells) orelse unreachable;
+                try context.renderBranch("table-row", node.span, cells, depth);
+            },
             .spacing => |spacing| {
                 try context.indent(depth);
                 try context.writer.print("(spacing {}..{} {t} {})", .{
