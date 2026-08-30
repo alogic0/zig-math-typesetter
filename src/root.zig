@@ -4,6 +4,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
+const internal_macro_declarations = @import("macro_declarations.zig");
 const internal_macros = @import("macro_expander.zig");
 const internal_normalize = @import("normalize.zig");
 const internal_parser = @import("parser.zig");
@@ -27,6 +28,10 @@ pub const Options = options.Options;
 pub const MacroDefinition = internal_macros.Definition;
 pub const MacroDefinitionError = internal_macros.DefinitionError;
 pub const MacroSessionInitError = internal_macros.InitError;
+pub const MacroDeclarationDiagnosticCode = internal_macro_declarations.DiagnosticCode;
+pub const MacroDeclarationDiagnostic = internal_macro_declarations.Diagnostic;
+pub const MacroDeclarations = internal_macro_declarations.Declarations;
+pub const MacroDeclarationResult = internal_macro_declarations.Result;
 
 /// Internal metadata exposed only while compiling tests so the executable
 /// conformance corpus can derive coverage from the authoritative registry.
@@ -127,6 +132,16 @@ pub const RenderResult = union(enum) {
         result.* = undefined;
     }
 };
+
+/// Parses a separate, restricted declaration buffer containing only
+/// `\newcommand{\name}[N]{replacement}` declarations and trivia.
+pub fn parseMacroDeclarationsAlloc(
+    allocator: Allocator,
+    source: []const u8,
+    macro_limits: Limits,
+) Allocator.Error!MacroDeclarationResult {
+    return internal_macro_declarations.parseAlloc(allocator, source, macro_limits);
+}
 
 /// Copies, parses, and normalizes one delimiter-free expression.
 pub fn parse(
@@ -353,6 +368,33 @@ test "generic macro APIs render the documented Fourier example" {
     try std.testing.expect(std.mem.indexOf(u8, output, "<mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo>") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "<mover><mi>f</mi><mo>^</mo></mover>") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "<mi>ξ</mi>") != null);
+}
+
+test "public declaration API creates a reusable macro session" {
+    var declaration_result = try parseMacroDeclarationsAlloc(
+        std.testing.allocator,
+        "\\newcommand{\\f}[2]{#1f(#2)}",
+        .{},
+    );
+    defer declaration_result.deinit();
+    const definitions = switch (declaration_result) {
+        .declarations => |declarations| declarations.definitions,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+
+    var session = try MacroSession.init(std.testing.allocator, definitions, .{});
+    defer session.deinit();
+    var result = try session.renderMathMlAlloc(std.testing.allocator, "\\f{x}{y}", .{});
+    defer result.deinit(std.testing.allocator);
+    const output = switch (result) {
+        .output => |value| value,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mi>x</mi><mi>f</mi><mo>(</mo><mi>y</mi>",
+    ) != null);
 }
 
 test "macro sessions persist definitions but isolate expression counters" {
