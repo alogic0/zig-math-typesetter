@@ -1,6 +1,6 @@
 # Zig Math Typesetter
 
-A planned pure-Zig TeX-like math parser and typesetter for native and
+A pure-Zig TeX-like math parser and typesetter for native and
 `wasm32-freestanding` targets.
 
 The first output backend will generate a safe Presentation MathML subset. The
@@ -8,7 +8,7 @@ package is intended to be reusable by projects such as Zig Markdown Viewer
 without depending on Markdown syntax, JavaScript, browser DOM APIs, fonts, or
 runtime network access.
 
-The repository currently contains the foundational public contracts, bounded
+The 0.1 core profile contains the foundational public contracts, bounded
 UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands, including variants, arrows, and set notation. The
@@ -58,3 +58,30 @@ Use `math.parse` followed by `math.mathml.render` or
 `math.mathml.renderAlloc` when one owned document must be rendered repeatedly.
 Successful documents and allocating output have explicit `deinit` ownership;
 source diagnostics remain distinct from allocator and writer errors.
+
+## Compatibility contract
+
+The package implements the commands in
+[Supported commands](docs/SUPPORTED_COMMANDS.md); it is not a complete TeX,
+LaTeX, AMS, or KaTeX implementation. Unknown and deferred commands return typed
+source diagnostics. Hosts remain responsible for recognizing delimiters and
+for applying the documented MathML allowlist before inserting renderer output
+into a DOM.
+
+See [Compatibility](docs/COMPATIBILITY.md) for the exact profile and stability
+policy and [Releasing](docs/RELEASING.md) for the reproducible verification and
+tagging checklist.
+
+## Verification
+
+```sh
+./build.sh test
+./build.sh conformance
+./build.sh check-wasm
+./build.sh -Doptimize=ReleaseSmall check-wasm
+```
+
+The conformance step derives command coverage from the compile-time registry,
+checks that every entry is documented and renderable, validates every emitted
+element and attribute against the MathML contract, exercises limits and stable
+diagnostics, and runs a deterministic arbitrary-input regression corpus.

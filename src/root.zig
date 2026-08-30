@@ -1,13 +1,14 @@
 //! Public parsing, normalization, and safe MathML rendering API.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 const internal_normalize = @import("normalize.zig");
 const internal_parser = @import("parser.zig");
 const mathml_renderer = @import("render/mathml.zig");
 
-pub const version = "0.0.0";
+pub const version = "0.1.0";
 
 pub const diagnostic = @import("diagnostic.zig");
 pub const limits = @import("limits.zig");
@@ -22,6 +23,12 @@ pub const DisplayMode = options.DisplayMode;
 pub const Profile = options.Profile;
 pub const MacroPolicy = options.MacroPolicy;
 pub const Options = options.Options;
+
+/// Internal metadata exposed only while compiling tests so the executable
+/// conformance corpus can derive coverage from the authoritative registry.
+pub const test_support = if (builtin.is_test) struct {
+    pub const command_registry = @import("command_registry.zig");
+} else struct {};
 
 /// Owns the copied source, tokens, parser tree, and normalized tree for one
 /// expression. Rendering borrows this document and may be repeated.
@@ -232,5 +239,5 @@ test "one-shot rendering cleans up every allocation failure" {
 test "public contract and internal pipeline load" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(@import("internal.zig"));
-    try std.testing.expectEqualStrings("0.0.0", version);
+    try std.testing.expectEqualStrings("0.1.0", version);
 }

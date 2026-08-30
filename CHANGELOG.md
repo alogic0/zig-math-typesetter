@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to Zig Math Typesetter are documented here. Releases use
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-08-30
+
+### Added
+
+- Bounded UTF-8 lexing and semantic parsing with allocator-owned documents and
+  byte-spanned diagnostics.
+- An exact 89-entry core command registry covering symbols, large operators,
+  fractions, roots, flat text, over/under structures, paired fences, and
+  explicit spacing.
+- Backend-neutral normalization for styles, scripts, and large-operator limits.
+- Safe Presentation MathML output through staged writer, staged allocating, and
+  one-shot public APIs.
+- Native and freestanding-Wasm build checks plus allocation and writer failure
+  coverage.
+- Registry-derived conformance, documentation, output-contract, resource-limit,
+  hostile-input, and deterministic arbitrary-input tests.
+
+### Fixed
+
+- A trailing lone backslash now returns `unknown_command` instead of reaching a
+  debug assertion.
+
+[Unreleased]: https://github.com/alogic0/zig-math-typesetter/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/alogic0/zig-math-typesetter/releases/tag/v0.1.0

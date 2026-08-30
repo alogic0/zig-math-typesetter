@@ -2,15 +2,12 @@
 
 ## Status
 
-In progress. The repository contains a buildable scaffold, its foundational
-public contracts, the internal source-spanned lexer, allocator-owned documents,
-and semantic parsing for rows, groups, leaf atoms, superscripts, and subscripts.
-An initial compile-time symbol-command registry and deterministic debug-tree
-backend are implemented. Typed registry actions and the first structured
-commands, `\frac`, `\sqrt` with optional indices, and flat verbatim `\text`, are
-implemented. Backend-neutral normalization, safe Presentation MathML output,
-and staged and one-shot public rendering APIs are implemented and compile for
-native and freestanding-Wasm targets.
+The 0.1 core-profile implementation is complete. It includes bounded parsing,
+the documented 89-entry command registry, backend-neutral normalization, safe
+Presentation MathML, staged and one-shot public APIs, native and
+freestanding-Wasm checks, downstream viewer integration, and an executable
+compatibility and hostile-input corpus. Publishing and tagging remain explicit
+maintainer actions after remote repository setup.
 
 ## Objective
 
@@ -434,6 +431,11 @@ operators render as safe MathML through staged and one-shot APIs.
 
 ### Milestone 4: Viewer integration
 
+Progress: implemented in Zig Markdown Viewer. Inline and fenced display math
+use the existing native/Wasm renderer, malformed expressions preserve escaped
+source, the DOM boundary applies an exact MathML allowlist, and the reviewed
+release-small renderer baseline records the feature's size contribution.
+
 - Add the package as a pinned Zig Markdown Viewer dependency.
 - Link it into the existing native and Wasm renderer modules.
 - Integrate parser math nodes, literal fallback, strict sanitizer handling, and
@@ -444,6 +446,14 @@ Exit criteria: the viewer renders inline and display math locally through its
 existing Wasm ABI and both standalone paths agree.
 
 ### Milestone 5: Core compatibility release
+
+Progress: release-ready at version 0.1.0. The command registry drives executable
+rendering and documentation coverage; the corpus checks both display modes,
+output allowlisting, hostile inputs, resource limits, and deterministic
+arbitrary inputs. Compatibility, unsupported syntax, and release procedures are
+documented. The first immutable tag is intentionally left to the maintainer
+after the repository is published and downstream path dependencies can become
+revision pins.
 
 - Complete and publish the core command support table.
 - Run conformance, fuzzing, sanitizer-contract, browser, accessibility, and

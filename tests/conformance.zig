@@ -1,0 +1,226 @@
+const std = @import("std");
+const math = @import("math_typesetter");
+const support_docs = @import("conformance_options").supported_commands;
+
+const registry = math.test_support.command_registry;
+
+test "every registered command renders and appears in the support contract" {
+    for (registry.entries) |entry| {
+        const source = try sourceForEntry(std.testing.allocator, entry);
+        defer std.testing.allocator.free(source);
+
+        var result = try math.renderMathMlAlloc(std.testing.allocator, source, .{});
+        defer result.deinit(std.testing.allocator);
+        const output = switch (result) {
+            .output => |value| value,
+            .diagnostic => |failure| {
+                std.debug.print("command \\{s} returned {s}\n", .{ entry.name, @tagName(failure.code) });
+                return error.UnexpectedDiagnostic;
+            },
+        };
+        try expectSafeMathMl(output, .inline_math);
+
+        const marker = try std.fmt.allocPrint(std.testing.allocator, "`\\{s}", .{entry.name});
+        defer std.testing.allocator.free(marker);
+        if (std.mem.indexOf(u8, support_docs, marker) == null) {
+            std.debug.print("support table is missing {s}\n", .{marker});
+            return error.UndocumentedCommand;
+        }
+    }
+}
+
+test "reviewed core corpus has stable structures in both styles" {
+    const cases = [_]struct {
+        source: []const u8,
+        fragment: []const u8,
+    }{
+        .{ .source = "x_1^2 + \\alpha", .fragment = "<msubsup>" },
+        .{ .source = "\\frac{x+1}{\\sqrt[3]{y}}", .fragment = "<mroot>" },
+        .{ .source = "\\left(\\frac{a}{b}\\right]", .fragment = "<mfrac>" },
+        .{ .source = "\\overline{x}+\\underline{y}", .fragment = "<mover>" },
+        .{ .source = "\\overset{n}{x}+\\underset{i}{y}", .fragment = "<munder>" },
+        .{ .source = "\\text{speed & distance [m/s]}", .fragment = "speed &amp; distance" },
+        .{ .source = "a\\!b\\,c\\:d\\;e\\ f\\quad g\\qquad h", .fragment = "<mspace" },
+    };
+
+    for (cases) |case| {
+        for ([_]math.DisplayMode{ .inline_math, .display_math }) |display_mode| {
+            var result = try math.renderMathMlAlloc(std.testing.allocator, case.source, .{
+                .display_mode = display_mode,
+            });
+            defer result.deinit(std.testing.allocator);
+            const output = switch (result) {
+                .output => |value| value,
+                .diagnostic => return error.UnexpectedDiagnostic,
+            };
+            try expectSafeMathMl(output, display_mode);
+            try std.testing.expect(std.mem.indexOf(u8, output, case.fragment) != null);
+        }
+    }
+}
+
+test "hostile source remains escaped or returns a bounded diagnostic" {
+    const cases = [_][]const u8{
+        "\\text{<script>alert(&quot;owned&quot;)</script>}",
+        "\\text{\"'&<>}",
+        "\\unknown{<img src=x onerror=alert(1)>}",
+        "{{{{{{{{{{{{{{{{x}}}}}}}}}}}}}}}}",
+        "x^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^y",
+        "\\left(\\left[\\left\\{x\\right\\}\\right]\\right)",
+        "\\frac{\\frac{\\frac{x}{y}}{z}}{w}",
+        "\\sqrt[\\sqrt[\\sqrt[2]{3}]{4}]{5}",
+        "\\text{% _ ^ & [ ] \\}",
+        "\\right)",
+        "\\left(never closed",
+    };
+
+    for (cases) |source| try expectBoundedResult(source);
+
+    const invalid_utf8 = [_]u8{ 0xf0, 0x28, 0x8c, 0x28 };
+    var invalid_result = try math.renderMathMlAlloc(std.testing.allocator, &invalid_utf8, .{});
+    defer invalid_result.deinit(std.testing.allocator);
+    try expectDiagnostic(invalid_result, .invalid_utf8);
+
+    var source_limit = try math.renderMathMlAlloc(std.testing.allocator, "abcd", .{
+        .limits = .{ .max_source_bytes = 3 },
+    });
+    defer source_limit.deinit(std.testing.allocator);
+    try expectDiagnostic(source_limit, .source_too_long);
+
+    var token_limit = try math.renderMathMlAlloc(std.testing.allocator, "x+y", .{
+        .limits = .{ .max_tokens = 3 },
+    });
+    defer token_limit.deinit(std.testing.allocator);
+    try expectDiagnostic(token_limit, .too_many_tokens);
+
+    var node_limit = try math.renderMathMlAlloc(std.testing.allocator, "x+y", .{
+        .limits = .{ .max_nodes = 2 },
+    });
+    defer node_limit.deinit(std.testing.allocator);
+    try expectDiagnostic(node_limit, .too_many_nodes);
+
+    var nesting_limit = try math.renderMathMlAlloc(std.testing.allocator, "{{x}}", .{
+        .limits = .{ .max_nesting_depth = 1 },
+    });
+    defer nesting_limit.deinit(std.testing.allocator);
+    try expectDiagnostic(nesting_limit, .nesting_too_deep);
+}
+
+test "deterministic arbitrary-input regression corpus terminates safely" {
+    const alphabet = "abcXYZ019{}[]_^+-*/=<>|,.;!?% \\&\n";
+    var state: u64 = 0x6a09e667f3bcc909;
+    var source: [160]u8 = undefined;
+
+    for (0..1024) |_| {
+        state = nextState(state);
+        const length: usize = @intCast(state % source.len);
+        for (source[0..length]) |*byte| {
+            state = nextState(state);
+            byte.* = alphabet[@intCast(state % alphabet.len)];
+        }
+        try expectBoundedResult(source[0..length]);
+    }
+}
+
+fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
+    return switch (entry.action) {
+        .symbol, .spacing => std.fmt.allocPrint(allocator, "\\{s}", .{entry.name}),
+        .fraction => allocator.dupe(u8, "\\frac{x}{y}"),
+        .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
+        .text => allocator.dupe(u8, "\\text{plain text}"),
+        .overline => allocator.dupe(u8, "\\overline{x}"),
+        .underline => allocator.dupe(u8, "\\underline{x}"),
+        .overset => allocator.dupe(u8, "\\overset{n}{x}"),
+        .underset => allocator.dupe(u8, "\\underset{i}{x}"),
+        .left_fence, .right_fence => allocator.dupe(u8, "\\left(x\\right)"),
+    };
+}
+
+fn expectBoundedResult(source: []const u8) !void {
+    var result = try math.renderMathMlAlloc(std.testing.allocator, source, .{
+        .limits = .{
+            .max_source_bytes = 160,
+            .max_tokens = 160,
+            .max_nodes = 96,
+            .max_nesting_depth = 16,
+        },
+    });
+    defer result.deinit(std.testing.allocator);
+    switch (result) {
+        .output => |output| try expectSafeMathMl(output, .inline_math),
+        .diagnostic => |failure| try std.testing.expect(failure.span.end <= source.len),
+    }
+}
+
+fn expectDiagnostic(result: math.RenderResult, expected: math.DiagnosticCode) !void {
+    switch (result) {
+        .diagnostic => |failure| try std.testing.expectEqual(expected, failure.code),
+        .output => return error.ExpectedDiagnostic,
+    }
+}
+
+fn expectSafeMathMl(output: []const u8, display_mode: math.DisplayMode) !void {
+    const root = switch (display_mode) {
+        .inline_math => "<math class=\"zig-math\" display=\"inline\">",
+        .display_math => "<math class=\"zig-math\" display=\"block\">",
+    };
+    try std.testing.expect(std.mem.startsWith(u8, output, root));
+    try std.testing.expect(std.mem.endsWith(u8, output, "</math>"));
+
+    var index: usize = 0;
+    while (index < output.len) {
+        if (output[index] == '<') {
+            const end = std.mem.indexOfScalarPos(u8, output, index, '>') orelse
+                return error.UnclosedOutputTag;
+            try expectAllowedTag(output[index + 1 .. end]);
+            index = end + 1;
+            continue;
+        }
+        if (output[index] == '&') {
+            const entity = allowedEntityAt(output[index..]) orelse return error.UnescapedOutputText;
+            index += entity;
+            continue;
+        }
+        index += 1;
+    }
+}
+
+fn expectAllowedTag(tag: []const u8) !void {
+    if (std.mem.eql(u8, tag, "math class=\"zig-math\" display=\"inline\"") or
+        std.mem.eql(u8, tag, "math class=\"zig-math\" display=\"block\"") or
+        std.mem.eql(u8, tag, "/math")) return;
+
+    const plain_tags = [_][]const u8{
+        "mrow", "mi",   "mn",      "mo",     "mtext", "mfrac",      "msqrt", "mroot",
+        "msub", "msup", "msubsup", "munder", "mover", "munderover",
+    };
+    for (plain_tags) |name| {
+        if (std.mem.eql(u8, tag, name)) return;
+        if (tag.len == name.len + 1 and tag[0] == '/' and
+            std.mem.eql(u8, tag[1..], name)) return;
+    }
+
+    const prefix = "mspace width=\"";
+    if (std.mem.startsWith(u8, tag, prefix) and std.mem.endsWith(u8, tag, "\"/")) {
+        const width = tag[prefix.len .. tag.len - 2];
+        for ([_][]const u8{
+            "-0.1667em", "0.1667em", "0.2222em", "0.2778em", "0.3333em", "1em", "2em",
+        }) |allowed| if (std.mem.eql(u8, width, allowed)) return;
+    }
+    return error.UnsafeOutputTag;
+}
+
+fn allowedEntityAt(value: []const u8) ?usize {
+    for ([_][]const u8{ "&amp;", "&lt;", "&gt;", "&quot;", "&apos;" }) |entity| {
+        if (std.mem.startsWith(u8, value, entity)) return entity.len;
+    }
+    return null;
+}
+
+fn nextState(state: u64) u64 {
+    var value = state;
+    value ^= value << 13;
+    value ^= value >> 7;
+    value ^= value << 17;
+    return value;
+}

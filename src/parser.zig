@@ -196,7 +196,7 @@ const Parser = struct {
     fn parseCommand(parser: *Parser, depth: u16) ParseError!NodeIndex {
         const command_token = parser.current();
         const lexeme = command_token.lexeme(parser.source) orelse unreachable;
-        std.debug.assert(lexeme.len > 1 and lexeme[0] == '\\');
+        std.debug.assert(lexeme.len >= 1 and lexeme[0] == '\\');
         const entry = command_registry.lookup(lexeme[1..]) orelse {
             return parser.fail(.unknown_command, command_token.span);
         };
@@ -1385,6 +1385,10 @@ test "reports structural and deferred syntax diagnostics" {
     var case_sensitive_command = try parseAlloc(std.testing.allocator, "\\Alpha", .{});
     defer case_sensitive_command.deinit();
     try expectDiagnostic(case_sensitive_command, .unknown_command, .{ .start = 0, .end = 6 });
+
+    var trailing_escape = try parseAlloc(std.testing.allocator, "\\", .{});
+    defer trailing_escape.deinit();
+    try expectDiagnostic(trailing_escape, .unknown_command, .{ .start = 0, .end = 1 });
 
     var leading_script = try parseAlloc(std.testing.allocator, "^2", .{});
     defer leading_script.deinit();

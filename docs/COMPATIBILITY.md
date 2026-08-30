@@ -1,0 +1,50 @@
+# Compatibility
+
+## Profile
+
+Version 0.1.0 exposes one `core` profile. Its complete, case-sensitive command
+surface is [Supported commands](SUPPORTED_COMMANDS.md). A command is supported
+only when the registry, parser semantics, normalization, MathML output,
+diagnostics, executable conformance corpus, and documentation agree.
+
+This profile is TeX-like input, not a claim of complete TeX, LaTeX, AMS, or
+KaTeX compatibility. The package does not recognize `$...$`, `$$...$$`, or any
+other host-language delimiter. It has no browser, Markdown, filesystem,
+network, font, or DOM behavior.
+
+## Deliberately unsupported in 0.1
+
+- user-defined or persistent macros;
+- matrices, arrays, cases, and aligned environments;
+- equation numbering and cross-references;
+- style, size, color, font, and class commands;
+- URLs, images, arbitrary HTML, SVG, CSS, and event attributes;
+- chemistry, diagrams, and drawing packages; and
+- HTML/CSS, SVG, canvas, or raster layout backends.
+
+Unknown command spellings return `unknown_command`. Syntax that is tokenized but
+outside the current grammar returns a stable typed diagnostic. Invalid and
+over-limit input never returns partial MathML.
+
+## Output and host boundary
+
+The only output vocabulary is documented in
+[Supported commands](SUPPORTED_COMMANDS.md#mathml-output-contract). All
+source-derived text is XML-escaped. The library neither trusts nor inserts DOM
+nodes; a browser host must independently allowlist the exact namespace,
+elements, root attributes, and fixed `mspace` widths.
+
+Native MathML presentation and accessibility depend on the consuming browser,
+platform, fonts, and assistive technology. Hosts should test representative
+inline and display expressions, zoom and narrow layouts, copy/selection,
+printing, high-contrast themes, and screen-reader exposure in their supported
+browser matrix.
+
+## Stability
+
+Diagnostic numeric values, explicit ownership rules, and the 0.1 command/output
+contract are intentional compatibility surfaces. Before 1.0, Zig API names and
+tree internals may change between minor versions. Removing syntax or changing
+the meaning of an accepted expression requires a changelog entry and a minor
+version bump; compatible command additions require conformance and sanitizer
+contract updates.

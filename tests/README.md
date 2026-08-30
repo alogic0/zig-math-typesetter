@@ -1,9 +1,15 @@
 # Test Layout
 
-Integration, conformance, differential, fuzz-regression, and allocation-failure
-tests will be added here as the implementation milestones land. Small unit
-tests should remain next to the Zig source they exercise.
+`conformance.zig` derives coverage from the compile-time command registry. It
+checks documentation coverage, representative inline and display structures,
+the exact MathML element/attribute contract, hostile source, resource limits,
+stable diagnostics, and a deterministic 1,024-case arbitrary-input corpus.
 
-`tests/fixtures/` is reserved for attributed external corpora and stable input
-fixtures. Do not check in generated output or third-party fixtures without
-recording their provenance and license.
+Small unit and allocation-failure tests remain next to the Zig source they
+exercise. Run all tests with `./build.sh test`, or the cross-module corpus alone
+with `./build.sh conformance`.
+
+`tests/fixtures/` remains reserved for attributed external corpora and stable
+input fixtures. The current corpus is original to this repository and uses no
+third-party fixtures. Do not add external fixtures without recording their
+provenance, exact upstream revision, and license.
