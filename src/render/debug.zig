@@ -46,8 +46,15 @@ const Context = struct {
                 };
                 try context.renderBranch("subsup", node.span, &children, depth);
             },
+            .fraction => |fraction| {
+                const children = [_]NodeIndex{
+                    fraction.numerator,
+                    fraction.denominator,
+                };
+                try context.renderBranch("fraction", node.span, &children, depth);
+            },
             .symbol => |symbol| {
-                const entry = command_registry.lookupSymbol(symbol);
+                const symbol_info = command_registry.lookupSymbol(symbol);
                 try context.indent(depth);
                 try context.writer.print("(symbol {}..{} {t} ", .{
                     node.span.start,
@@ -55,9 +62,9 @@ const Context = struct {
                     symbol,
                 });
                 var scalar_bytes: [4]u8 = undefined;
-                const scalar_len = std.unicode.utf8Encode(entry.scalar, &scalar_bytes) catch unreachable;
+                const scalar_len = std.unicode.utf8Encode(symbol_info.scalar, &scalar_bytes) catch unreachable;
                 try context.writer.printStringEscaped(scalar_bytes[0..scalar_len]);
-                try context.writer.print(" {t} {t})", .{ entry.role, entry.atom_class });
+                try context.writer.print(" {t} {t})", .{ symbol_info.role, symbol_info.atom_class });
             },
             .identifier => try context.renderLeaf("identifier", node, depth),
             .number => try context.renderLeaf("number", node, depth),
@@ -192,6 +199,32 @@ test "renders groups and combined scripts in semantic order" {
     , output);
 }
 
+test "renders fraction arguments in semantic order" {
+    var result = try parser.parseAlloc(std.testing.allocator, "\\frac{a}{b}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..11
+        \\  (fraction 0..11
+        \\    (group 5..8
+        \\      (row 6..7
+        \\        (identifier 6..7 "a")
+        \\      )
+        \\    )
+        \\    (group 8..11
+        \\      (row 9..10
+        \\        (identifier 9..10 "b")
+        \\      )
+        \\    )
+        \\  )
+        \\)
+        \\
+    , output);
+}
+
 test "renders empty rows and aliases semantically" {
     var empty_result = try parser.parseAlloc(std.testing.allocator, "", .{});
     defer empty_result.deinit();
@@ -236,7 +269,7 @@ test "propagates writer failure" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parser.parseAlloc(allocator, "\\alpha_{i}^{2}+{x,y}", .{});
+    var result = try parser.parseAlloc(allocator, "\\frac{\\alpha_i}{2}^{2}+{x,y}", .{});
     defer result.deinit();
     const parsed = try expectParsed(result);
     const output = try renderAlloc(allocator, &parsed);

@@ -144,13 +144,13 @@ const Parser = struct {
             .operator => parser.consumeLeaf(.operator),
             .punctuation => parser.consumeLeaf(.punctuation),
             .open_group => parser.parseGroup(depth),
-            .control_word => parser.parseControlWord(),
+            .control_word => parser.parseControlWord(depth),
             .control_symbol => parser.fail(.unknown_command, current_token.span),
             else => parser.fail(.unexpected_token, current_token.span),
         };
     }
 
-    fn parseControlWord(parser: *Parser) ParseError!NodeIndex {
+    fn parseControlWord(parser: *Parser, depth: u16) ParseError!NodeIndex {
         const command_token = parser.current();
         const lexeme = command_token.lexeme(parser.source) orelse unreachable;
         std.debug.assert(lexeme.len > 1 and lexeme[0] == '\\');
@@ -158,11 +158,41 @@ const Parser = struct {
             return parser.fail(.unknown_command, command_token.span);
         };
 
+        return switch (entry.action) {
+            .symbol => |symbol| symbol_node: {
+                parser.cursor += 1;
+                break :symbol_node parser.addNode(.{
+                    .span = command_token.span,
+                    .data = .{ .symbol = symbol },
+                });
+            },
+            .fraction => parser.parseFraction(command_token, depth),
+        };
+    }
+
+    fn parseFraction(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
         parser.cursor += 1;
+        const numerator = try parser.parseRequiredGroup(depth);
+        const denominator = try parser.parseRequiredGroup(depth);
         return parser.addNode(.{
-            .span = command_token.span,
-            .data = .{ .symbol = entry.symbol },
+            .span = .{
+                .start = command_token.span.start,
+                .end = parser.nodeSpan(denominator).end,
+            },
+            .data = .{ .fraction = .{
+                .numerator = numerator,
+                .denominator = denominator,
+            } },
         });
+    }
+
+    fn parseRequiredGroup(parser: *Parser, depth: u16) ParseError!NodeIndex {
+        parser.skipIgnored();
+        const argument = parser.current();
+        if (argument.kind != .open_group) {
+            return parser.fail(.missing_argument, argument.span);
+        }
+        return parser.parseGroup(depth);
     }
 
     fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
@@ -380,6 +410,13 @@ fn expectSymbol(expected: Symbol, node: *const Node) !void {
     try std.testing.expectEqual(expected, actual);
 }
 
+fn expectGroupBody(tree: *const ast.Tree, index: NodeIndex) !NodeIndex {
+    return switch (tree.node(index).?.data) {
+        .group => |body| body,
+        else => error.ExpectedGroup,
+    };
+}
+
 test "parses leaf atoms into a root row" {
     var result = try parseAlloc(std.testing.allocator, "ab 12+α,", .{});
     defer result.deinit();
@@ -460,6 +497,100 @@ test "registered symbols accept scripts and aliases share semantics" {
     const alias_children = aliases_tree.rowChildren(aliases_tree.root()).?;
     try expectSymbol(.less_than_or_equal, aliases_tree.node(alias_children[0]).?);
     try expectSymbol(.less_than_or_equal, aliases_tree.node(alias_children[1]).?);
+}
+
+test "parses fractions with semantic numerator and denominator" {
+    const source = "\\frac{a+1}{\\beta_2}";
+    var result = try parseAlloc(std.testing.allocator, source, .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const root_children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 1), root_children.len);
+
+    const fraction_node = tree.node(root_children[0]).?;
+    try expectData(.fraction, fraction_node);
+    try std.testing.expectEqual(Span{ .start = 0, .end = source.len }, fraction_node.span);
+    const fraction = switch (fraction_node.data) {
+        .fraction => |value| value,
+        else => unreachable,
+    };
+
+    const numerator_body = try expectGroupBody(tree, fraction.numerator);
+    try std.testing.expectEqual(@as(usize, 3), tree.rowChildren(numerator_body).?.len);
+    const denominator_body = try expectGroupBody(tree, fraction.denominator);
+    const denominator_children = tree.rowChildren(denominator_body).?;
+    try std.testing.expectEqual(@as(usize, 1), denominator_children.len);
+    const denominator_script = switch (tree.node(denominator_children[0]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    try expectSymbol(.beta, tree.node(denominator_script.base).?);
+    try expectData(.number, tree.node(denominator_script.script).?);
+}
+
+test "parses nested and scripted fractions" {
+    var nested_result = try parseAlloc(std.testing.allocator, "\\frac{1}{\\frac{2}{3}}", .{});
+    defer nested_result.deinit();
+    const nested = try expectParsed(nested_result);
+    const nested_tree = nested.tree();
+    const outer_node = nested_tree.node(nested_tree.rowChildren(nested_tree.root()).?[0]).?;
+    const outer = switch (outer_node.data) {
+        .fraction => |value| value,
+        else => return error.ExpectedFraction,
+    };
+    const denominator_body = try expectGroupBody(nested_tree, outer.denominator);
+    const denominator_children = nested_tree.rowChildren(denominator_body).?;
+    try std.testing.expectEqual(@as(usize, 1), denominator_children.len);
+    try expectData(.fraction, nested_tree.node(denominator_children[0]).?);
+
+    var scripted_result = try parseAlloc(std.testing.allocator, "\\frac{a}{b}^2", .{});
+    defer scripted_result.deinit();
+    const scripted = try expectParsed(scripted_result);
+    const scripted_tree = scripted.tree();
+    const scripted_node = scripted_tree.node(scripted_tree.rowChildren(scripted_tree.root()).?[0]).?;
+    const superscript = switch (scripted_node.data) {
+        .superscript => |value| value,
+        else => return error.ExpectedSuperscript,
+    };
+    try expectData(.fraction, scripted_tree.node(superscript.base).?);
+    try expectData(.number, scripted_tree.node(superscript.script).?);
+}
+
+test "fractions accept ignored input before empty groups" {
+    const source = "\\frac % numerator\n {} % denominator\n { }";
+    var result = try parseAlloc(std.testing.allocator, source, .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const fraction_node = tree.node(tree.rowChildren(tree.root()).?[0]).?;
+    const fraction = switch (fraction_node.data) {
+        .fraction => |value| value,
+        else => return error.ExpectedFraction,
+    };
+    const numerator_body = try expectGroupBody(tree, fraction.numerator);
+    const denominator_body = try expectGroupBody(tree, fraction.denominator);
+    try std.testing.expectEqual(@as(usize, 0), tree.rowChildren(numerator_body).?.len);
+    try std.testing.expectEqual(@as(usize, 0), tree.rowChildren(denominator_body).?.len);
+    try std.testing.expectEqual(Span{ .start = 0, .end = source.len }, fraction_node.span);
+}
+
+test "fractions require two brace-group arguments" {
+    var missing_both = try parseAlloc(std.testing.allocator, "\\frac", .{});
+    defer missing_both.deinit();
+    try expectDiagnostic(missing_both, .missing_argument, .{ .start = 5, .end = 5 });
+
+    var missing_denominator = try parseAlloc(std.testing.allocator, "\\frac{x}", .{});
+    defer missing_denominator.deinit();
+    try expectDiagnostic(missing_denominator, .missing_argument, .{ .start = 8, .end = 8 });
+
+    var ungrouped_numerator = try parseAlloc(std.testing.allocator, "\\frac x{y}", .{});
+    defer ungrouped_numerator.deinit();
+    try expectDiagnostic(ungrouped_numerator, .missing_argument, .{ .start = 6, .end = 7 });
+
+    var ungrouped_denominator = try parseAlloc(std.testing.allocator, "\\frac{x}y", .{});
+    defer ungrouped_denominator.deinit();
+    try expectDiagnostic(ungrouped_denominator, .missing_argument, .{ .start = 8, .end = 9 });
 }
 
 test "parses individual superscript and subscript nodes" {
@@ -593,9 +724,9 @@ test "reports structural and deferred syntax diagnostics" {
     defer unclosed_group.deinit();
     try expectDiagnostic(unclosed_group, .unclosed_group, .{ .start = 1, .end = 2 });
 
-    var unknown_command = try parseAlloc(std.testing.allocator, "\\frac", .{});
+    var unknown_command = try parseAlloc(std.testing.allocator, "\\unknown", .{});
     defer unknown_command.deinit();
-    try expectDiagnostic(unknown_command, .unknown_command, .{ .start = 0, .end = 5 });
+    try expectDiagnostic(unknown_command, .unknown_command, .{ .start = 0, .end = 8 });
 
     var case_sensitive_command = try parseAlloc(std.testing.allocator, "\\Alpha", .{});
     defer case_sensitive_command.deinit();
@@ -634,10 +765,18 @@ test "checks nesting and node limits" {
     var excess_script_nodes = try parseAlloc(std.testing.allocator, "x^2", .{ .max_nodes = 3 });
     defer excess_script_nodes.deinit();
     try expectDiagnostic(excess_script_nodes, .too_many_nodes, .{ .start = 0, .end = 3 });
+
+    var exact_fraction_nodes = try parseAlloc(std.testing.allocator, "\\frac{a}{b}", .{ .max_nodes = 8 });
+    defer exact_fraction_nodes.deinit();
+    _ = try expectParsed(exact_fraction_nodes);
+
+    var excess_fraction_nodes = try parseAlloc(std.testing.allocator, "\\frac{a}{b}", .{ .max_nodes = 6 });
+    defer excess_fraction_nodes.deinit();
+    try expectDiagnostic(excess_fraction_nodes, .too_many_nodes, .{ .start = 0, .end = 11 });
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "\\alpha_{b+c}^{\\beta_2} \\le \\pi", .{});
+    var result = try parseAlloc(allocator, "\\frac{\\alpha_{b+c}}{\\beta_2} \\le \\pi", .{});
     defer result.deinit();
     _ = try expectParsed(result);
 }

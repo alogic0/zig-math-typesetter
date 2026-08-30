@@ -6,7 +6,7 @@ const internal = @import("math_typesetter_internal");
 export fn mathTypesetterDebugOutputLength() u32 {
     var result = internal.parser.parseAlloc(
         std.heap.wasm_allocator,
-        "\\alpha_{i} \\le \\pi^2",
+        "\\frac{\\alpha_i}{2} \\le \\pi^2",
         .{},
     ) catch return 0;
     defer result.deinit();

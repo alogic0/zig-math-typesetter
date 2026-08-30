@@ -31,12 +31,18 @@ pub const Subsup = struct {
     superscript: NodeIndex,
 };
 
+pub const Fraction = struct {
+    numerator: NodeIndex,
+    denominator: NodeIndex,
+};
+
 pub const Data = union(enum) {
     row: ChildRange,
     group: NodeIndex,
     subscript: Script,
     superscript: Script,
     subsup: Subsup,
+    fraction: Fraction,
     symbol: Symbol,
     identifier,
     number,

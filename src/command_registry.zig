@@ -35,40 +35,72 @@ pub const AtomClass = enum {
     relation,
 };
 
-pub const Entry = struct {
-    /// ASCII control-word name without the leading backslash.
-    name: []const u8,
-    symbol: Symbol,
+pub const SymbolInfo = struct {
     scalar: u21,
     role: Role,
     atom_class: AtomClass,
 };
 
+pub const Action = union(enum) {
+    symbol: Symbol,
+    fraction,
+};
+
+pub const Entry = struct {
+    /// ASCII control-word name without the leading backslash.
+    name: []const u8,
+    action: Action,
+};
+
+/// One metadata record per semantic symbol, in `Symbol` declaration order.
+pub const symbol_infos = [_]SymbolInfo{
+    symbolInfo('α', .identifier, .ordinary),
+    symbolInfo('β', .identifier, .ordinary),
+    symbolInfo('γ', .identifier, .ordinary),
+    symbolInfo('δ', .identifier, .ordinary),
+    symbolInfo('ε', .identifier, .ordinary),
+    symbolInfo('θ', .identifier, .ordinary),
+    symbolInfo('λ', .identifier, .ordinary),
+    symbolInfo('μ', .identifier, .ordinary),
+    symbolInfo('π', .identifier, .ordinary),
+    symbolInfo('ρ', .identifier, .ordinary),
+    symbolInfo('σ', .identifier, .ordinary),
+    symbolInfo('φ', .identifier, .ordinary),
+    symbolInfo('ω', .identifier, .ordinary),
+    symbolInfo('±', .operator, .binary),
+    symbolInfo('×', .operator, .binary),
+    symbolInfo('⋅', .operator, .binary),
+    symbolInfo('≤', .operator, .relation),
+    symbolInfo('≥', .operator, .relation),
+    symbolInfo('≠', .operator, .relation),
+};
+
 /// The authoritative initial command set. Aliases are separate entries that
-/// resolve to the same semantic symbol.
+/// resolve to the same semantic action.
 pub const entries = [_]Entry{
-    symbol("alpha", .alpha, 'α', .identifier, .ordinary),
-    symbol("beta", .beta, 'β', .identifier, .ordinary),
-    symbol("gamma", .gamma, 'γ', .identifier, .ordinary),
-    symbol("delta", .delta, 'δ', .identifier, .ordinary),
-    symbol("epsilon", .epsilon, 'ε', .identifier, .ordinary),
-    symbol("theta", .theta, 'θ', .identifier, .ordinary),
-    symbol("lambda", .lambda, 'λ', .identifier, .ordinary),
-    symbol("mu", .mu, 'μ', .identifier, .ordinary),
-    symbol("pi", .pi, 'π', .identifier, .ordinary),
-    symbol("rho", .rho, 'ρ', .identifier, .ordinary),
-    symbol("sigma", .sigma, 'σ', .identifier, .ordinary),
-    symbol("phi", .phi, 'φ', .identifier, .ordinary),
-    symbol("omega", .omega, 'ω', .identifier, .ordinary),
-    symbol("pm", .plus_minus, '±', .operator, .binary),
-    symbol("times", .multiplication, '×', .operator, .binary),
-    symbol("cdot", .centered_dot, '⋅', .operator, .binary),
-    symbol("le", .less_than_or_equal, '≤', .operator, .relation),
-    symbol("leq", .less_than_or_equal, '≤', .operator, .relation),
-    symbol("ge", .greater_than_or_equal, '≥', .operator, .relation),
-    symbol("geq", .greater_than_or_equal, '≥', .operator, .relation),
-    symbol("ne", .not_equal, '≠', .operator, .relation),
-    symbol("neq", .not_equal, '≠', .operator, .relation),
+    symbolCommand("alpha", .alpha),
+    symbolCommand("beta", .beta),
+    symbolCommand("gamma", .gamma),
+    symbolCommand("delta", .delta),
+    symbolCommand("epsilon", .epsilon),
+    symbolCommand("theta", .theta),
+    symbolCommand("lambda", .lambda),
+    symbolCommand("mu", .mu),
+    symbolCommand("pi", .pi),
+    symbolCommand("rho", .rho),
+    symbolCommand("sigma", .sigma),
+    symbolCommand("phi", .phi),
+    symbolCommand("omega", .omega),
+    symbolCommand("pm", .plus_minus),
+    symbolCommand("times", .multiplication),
+    symbolCommand("cdot", .centered_dot),
+    symbolCommand("le", .less_than_or_equal),
+    symbolCommand("leq", .less_than_or_equal),
+    symbolCommand("ge", .greater_than_or_equal),
+    symbolCommand("geq", .greater_than_or_equal),
+    symbolCommand("ne", .not_equal),
+    symbolCommand("neq", .not_equal),
+    .{ .name = "frac", .action = .fraction },
 };
 
 pub fn lookup(name: []const u8) ?*const Entry {
@@ -78,58 +110,64 @@ pub fn lookup(name: []const u8) ?*const Entry {
     return null;
 }
 
-pub fn lookupSymbol(symbol_value: Symbol) *const Entry {
-    for (&entries) |*entry| {
-        if (entry.symbol == symbol_value) return entry;
-    }
-    unreachable;
+pub fn lookupSymbol(symbol: Symbol) *const SymbolInfo {
+    return &symbol_infos[@backingInt(symbol)];
 }
 
-fn symbol(
-    name: []const u8,
-    semantic_symbol: Symbol,
-    scalar: u21,
-    role: Role,
-    atom_class: AtomClass,
-) Entry {
-    return .{
-        .name = name,
-        .symbol = semantic_symbol,
-        .scalar = scalar,
-        .role = role,
-        .atom_class = atom_class,
+fn symbolInfo(scalar: u21, role: Role, atom_class: AtomClass) SymbolInfo {
+    return .{ .scalar = scalar, .role = role, .atom_class = atom_class };
+}
+
+fn symbolCommand(name: []const u8, semantic_symbol: Symbol) Entry {
+    return .{ .name = name, .action = .{ .symbol = semantic_symbol } };
+}
+
+fn actionSymbol(action: Action) ?Symbol {
+    return switch (action) {
+        .symbol => |semantic_symbol| semantic_symbol,
+        .fraction => null,
     };
 }
 
-test "registry resolves commands and aliases" {
-    const alpha = lookup("alpha").?;
-    try std.testing.expectEqual(Symbol.alpha, alpha.symbol);
+test "registry resolves symbols, aliases, and structured actions" {
+    const alpha_symbol = actionSymbol(lookup("alpha").?.action).?;
+    try std.testing.expectEqual(Symbol.alpha, alpha_symbol);
+    const alpha = lookupSymbol(alpha_symbol);
     try std.testing.expectEqual(@as(u21, 'α'), alpha.scalar);
     try std.testing.expectEqual(Role.identifier, alpha.role);
     try std.testing.expectEqual(AtomClass.ordinary, alpha.atom_class);
 
-    try std.testing.expectEqual(Symbol.less_than_or_equal, lookup("le").?.symbol);
-    try std.testing.expectEqual(Symbol.less_than_or_equal, lookup("leq").?.symbol);
+    try std.testing.expectEqual(
+        Symbol.less_than_or_equal,
+        actionSymbol(lookup("le").?.action).?,
+    );
+    try std.testing.expectEqual(
+        Symbol.less_than_or_equal,
+        actionSymbol(lookup("leq").?.action).?,
+    );
+    try std.testing.expectEqual(
+        std.meta.Tag(Action).fraction,
+        std.meta.activeTag(lookup("frac").?.action),
+    );
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("Alpha"));
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("unknown"));
 }
 
-test "registry names are unique lexer control words" {
-    try std.testing.expectEqual(@as(usize, 22), entries.len);
+test "registry names and symbol metadata are complete" {
+    try std.testing.expectEqual(@as(usize, 23), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         for (entry.name) |byte| try std.testing.expect(std.ascii.isAlphabetic(byte));
         for (entries[index + 1 ..]) |other| {
             try std.testing.expect(!std.mem.eql(u8, entry.name, other.name));
-            if (entry.symbol == other.symbol) {
-                try std.testing.expectEqual(entry.scalar, other.scalar);
-                try std.testing.expectEqual(entry.role, other.role);
-                try std.testing.expectEqual(entry.atom_class, other.atom_class);
-            }
         }
-        try std.testing.expectEqual(entry.symbol, lookupSymbol(entry.symbol).symbol);
+        if (actionSymbol(entry.action)) |semantic_symbol| _ = lookupSymbol(semantic_symbol);
     }
-    for (std.enums.values(Symbol)) |semantic_symbol| {
-        try std.testing.expectEqual(semantic_symbol, lookupSymbol(semantic_symbol).symbol);
+
+    const symbols = std.enums.values(Symbol);
+    try std.testing.expectEqual(symbols.len, symbol_infos.len);
+    for (symbols) |semantic_symbol| {
+        var scalar_bytes: [4]u8 = undefined;
+        _ = try std.unicode.utf8Encode(lookupSymbol(semantic_symbol).scalar, &scalar_bytes);
     }
 }
