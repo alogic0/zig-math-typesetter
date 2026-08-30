@@ -82,6 +82,11 @@ pub const Sized = struct {
     kind: command_registry.MathSize,
 };
 
+pub const Colored = struct {
+    body: NodeIndex,
+    kind: command_registry.MathColor,
+};
+
 pub const FenceDelimiter = enum {
     left_parenthesis,
     right_parenthesis,
@@ -162,6 +167,7 @@ pub const Data = union(enum) {
     math_alphabet: Alphabet,
     math_style: Styled,
     math_size: Sized,
+    math_color: Colored,
     overline: NodeIndex,
     underline: NodeIndex,
     overbrace: NodeIndex,

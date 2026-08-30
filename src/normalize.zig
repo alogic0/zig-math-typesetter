@@ -78,6 +78,11 @@ pub const Sized = struct {
     kind: command_registry.MathSize,
 };
 
+pub const Colored = struct {
+    body: NodeIndex,
+    kind: command_registry.MathColor,
+};
+
 pub const Fence = struct {
     left: ast.FenceDelimiter,
     body: NodeIndex,
@@ -110,6 +115,7 @@ pub const Data = union(enum) {
     math_alphabet: Alphabet,
     math_style: Styled,
     math_size: Sized,
+    math_color: Colored,
     overline: NodeIndex,
     underline: NodeIndex,
     overbrace: NodeIndex,
@@ -316,6 +322,14 @@ const Normalizer = struct {
                 .data = .{ .math_size = .{
                     .body = try normalizer.normalizeNode(sized.body, style),
                     .kind = sized.kind,
+                } },
+            }),
+            .math_color => |colored| normalizer.addNode(.{
+                .span = parsed_node.span,
+                .style = style,
+                .data = .{ .math_color = .{
+                    .body = try normalizer.normalizeNode(colored.body, style),
+                    .kind = colored.kind,
                 } },
             }),
             .overline => |body| normalizer.addUnary(parsed_node.span, body, style, .overline),
@@ -589,6 +603,7 @@ const Normalizer = struct {
             .math_operator => |operator| operator.limit_behavior,
             .math_style => |styled| normalizer.limitBehavior(styled.body),
             .math_size => |sized| normalizer.limitBehavior(sized.body),
+            .math_color => |colored| normalizer.limitBehavior(colored.body),
             .limit_modified => |modified| normalizer.limitBehavior(modified.base),
             .group => |body| normalizer.limitBehavior(body),
             .row => |range| row: {
@@ -608,6 +623,7 @@ const Normalizer = struct {
         return switch (normalizer.parsed_tree.node(parsed_index).?.data) {
             .math_style => |styled| styleForCommand(styled.kind),
             .math_size => |sized| normalizer.styleForParsedBase(sized.body, inherited),
+            .math_color => |colored| normalizer.styleForParsedBase(colored.body, inherited),
             .limit_modified => |modified| normalizer.styleForParsedBase(modified.base, inherited),
             .math_operator => |operator| normalizer.styleForParsedBase(operator.body, inherited),
             else => inherited,

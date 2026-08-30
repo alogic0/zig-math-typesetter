@@ -40,6 +40,8 @@ Explicit display, text, script, and scriptscript commands apply fixed MathML
 styles to one primary atom or brace-group body.
 Ten scoped size commands from `\tiny` through `\Huge` apply fixed compiled
 MathML sizes to one primary atom or brace-group body.
+Scoped `\textcolor{name}{body}` and `\color{name}{body}` accept only twelve
+compiled named colors and never copy arbitrary CSS values into output.
 Explicit `\limits` and `\nolimits` modifiers can override script placement on
 large and named operators without expanding the MathML attribute allowlist.
 Custom operators can be written as flat upright `\operatorname{name}`,

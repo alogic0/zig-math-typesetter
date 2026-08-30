@@ -24,7 +24,8 @@ attributes are `mathvariant="normal"` on `mi`, `displaystyle="true|false"` on
 `accent="true"` on wide-accent `mover`, `stretchy="true"` on their `mo`, and
 `accentunder="true"` on underbrace `munder`, plus four compiled
 `displaystyle`/`scriptlevel` combinations and ten compiled `mathsize` values
-on `mstyle`.
+on `mstyle`. The same element may carry one of twelve compiled `mathcolor`
+keywords.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -293,6 +294,14 @@ fixed attribute pair shown above.
 Each size command consumes one primary atom. Use a brace group to scope the
 size over a row, as in `\large{x+y}`. Values are selected by compiled metadata;
 arbitrary dimensions are not accepted or copied to MathML.
+
+### Fixed named colors
+
+`\textcolor{name}{body}` and `\color{name}{body}` require two brace groups and
+accept only `black`, `white`, `red`, `green`, `blue`, `cyan`, `magenta`,
+`yellow`, `gray`/`grey`, `orange`, `purple`, or `brown`. The alias `grey`
+normalizes to the compiled `gray` value. Hex values, CSS functions, arbitrary
+keywords, opacity, and ungrouped bodies are rejected.
 
 ### `\relax`
 

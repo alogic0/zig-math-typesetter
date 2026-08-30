@@ -7,6 +7,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Scoped `\textcolor` and `\color` with twelve compiled named colors.
 - Ten scoped size switches from `\tiny` through `\Huge` with fixed compiled
   MathML values.
 - Five narrow diacritic accents and three stretchable over-arrow accents.

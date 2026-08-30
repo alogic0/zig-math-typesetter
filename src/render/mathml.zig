@@ -102,6 +102,13 @@ const Context = struct {
                 try context.renderNode(sized.body);
                 try context.writer.writeAll("</mstyle>");
             },
+            .math_color => |colored| {
+                try context.writer.print("<mstyle mathcolor=\"{s}\">", .{
+                    colored.kind.mathMlValue(),
+                });
+                try context.renderNode(colored.body);
+                try context.writer.writeAll("</mstyle>");
+            },
             .overline => |body| {
                 try context.writer.writeAll("<mover>");
                 try context.renderNode(body);
@@ -530,6 +537,35 @@ test "renders fixed scoped math sizes" {
             std.testing.allocator,
             "<mstyle mathsize=\"{s}\"><mrow><mi>x</mi><mo>+</mo><mi>y</mi></mrow></mstyle>",
             .{value},
+        );
+        defer std.testing.allocator.free(expected);
+        try std.testing.expect(std.mem.indexOf(u8, output, expected) != null);
+    }
+}
+
+test "renders only fixed named math colors" {
+    const colors = [_][]const u8{
+        "black",   "white",  "red",  "green",  "blue",   "cyan",
+        "magenta", "yellow", "gray", "orange", "purple", "brown",
+    };
+    for (colors) |color| {
+        const source = try std.fmt.allocPrint(
+            std.testing.allocator,
+            "\\textcolor{{{s}}}{{x}}",
+            .{color},
+        );
+        defer std.testing.allocator.free(source);
+        var parse_result = try parser.parseAlloc(std.testing.allocator, source, .{});
+        defer parse_result.deinit();
+        const parsed = try expectParsed(parse_result);
+        var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+        defer normalized.deinit();
+        const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+        defer std.testing.allocator.free(output);
+        const expected = try std.fmt.allocPrint(
+            std.testing.allocator,
+            "<mstyle mathcolor=\"{s}\"><mrow><mi>x</mi></mrow></mstyle>",
+            .{color},
         );
         defer std.testing.allocator.free(expected);
         try std.testing.expect(std.mem.indexOf(u8, output, expected) != null);

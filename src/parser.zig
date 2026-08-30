@@ -489,6 +489,7 @@ const Parser = struct {
             .math_alphabet => |alphabet| parser.parseMathAlphabet(command_token, depth, alphabet),
             .math_style => |style| parser.parseMathStyle(command_token, depth, style),
             .math_size => |size| parser.parseMathSize(command_token, depth, size),
+            .math_color => parser.parseMathColor(command_token, depth),
             .limit_modifier => parser.fail(.unexpected_token, command_token.span),
             .fraction => |kind| parser.parseFraction(command_token, depth, kind),
             .square_root => parser.parseRoot(command_token, depth),
@@ -642,6 +643,44 @@ const Parser = struct {
             .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
             .data = .{ .math_size = .{ .body = body, .kind = size } },
         });
+    }
+
+    fn parseMathColor(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const color = try parser.parseColorName();
+        const body = try parser.parseRequiredGroup(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
+            .data = .{ .math_color = .{ .body = body, .kind = color } },
+        });
+    }
+
+    fn parseColorName(parser: *Parser) ParseError!command_registry.MathColor {
+        parser.skipIgnored();
+        const opening = parser.current();
+        if (opening.kind != .open_group) return parser.fail(.missing_argument, opening.span);
+        parser.cursor += 1;
+        const start = opening.span.end;
+        var has_name = false;
+        while (parser.current().kind != .close_group) {
+            const current_token = parser.current();
+            if (current_token.kind == .end_of_input) {
+                return parser.fail(.unclosed_group, opening.span);
+            }
+            if (current_token.kind != .identifier) {
+                return parser.fail(.unexpected_token, current_token.span);
+            }
+            has_name = true;
+            parser.cursor += 1;
+        }
+        const closing = parser.current();
+        const name_span: Span = .{ .start = start, .end = closing.span.start };
+        if (!has_name) return parser.fail(.missing_argument, name_span);
+        const name = parser.source[@intCast(name_span.start)..@intCast(name_span.end)];
+        const color = command_registry.lookupMathColor(name) orelse
+            return parser.fail(.unexpected_token, name_span);
+        parser.cursor += 1;
+        return color;
     }
 
     fn parseRequiredGroup(parser: *Parser, depth: u16) ParseError!NodeIndex {
@@ -943,6 +982,7 @@ const Parser = struct {
             .named_operator, .operator_name, .math_operator => true,
             .math_style => |styled| parser.supportsLimitModifier(styled.body),
             .math_size => |sized| parser.supportsLimitModifier(sized.body),
+            .math_color => |colored| parser.supportsLimitModifier(colored.body),
             else => false,
         };
     }
@@ -2032,6 +2072,43 @@ test "math size commands scope one primary atom" {
     };
     try std.testing.expectEqual(command_registry.MathSize.huge_2, huge.kind);
     try expectData(.group, tree.node(huge.body).?);
+}
+
+test "math color commands accept only fixed names and grouped bodies" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\textcolor{red}{x}+\\color{grey}{y}",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    const red = switch (tree.node(children[0]).?.data) {
+        .math_color => |value| value,
+        else => return error.ExpectedMathColor,
+    };
+    try std.testing.expectEqual(command_registry.MathColor.red, red.kind);
+    const gray = switch (tree.node(children[2]).?.data) {
+        .math_color => |value| value,
+        else => return error.ExpectedMathColor,
+    };
+    try std.testing.expectEqual(command_registry.MathColor.gray, gray.kind);
+
+    const invalid_cases = [_][]const u8{
+        "\\textcolor{#fff}{x}",
+        "\\textcolor{rgb}{x}",
+        "\\textcolor{red}x",
+        "\\color{}{x}",
+    };
+    for (invalid_cases) |source| {
+        var invalid = try parseAlloc(std.testing.allocator, source, .{});
+        defer invalid.deinit();
+        try std.testing.expect(switch (invalid) {
+            .diagnostic => true,
+            .document => false,
+        });
+    }
 }
 
 test "math alphabet commands require and scope a brace-group body" {

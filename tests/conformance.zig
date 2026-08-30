@@ -48,6 +48,7 @@ test "reviewed core corpus has stable structures in both styles" {
         .{ .source = "\\text{speed & distance [m/s]}", .fragment = "speed &amp; distance" },
         .{ .source = "\\mathbf{x}+\\mathbb{R}+\\mathrm{d}", .fragment = "<mi>𝐱</mi>" },
         .{ .source = "\\tiny{x}+\\Huge{y}", .fragment = "mathsize=\"2.49em\"" },
+        .{ .source = "\\textcolor{red}{x}+\\color{blue}{y}", .fragment = "mathcolor=\"blue\"" },
         .{ .source = "\\mathfrak{AbRz7}", .fragment = "<mi>𝔄</mi>" },
         .{ .source = "a\\!b\\,c\\:d\\;e\\ f\\quad g\\qquad h", .fragment = "<mspace" },
     };
@@ -334,6 +335,7 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .math_alphabet => std.fmt.allocPrint(allocator, "\\{s}{{Ax1}}", .{entry.name}),
         .math_style => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
         .math_size => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
+        .math_color => std.fmt.allocPrint(allocator, "\\{s}{{red}}{{x}}", .{entry.name}),
         .limit_modifier => std.fmt.allocPrint(allocator, "\\sum\\{s}_i", .{entry.name}),
         .fraction => std.fmt.allocPrint(allocator, "\\{s}{{x}}{{y}}", .{entry.name}),
         .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
@@ -441,6 +443,14 @@ fn expectAllowedTag(tag: []const u8) !void {
         for ([_][]const u8{
             "0.5em", "0.7em",  "0.8em",  "0.85em", "1em",
             "1.2em", "1.44em", "1.73em", "2.07em", "2.49em",
+        }) |allowed| if (std.mem.eql(u8, value, allowed)) return;
+    }
+    const math_color_prefix = "mstyle mathcolor=\"";
+    if (std.mem.startsWith(u8, tag, math_color_prefix) and std.mem.endsWith(u8, tag, "\"")) {
+        const value = tag[math_color_prefix.len .. tag.len - 1];
+        for ([_][]const u8{
+            "black",   "white",  "red",  "green",  "blue",   "cyan",
+            "magenta", "yellow", "gray", "orange", "purple", "brown",
         }) |allowed| if (std.mem.eql(u8, value, allowed)) return;
     }
 
