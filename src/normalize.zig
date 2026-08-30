@@ -45,6 +45,7 @@ pub const Scripts = struct {
 pub const Fraction = struct {
     numerator: NodeIndex,
     denominator: NodeIndex,
+    kind: command_registry.FractionKind,
 };
 
 pub const Root = struct {
@@ -228,12 +229,13 @@ const Normalizer = struct {
                 .data = .{ .fraction = .{
                     .numerator = try normalizer.normalizeNode(
                         fraction.numerator,
-                        fractionChildStyle(style),
+                        fractionChildStyle(fractionBaseStyle(fraction.kind, style)),
                     ),
                     .denominator = try normalizer.normalizeNode(
                         fraction.denominator,
-                        fractionChildStyle(style),
+                        fractionChildStyle(fractionBaseStyle(fraction.kind, style)),
                     ),
+                    .kind = fraction.kind,
                 } },
             }),
             .root => |root| normalizer.addNode(.{
@@ -503,6 +505,14 @@ fn fractionChildStyle(style: Style) Style {
         .display => .text,
         .text => .script,
         .script, .script_script => .script_script,
+    };
+}
+
+fn fractionBaseStyle(kind: command_registry.FractionKind, inherited: Style) Style {
+    return switch (kind) {
+        .display => .display,
+        .text => .text,
+        .standard, .binomial => inherited,
     };
 }
 

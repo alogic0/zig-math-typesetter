@@ -28,10 +28,19 @@ const Context = struct {
             },
             .scripts => |scripts| try context.renderScripts(scripts),
             .fraction => |fraction| {
-                try context.writer.writeAll("<mfrac>");
+                if (fraction.kind == .binomial) try context.writer.writeAll("<mrow><mo>(</mo>");
+                try context.writer.writeAll(switch (fraction.kind) {
+                    .standard, .binomial => if (fraction.kind == .binomial)
+                        "<mfrac linethickness=\"0\">"
+                    else
+                        "<mfrac>",
+                    .display => "<mfrac displaystyle=\"true\">",
+                    .text => "<mfrac displaystyle=\"false\">",
+                });
                 try context.renderNode(fraction.numerator);
                 try context.renderNode(fraction.denominator);
                 try context.writer.writeAll("</mfrac>");
+                if (fraction.kind == .binomial) try context.writer.writeAll("<mo>)</mo></mrow>");
             },
             .root => |root| {
                 if (root.index) |root_index| {
@@ -366,6 +375,30 @@ test "renders core structures and escapes source content" {
             "<mfrac><mrow><msub><mi>x</mi><mn>1</mn></msub></mrow>" ++
             "<mrow><mroot><mrow><mi>α</mi></mrow><mrow><mn>3</mn></mrow></mroot></mrow></mfrac>" ++
             "<mo>+</mo><mtext>a&lt;&amp;&quot;&apos;</mtext></mrow></math>",
+        output,
+    );
+}
+
+test "renders display text and binomial fraction variants" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\frac{a}{b}+\\dfrac{c}{d}+\\tfrac{e}{f}+\\binom{n}{k}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow>" ++
+            "<mfrac><mrow><mi>a</mi></mrow><mrow><mi>b</mi></mrow></mfrac><mo>+</mo>" ++
+            "<mfrac displaystyle=\"true\"><mrow><mi>c</mi></mrow><mrow><mi>d</mi></mrow></mfrac><mo>+</mo>" ++
+            "<mfrac displaystyle=\"false\"><mrow><mi>e</mi></mrow><mrow><mi>f</mi></mrow></mfrac><mo>+</mo>" ++
+            "<mrow><mo>(</mo><mfrac linethickness=\"0\"><mrow><mi>n</mi></mrow>" ++
+            "<mrow><mi>k</mi></mrow></mfrac><mo>)</mo></mrow></mrow></math>",
         output,
     );
 }

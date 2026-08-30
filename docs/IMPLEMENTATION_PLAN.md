@@ -4,7 +4,7 @@
 
 Version 0.4.0 includes the complete 0.2 core profile plus an optional cumulative
 AMS table profile. The library includes
-bounded parsing, the documented 149-entry command registry, optional bounded
+bounded parsing, the documented 152-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
 and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
@@ -259,6 +259,8 @@ Allow only these attributes:
 - a renderer-selected `width` from the documented fixed allowlist on `mspace`;
 - `columnalign="right|left"` on `mtd` within `aligned`; and
 - `mathvariant="normal"` on `mi` within `\mathrm`.
+- `displaystyle="true|false"` on explicit-style fractions; and
+- `linethickness="0"` on binomial fractions.
 
 No other descendant attributes are emitted. If another attribute later becomes
 necessary, add it to the package output contract and host sanitizer guidance in
@@ -430,9 +432,9 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 149 control-sequence spellings to
+The compile-time registry currently maps 152 control-sequence spellings to
 typed parser actions: 88 spellings for 81 semantic symbols, 29 named operators,
-seven spacing commands, one no-op, and 24 structured commands. The structured
+seven spacing commands, one no-op, and 27 structured commands. The structured
 set includes `\frac`, `\sqrt`, `\text`, line and point accents, annotations,
 paired fences, AMS environment delimiters, and seven scoped mathematical
 alphabets. The symbol set

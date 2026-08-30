@@ -39,6 +39,7 @@ pub const Subsup = struct {
 pub const Fraction = struct {
     numerator: NodeIndex,
     denominator: NodeIndex,
+    kind: command_registry.FractionKind,
 };
 
 pub const Root = struct {

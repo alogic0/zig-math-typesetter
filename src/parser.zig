@@ -372,7 +372,7 @@ const Parser = struct {
             },
             .accent => |accent| parser.parseAccent(command_token, depth, accent),
             .math_alphabet => |alphabet| parser.parseMathAlphabet(command_token, depth, alphabet),
-            .fraction => parser.parseFraction(command_token, depth),
+            .fraction => |kind| parser.parseFraction(command_token, depth, kind),
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
             .overline => parser.parseUnaryStructure(command_token, depth, .overline),
@@ -400,7 +400,12 @@ const Parser = struct {
         };
     }
 
-    fn parseFraction(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+    fn parseFraction(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        kind: command_registry.FractionKind,
+    ) ParseError!NodeIndex {
         parser.cursor += 1;
         const numerator = try parser.parseRequiredGroup(depth);
         const denominator = try parser.parseRequiredGroup(depth);
@@ -412,6 +417,7 @@ const Parser = struct {
             .data = .{ .fraction = .{
                 .numerator = numerator,
                 .denominator = denominator,
+                .kind = kind,
             } },
         });
     }
@@ -1143,6 +1149,25 @@ test "fractions require two brace-group arguments" {
     var ungrouped_denominator = try parseAlloc(std.testing.allocator, "\\frac{x}y", .{});
     defer ungrouped_denominator.deinit();
     try expectDiagnostic(ungrouped_denominator, .missing_argument, .{ .start = 8, .end = 9 });
+}
+
+test "fraction variants preserve their semantic presentation kind" {
+    const cases = [_]struct { source: []const u8, kind: command_registry.FractionKind }{
+        .{ .source = "\\frac{n}{k}", .kind = .standard },
+        .{ .source = "\\dfrac{n}{k}", .kind = .display },
+        .{ .source = "\\tfrac{n}{k}", .kind = .text },
+        .{ .source = "\\binom{n}{k}", .kind = .binomial },
+    };
+    for (cases) |case| {
+        var result = try parseAlloc(std.testing.allocator, case.source, .{});
+        defer result.deinit();
+        const parsed = try expectParsed(result);
+        const fraction = switch (parsed.tree().node(parsed.tree().rowChildren(parsed.tree().root()).?[0]).?.data) {
+            .fraction => |value| value,
+            else => return error.ExpectedFraction,
+        };
+        try std.testing.expectEqual(case.kind, fraction.kind);
+    }
 }
 
 test "parses square and indexed roots semantically" {

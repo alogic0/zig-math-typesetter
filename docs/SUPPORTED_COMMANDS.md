@@ -18,8 +18,9 @@ The public renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
 `class="zig-math"` and `display="inline|block"`. Descendant attributes are a
 renderer-selected `width` on `mspace`, drawn from `-0.1667em`, `0.1667em`,
 `0.2222em`, `0.2778em`, `0.3333em`, `1em`, or `2em`, and
-`columnalign="right|left"` on `mtd` within `aligned`. The only other descendant
-attribute is the fixed `mathvariant="normal"` on `mi` emitted by `\mathrm`.
+`columnalign="right|left"` on `mtd` within `aligned`. Other fixed descendant
+attributes are `mathvariant="normal"` on `mi`, `displaystyle="true|false"` on
+`mfrac`, and `linethickness="0"` on binomial `mfrac` elements.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -196,6 +197,18 @@ Fractions may nest, and superscripts or subscripts may attach to the complete
 fraction. A missing or ungrouped numerator or denominator returns
 `missing_argument` at the token found where the required group should begin, or
 at the end-of-input point when no token remains.
+
+### `\dfrac`, `\tfrac`, and `\binom`
+
+`\dfrac{numerator}{denominator}` and `\tfrac{numerator}{denominator}` use the
+same required-group grammar as `\frac` while selecting fixed display and text
+fraction styles. They emit `displaystyle="true"` and `displaystyle="false"`
+respectively on `mfrac`.
+
+`\binom{upper}{lower}` emits a parenthesized fraction with the fixed
+`linethickness="0"` value. Its parentheses and attribute are renderer-selected;
+source input cannot alter either. All three constructions may nest and take
+scripts like ordinary fractions.
 
 ### `\sqrt{radicand}` and `\sqrt[index]{radicand}`
 

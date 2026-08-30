@@ -125,6 +125,13 @@ pub const MathAlphabet = enum {
     script,
 };
 
+pub const FractionKind = enum {
+    standard,
+    display,
+    text,
+    binomial,
+};
+
 pub const AccentInfo = struct {
     scalar: u21,
 };
@@ -201,7 +208,7 @@ pub const Action = union(enum) {
     named_operator: NamedOperator,
     accent: Accent,
     math_alphabet: MathAlphabet,
-    fraction,
+    fraction: FractionKind,
     square_root,
     text,
     overline,
@@ -469,7 +476,10 @@ pub const entries = [_]Entry{
     namedOperatorCommand("dim", .dim),
     namedOperatorCommand("ker", .ker),
     namedOperatorCommand("Pr", .probability),
-    .{ .name = "frac", .action = .fraction },
+    .{ .name = "frac", .action = .{ .fraction = .standard } },
+    .{ .name = "dfrac", .action = .{ .fraction = .display } },
+    .{ .name = "tfrac", .action = .{ .fraction = .text } },
+    .{ .name = "binom", .action = .{ .fraction = .binomial } },
     .{ .name = "sqrt", .action = .square_root },
     .{ .name = "text", .action = .text },
     .{ .name = "mathrm", .action = .{ .math_alphabet = .roman } },
@@ -618,7 +628,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 149), entries.len);
+    try std.testing.expectEqual(@as(usize, 152), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

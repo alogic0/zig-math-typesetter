@@ -13,6 +13,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   `mathvariant="normal"` exception for roman identifiers.
 - Bold and italic mathematical Greek mapping for ordinary letters, variants,
   nabla, and partial differential.
+- `\dfrac`, `\tfrac`, and `\binom` with fixed MathML Core fraction attributes.
 
 ## [0.4.0] - 2026-08-30
 

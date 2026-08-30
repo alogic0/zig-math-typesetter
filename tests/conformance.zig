@@ -324,7 +324,7 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .symbol, .named_operator, .spacing => std.fmt.allocPrint(allocator, "\\{s}", .{entry.name}),
         .accent => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
         .math_alphabet => std.fmt.allocPrint(allocator, "\\{s}{{Ax1}}", .{entry.name}),
-        .fraction => allocator.dupe(u8, "\\frac{x}{y}"),
+        .fraction => std.fmt.allocPrint(allocator, "\\{s}{{x}}{{y}}", .{entry.name}),
         .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
         .text => allocator.dupe(u8, "\\text{plain text}"),
         .overline => allocator.dupe(u8, "\\overline{x}"),
@@ -408,6 +408,9 @@ fn expectAllowedTag(tag: []const u8) !void {
     if (std.mem.eql(u8, tag, "mtd columnalign=\"right\"") or
         std.mem.eql(u8, tag, "mtd columnalign=\"left\"")) return;
     if (std.mem.eql(u8, tag, "mi mathvariant=\"normal\"")) return;
+    if (std.mem.eql(u8, tag, "mfrac displaystyle=\"true\"") or
+        std.mem.eql(u8, tag, "mfrac displaystyle=\"false\"") or
+        std.mem.eql(u8, tag, "mfrac linethickness=\"0\"")) return;
 
     const prefix = "mspace width=\"";
     if (std.mem.startsWith(u8, tag, prefix) and std.mem.endsWith(u8, tag, "\"/")) {

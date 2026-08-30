@@ -51,7 +51,13 @@ const Context = struct {
                     fraction.numerator,
                     fraction.denominator,
                 };
-                try context.renderBranch("fraction", node.span, &children, depth);
+                const name = switch (fraction.kind) {
+                    .standard => "fraction",
+                    .display => "display-fraction",
+                    .text => "text-fraction",
+                    .binomial => "binomial",
+                };
+                try context.renderBranch(name, node.span, &children, depth);
             },
             .root => |root| {
                 if (root.index) |root_index| {
