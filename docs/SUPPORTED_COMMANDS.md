@@ -23,7 +23,8 @@ attributes are `mathvariant="normal"` on `mi`, `displaystyle="true|false"` on
 `mfrac`, `linethickness="0"` on binomial `mfrac` elements,
 `accent="true"` on wide-accent `mover`, `stretchy="true"` on their `mo`, and
 `accentunder="true"` on underbrace `munder`, plus four compiled
-`displaystyle`/`scriptlevel` combinations on `mstyle`.
+`displaystyle`/`scriptlevel` combinations and ten compiled `mathsize` values
+on `mstyle`.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -281,6 +282,17 @@ the style over a complete row, as in `\displaystyle{\sum_i^n}`. Scripts may
 attach to an ungrouped styled atom; their normalization and large-operator limit
 placement use the selected style. The renderer emits one `mstyle` with only the
 fixed attribute pair shown above.
+
+### Scoped math sizes
+
+| Commands | Fixed `mathsize` |
+| --- | --- |
+| `\tiny`, `\scriptsize`, `\footnotesize`, `\small`, `\normalsize` | `0.5em`, `0.7em`, `0.8em`, `0.85em`, `1em` |
+| `\large`, `\Large`, `\LARGE`, `\huge`, `\Huge` | `1.2em`, `1.44em`, `1.73em`, `2.07em`, `2.49em` |
+
+Each size command consumes one primary atom. Use a brace group to scope the
+size over a row, as in `\large{x+y}`. Values are selected by compiled metadata;
+arbitrary dimensions are not accepted or copied to MathML.
 
 ### `\relax`
 

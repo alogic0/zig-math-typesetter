@@ -224,6 +224,34 @@ pub const MathStyle = enum {
     script_script,
 };
 
+pub const MathSize = enum {
+    tiny,
+    script,
+    footnote,
+    small,
+    normal,
+    large,
+    large_2,
+    large_3,
+    huge,
+    huge_2,
+
+    pub fn mathMlValue(size: MathSize) []const u8 {
+        return switch (size) {
+            .tiny => "0.5em",
+            .script => "0.7em",
+            .footnote => "0.8em",
+            .small => "0.85em",
+            .normal => "1em",
+            .large => "1.2em",
+            .large_2 => "1.44em",
+            .large_3 => "1.73em",
+            .huge => "2.07em",
+            .huge_2 => "2.49em",
+        };
+    }
+};
+
 pub const AccentInfo = struct {
     scalar: u21,
     wide: bool = false,
@@ -302,6 +330,7 @@ pub const Action = union(enum) {
     accent: Accent,
     math_alphabet: MathAlphabet,
     math_style: MathStyle,
+    math_size: MathSize,
     limit_modifier: LimitModifier,
     fraction: FractionKind,
     square_root,
@@ -750,6 +779,16 @@ pub const entries = [_]Entry{
     .{ .name = "textstyle", .action = .{ .math_style = .text } },
     .{ .name = "scriptstyle", .action = .{ .math_style = .script } },
     .{ .name = "scriptscriptstyle", .action = .{ .math_style = .script_script } },
+    .{ .name = "tiny", .action = .{ .math_size = .tiny } },
+    .{ .name = "scriptsize", .action = .{ .math_size = .script } },
+    .{ .name = "footnotesize", .action = .{ .math_size = .footnote } },
+    .{ .name = "small", .action = .{ .math_size = .small } },
+    .{ .name = "normalsize", .action = .{ .math_size = .normal } },
+    .{ .name = "large", .action = .{ .math_size = .large } },
+    .{ .name = "Large", .action = .{ .math_size = .large_2 } },
+    .{ .name = "LARGE", .action = .{ .math_size = .large_3 } },
+    .{ .name = "huge", .action = .{ .math_size = .huge } },
+    .{ .name = "Huge", .action = .{ .math_size = .huge_2 } },
     .{ .name = "limits", .action = .{ .limit_modifier = .limits } },
     .{ .name = "nolimits", .action = .{ .limit_modifier = .no_limits } },
     .{ .name = "overline", .action = .overline },
@@ -835,7 +874,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .math_alphabet, .math_style, .limit_modifier, .fraction, .square_root, .text, .operator_name, .math_operator, .parenthesized_modulo, .substack, .overline, .underline, .overbrace, .underbrace, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
+        .named_operator, .accent, .math_alphabet, .math_style, .math_size, .limit_modifier, .fraction, .square_root, .text, .operator_name, .math_operator, .parenthesized_modulo, .substack, .overline, .underline, .overbrace, .underbrace, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
     };
 }
 
@@ -921,7 +960,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 247), entries.len);
+    try std.testing.expectEqual(@as(usize, 257), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

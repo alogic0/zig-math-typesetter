@@ -95,6 +95,13 @@ const Context = struct {
                 try context.renderNode(styled.body);
                 try context.writer.writeAll("</mstyle>");
             },
+            .math_size => |sized| {
+                try context.writer.print("<mstyle mathsize=\"{s}\">", .{
+                    sized.kind.mathMlValue(),
+                });
+                try context.renderNode(sized.body);
+                try context.writer.writeAll("</mstyle>");
+            },
             .overline => |body| {
                 try context.writer.writeAll("<mover>");
                 try context.renderNode(body);
@@ -498,6 +505,35 @@ test "renders explicit math styles and styled large-operator limits" {
         "<mstyle displaystyle=\"false\" scriptlevel=\"1\">",
         "<mstyle displaystyle=\"false\" scriptlevel=\"2\">",
     }) |fragment| try std.testing.expect(std.mem.indexOf(u8, output, fragment) != null);
+}
+
+test "renders fixed scoped math sizes" {
+    const commands = [_][]const u8{
+        "tiny",  "scriptsize", "footnotesize", "small", "normalsize",
+        "large", "Large",      "LARGE",        "huge",  "Huge",
+    };
+    const values = [_][]const u8{
+        "0.5em", "0.7em",  "0.8em",  "0.85em", "1em",
+        "1.2em", "1.44em", "1.73em", "2.07em", "2.49em",
+    };
+    for (commands, values) |command, value| {
+        const source = try std.fmt.allocPrint(std.testing.allocator, "\\{s}{{x+y}}", .{command});
+        defer std.testing.allocator.free(source);
+        var parse_result = try parser.parseAlloc(std.testing.allocator, source, .{});
+        defer parse_result.deinit();
+        const parsed = try expectParsed(parse_result);
+        var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+        defer normalized.deinit();
+        const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+        defer std.testing.allocator.free(output);
+        const expected = try std.fmt.allocPrint(
+            std.testing.allocator,
+            "<mstyle mathsize=\"{s}\"><mrow><mi>x</mi><mo>+</mo><mi>y</mi></mrow></mstyle>",
+            .{value},
+        );
+        defer std.testing.allocator.free(expected);
+        try std.testing.expect(std.mem.indexOf(u8, output, expected) != null);
+    }
 }
 
 test "renders display limits and integral side scripts" {

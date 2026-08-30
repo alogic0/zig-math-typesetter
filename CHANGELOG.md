@@ -7,6 +7,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Ten scoped size switches from `\tiny` through `\Huge` with fixed compiled
+  MathML values.
 - Five narrow diacritic accents and three stretchable over-arrow accents.
 - Generic bounded `array` rows with validated `l`, `c`, and `r` column
   specifications.

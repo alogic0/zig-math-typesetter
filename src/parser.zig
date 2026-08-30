@@ -488,6 +488,7 @@ const Parser = struct {
             .accent => |accent| parser.parseAccent(command_token, depth, accent),
             .math_alphabet => |alphabet| parser.parseMathAlphabet(command_token, depth, alphabet),
             .math_style => |style| parser.parseMathStyle(command_token, depth, style),
+            .math_size => |size| parser.parseMathSize(command_token, depth, size),
             .limit_modifier => parser.fail(.unexpected_token, command_token.span),
             .fraction => |kind| parser.parseFraction(command_token, depth, kind),
             .square_root => parser.parseRoot(command_token, depth),
@@ -626,6 +627,20 @@ const Parser = struct {
         return parser.addNode(.{
             .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
             .data = .{ .math_style = .{ .body = body, .kind = style } },
+        });
+    }
+
+    fn parseMathSize(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        size: command_registry.MathSize,
+    ) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const body = try parser.parseRequiredAtom(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
+            .data = .{ .math_size = .{ .body = body, .kind = size } },
         });
     }
 
@@ -927,6 +942,7 @@ const Parser = struct {
             .symbol => |symbol| command_registry.lookupSymbol(symbol).atom_class == .large_operator,
             .named_operator, .operator_name, .math_operator => true,
             .math_style => |styled| parser.supportsLimitModifier(styled.body),
+            .math_size => |sized| parser.supportsLimitModifier(sized.body),
             else => false,
         };
     }
@@ -1996,6 +2012,26 @@ test "wide accents preserve their semantic kinds" {
     };
     try std.testing.expectEqual(command_registry.Accent.wide_hat, wide_hat.kind);
     try std.testing.expectEqual(command_registry.Accent.wide_tilde, wide_tilde.kind);
+}
+
+test "math size commands scope one primary atom" {
+    var result = try parseAlloc(std.testing.allocator, "\\tiny x+\\Huge{y+z}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    const tiny = switch (tree.node(children[0]).?.data) {
+        .math_size => |value| value,
+        else => return error.ExpectedMathSize,
+    };
+    try std.testing.expectEqual(command_registry.MathSize.tiny, tiny.kind);
+    try expectData(.identifier, tree.node(tiny.body).?);
+    const huge = switch (tree.node(children[2]).?.data) {
+        .math_size => |value| value,
+        else => return error.ExpectedMathSize,
+    };
+    try std.testing.expectEqual(command_registry.MathSize.huge_2, huge.kind);
+    try expectData(.group, tree.node(huge.body).?);
 }
 
 test "math alphabet commands require and scope a brace-group body" {

@@ -73,6 +73,11 @@ pub const Styled = struct {
     kind: command_registry.MathStyle,
 };
 
+pub const Sized = struct {
+    body: NodeIndex,
+    kind: command_registry.MathSize,
+};
+
 pub const Fence = struct {
     left: ast.FenceDelimiter,
     body: NodeIndex,
@@ -104,6 +109,7 @@ pub const Data = union(enum) {
     accent: Accent,
     math_alphabet: Alphabet,
     math_style: Styled,
+    math_size: Sized,
     overline: NodeIndex,
     underline: NodeIndex,
     overbrace: NodeIndex,
@@ -302,6 +308,14 @@ const Normalizer = struct {
                 .data = .{ .math_style = .{
                     .body = try normalizer.normalizeNode(styled.body, styleForCommand(styled.kind)),
                     .kind = styled.kind,
+                } },
+            }),
+            .math_size => |sized| normalizer.addNode(.{
+                .span = parsed_node.span,
+                .style = style,
+                .data = .{ .math_size = .{
+                    .body = try normalizer.normalizeNode(sized.body, style),
+                    .kind = sized.kind,
                 } },
             }),
             .overline => |body| normalizer.addUnary(parsed_node.span, body, style, .overline),
@@ -574,6 +588,7 @@ const Normalizer = struct {
             .named_operator => |value| command_registry.lookupNamedOperator(value).limit_behavior,
             .math_operator => |operator| operator.limit_behavior,
             .math_style => |styled| normalizer.limitBehavior(styled.body),
+            .math_size => |sized| normalizer.limitBehavior(sized.body),
             .limit_modified => |modified| normalizer.limitBehavior(modified.base),
             .group => |body| normalizer.limitBehavior(body),
             .row => |range| row: {
@@ -592,6 +607,7 @@ const Normalizer = struct {
     ) Style {
         return switch (normalizer.parsed_tree.node(parsed_index).?.data) {
             .math_style => |styled| styleForCommand(styled.kind),
+            .math_size => |sized| normalizer.styleForParsedBase(sized.body, inherited),
             .limit_modified => |modified| normalizer.styleForParsedBase(modified.base, inherited),
             .math_operator => |operator| normalizer.styleForParsedBase(operator.body, inherited),
             else => inherited,

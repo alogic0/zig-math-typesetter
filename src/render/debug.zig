@@ -149,6 +149,18 @@ const Context = struct {
                 try context.indent(depth);
                 try context.writer.writeByte(')');
             },
+            .math_size => |sized| {
+                try context.indent(depth);
+                try context.writer.print("(math-size {}..{} {t}\n", .{
+                    node.span.start,
+                    node.span.end,
+                    sized.kind,
+                });
+                try context.renderNode(sized.body, depth + 1);
+                try context.writer.writeByte('\n');
+                try context.indent(depth);
+                try context.writer.writeByte(')');
+            },
             .overline => |body| {
                 const children = [_]NodeIndex{body};
                 try context.renderBranch("overline", node.span, &children, depth);

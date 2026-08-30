@@ -38,6 +38,8 @@ Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`,
 MathML Core-compatible mathematical alphanumeric Unicode repertoire.
 Explicit display, text, script, and scriptscript commands apply fixed MathML
 styles to one primary atom or brace-group body.
+Ten scoped size commands from `\tiny` through `\Huge` apply fixed compiled
+MathML sizes to one primary atom or brace-group body.
 Explicit `\limits` and `\nolimits` modifiers can override script placement on
 large and named operators without expanding the MathML attribute allowlist.
 Custom operators can be written as flat upright `\operatorname{name}`,
