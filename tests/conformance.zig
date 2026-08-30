@@ -108,6 +108,70 @@ test "hostile source remains escaped or returns a bounded diagnostic" {
     try expectDiagnostic(nesting_limit, .nesting_too_deep);
 }
 
+test "caller macros remain safe bounded and source mapped" {
+    const definitions = [_]math.MacroDefinition{.{
+        .name = "f",
+        .replacement = "#1f(#2)",
+        .argument_count = 2,
+    }};
+    var rendered = try math.renderMathMlWithMacrosAlloc(
+        std.testing.allocator,
+        "\\f\\hat\\xi",
+        &definitions,
+        .{},
+    );
+    defer rendered.deinit(std.testing.allocator);
+    const output = switch (rendered) {
+        .output => |value| value,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+    try expectSafeMathMl(output, .inline_math);
+    try std.testing.expect(std.mem.indexOf(u8, output, "<mover><mi>f</mi><mo>^</mo></mover>") != null);
+
+    var escaped = try math.renderMathMlWithMacrosAlloc(
+        std.testing.allocator,
+        "\\safe{<script>&}",
+        &.{.{ .name = "safe", .replacement = "\\text{#1}", .argument_count = 1 }},
+        .{},
+    );
+    defer escaped.deinit(std.testing.allocator);
+    const escaped_output = switch (escaped) {
+        .output => |value| value,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+    try expectSafeMathMl(escaped_output, .inline_math);
+    try std.testing.expect(std.mem.indexOf(u8, escaped_output, "&lt;script&gt;&amp;") != null);
+
+    var mapped = try math.parseWithMacros(std.testing.allocator, "a+\\bad", &.{.{
+        .name = "bad",
+        .replacement = "\\notRegistered",
+    }}, .{});
+    defer mapped.deinit();
+    const failure = switch (mapped) {
+        .diagnostic => |value| value,
+        .document => return error.ExpectedDiagnostic,
+    };
+    try std.testing.expectEqual(math.DiagnosticCode.unknown_command, failure.code);
+    try std.testing.expectEqual(math.Span{ .start = 2, .end = 6 }, failure.span);
+
+    var recursive_session = try math.MacroSession.init(std.testing.allocator, &.{.{
+        .name = "loop",
+        .replacement = "\\loop",
+    }}, .{});
+    defer recursive_session.deinit();
+    var recursive = try recursive_session.parse(std.testing.allocator, "\\loop", .{
+        .limits = .{ .max_macro_depth = 4 },
+    });
+    defer recursive.deinit();
+    try std.testing.expectEqual(
+        math.DiagnosticCode.macro_recursion_too_deep,
+        switch (recursive) {
+            .diagnostic => |value| value.code,
+            .document => return error.ExpectedDiagnostic,
+        },
+    );
+}
+
 test "deterministic arbitrary-input regression corpus terminates safely" {
     const alphabet = "abcXYZ019{}[]_^+-*/=<>|,.;!?% \\&\n";
     var state: u64 = 0x6a09e667f3bcc909;
@@ -136,6 +200,7 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .overset => allocator.dupe(u8, "\\overset{n}{x}"),
         .underset => allocator.dupe(u8, "\\underset{i}{x}"),
         .left_fence, .right_fence => allocator.dupe(u8, "\\left(x\\right)"),
+        .relax => allocator.dupe(u8, "\\relax"),
     };
 }
 

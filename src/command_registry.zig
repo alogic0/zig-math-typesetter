@@ -196,6 +196,7 @@ pub const Action = union(enum) {
     underset,
     left_fence,
     right_fence,
+    relax,
     spacing: Spacing,
 };
 
@@ -466,6 +467,7 @@ pub const entries = [_]Entry{
     .{ .name = "underset", .action = .underset },
     .{ .name = "left", .action = .left_fence },
     .{ .name = "right", .action = .right_fence },
+    .{ .name = "relax", .action = .relax },
     .{ .name = ",", .action = .{ .spacing = .thin } },
     .{ .name = ":", .action = .{ .spacing = .medium } },
     .{ .name = ";", .action = .{ .spacing = .thick } },
@@ -522,7 +524,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .spacing => null,
+        .named_operator, .accent, .fraction, .square_root, .text, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .relax, .spacing => null,
     };
 }
 
@@ -583,7 +585,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 139), entries.len);
+    try std.testing.expectEqual(@as(usize, 140), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

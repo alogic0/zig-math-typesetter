@@ -90,8 +90,11 @@ Defines named limits and checked counters for:
 - tokens;
 - expression nodes;
 - parser nesting;
+- macro definitions per session;
 - macro expansions;
+- macro recursion depth;
 - expanded token output;
+- expanded byte output;
 - dimensions; and
 - matrix rows and columns.
 
@@ -155,12 +158,19 @@ public `Document` contract.
 
 ### `src/macro_expander.zig`
 
-Provides optional bounded expansion between lexing and parsing. Initial
-releases may leave this module unimplemented while macros are disabled.
+Provides optional bounded token expansion between lexing and parsing. It
+compiles caller-provided control-word definitions into immutable, allocator-owned
+sessions with no process-global state. Definitions support zero through nine
+positional arguments, brace-group and single-token arguments, recursive
+expansion, and a literal-hash escape.
 
-When enabled, expansion state must be explicit and scoped to a caller-owned
-session. There must be no process-global macro table. Expansion count, output
-size, argument count, and recursion depth are limited independently.
+Each expression receives fresh expansion counters. Definition count, expansion
+count, recursion depth, output token count, and output byte count are limited
+independently.
+Serialized output retains token boundaries, and a per-byte origin map translates
+expansion and parser diagnostics back to the original input span. Built-in
+commands cannot be redefined. Source-level definition and mutation commands are
+outside the implemented surface.
 
 ### `src/command_registry.zig`
 
@@ -171,7 +181,7 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 139 exact control-sequence spellings
+The implemented registry contains 140 exact control-sequence spellings
 dispatched through typed parser actions. Eighty-eight spellings map to 81
 semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,
@@ -180,7 +190,7 @@ whether scripts move to limits in display style. Twenty-nine named operators
 carry compiled upright text and limit-placement metadata. Symbol metadata is
 stored once per semantic ID, independently of command aliases. The remaining
 entries select structured fraction, root, text, accent, annotation,
-paired-fence, or spacing parsing. Tests
+paired-fence, no-op, or spacing parsing. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
 lookup. The exact current surface is listed in
 [Supported Commands](SUPPORTED_COMMANDS.md).
@@ -209,6 +219,11 @@ limit, and missing closers remain source-spanned structural diagnostics. Square
 and indexed roots may nest and take scripts. Unregistered commands produce
 `unknown_command`; other deferred syntax produces `unexpected_token` until its
 dedicated increment lands.
+
+The `\relax` action creates a semantic no-op that cannot take scripts. Common
+accent actions accept either a brace group or one primary atom, which supports
+token substitutions such as `\f\hat\xi` without weakening the required-group
+contracts of fractions, roots, annotations, overlines, or underlines.
 
 The initial `\text` action requires one brace group and stores its flat interior
 as a source span, preserving UTF-8 bytes and whitespace verbatim. Nested braces

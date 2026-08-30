@@ -8,8 +8,11 @@ pub const Limits = struct {
     max_tokens: u32 = 32 * 1024,
     max_nodes: u32 = 16 * 1024,
     max_nesting_depth: u16 = 64,
-    max_macro_expansions: u32 = 0,
+    max_macro_definitions: u16 = 256,
+    max_macro_expansions: u32 = 1024,
+    max_macro_depth: u16 = 32,
     max_expanded_tokens: u32 = 64 * 1024,
+    max_expanded_bytes: u32 = 256 * 1024,
     max_matrix_rows: u16 = 64,
     max_matrix_columns: u16 = 64,
 };
@@ -44,8 +47,11 @@ test "limits have conservative defaults" {
     try std.testing.expectEqual(@as(u32, 32 * 1024), limits.max_tokens);
     try std.testing.expectEqual(@as(u32, 16 * 1024), limits.max_nodes);
     try std.testing.expectEqual(@as(u16, 64), limits.max_nesting_depth);
-    try std.testing.expectEqual(@as(u32, 0), limits.max_macro_expansions);
+    try std.testing.expectEqual(@as(u16, 256), limits.max_macro_definitions);
+    try std.testing.expectEqual(@as(u32, 1024), limits.max_macro_expansions);
+    try std.testing.expectEqual(@as(u16, 32), limits.max_macro_depth);
     try std.testing.expectEqual(@as(u32, 64 * 1024), limits.max_expanded_tokens);
+    try std.testing.expectEqual(@as(u32, 256 * 1024), limits.max_expanded_bytes);
     try std.testing.expectEqual(@as(u16, 64), limits.max_matrix_rows);
     try std.testing.expectEqual(@as(u16, 64), limits.max_matrix_columns);
 }

@@ -146,6 +146,15 @@ named operators keep side scripts in both styles.
 
 ## Structured commands
 
+### `\relax`
+
+`\relax` is a semantic no-op. It emits no MathML and cannot take scripts. It is
+primarily useful as a harmless token argument during macro expansion.
+
+Literal `(` and `)` are accepted as ordinary delimiter punctuation and render
+as `mo` elements. Scalable paired delimiters remain the responsibility of
+`\left` and `\right`.
+
 ### `\frac{numerator}{denominator}`
 
 `\frac` creates a semantic fraction node whose children are the numerator and
@@ -193,10 +202,10 @@ nodes. They may nest and may take scripts. Missing or ungrouped bodies return
 
 ### `\hat{body}`, `\vec{body}`, `\bar{body}`, `\tilde{body}`, `\dot{body}`, and `\ddot{body}`
 
-These commands require one brace-group body and create a semantic accent node
-with a compiled accent kind. They render with `^`, `→`, `¯`, `~`, `˙`, and `¨`
-respectively. Accents may nest and may take scripts. Missing or ungrouped bodies
-return `missing_argument` at the token found where the group should begin.
+These commands accept either one brace-group body or one ungrouped primary atom
+and create a semantic accent node with a compiled accent kind. They render with
+`^`, `→`, `¯`, `~`, `˙`, and `¨` respectively. Accents may nest and may take
+scripts. A missing body returns `missing_argument` at end of input.
 
 ### `\overset{annotation}{base}` and `\underset{annotation}{base}`
 
@@ -238,6 +247,33 @@ spellings are not retained in the AST.
 
 ## Deferred commands
 
-Wide and extensible accents, arrays, and macro-related commands remain
-unsupported. They return `unknown_command` until their registry entries and
-parser behavior are implemented and documented.
+Wide and extensible accents, arrays, source-defined macros such as `\def` and
+`\newcommand`, and macro mutation commands remain unsupported. They return
+`unknown_command` until their registry entries and parser behavior are
+implemented and documented.
+
+## Caller-provided macro expansion
+
+Macros are registered through `MacroDefinition` and used through
+`parseWithMacros`, `renderMathMlWithMacrosAlloc`, or a reusable `MacroSession`.
+Names may include or omit the leading backslash. Definitions are exact,
+case-sensitive control words and cannot collide with built-in commands.
+
+Replacement templates support `#1` through `#9`, up to the definition's
+explicit `argument_count`; `##` emits a literal `#`. Arguments may be brace
+groups or single tokens. Outer argument braces are removed during substitution,
+and nested macros expand recursively. For example:
+
+```zig
+.{ .name = "f", .replacement = "#1f(#2)", .argument_count = 2 }
+```
+
+expands both `\f\relax{x}` and `\f\hat\xi`. `\relax` is a built-in no-op, while
+the accent commands accept the single-token form needed by the second example.
+
+Macro expansion is opt-in and has no global state. Sessions own immutable
+copies of their definitions; expansion counters reset for every expression.
+`max_macro_definitions`, `max_macro_expansions`, `max_macro_depth`,
+`max_expanded_tokens`, and `max_expanded_bytes` bound independent resources.
+Expansion and downstream parse diagnostics are mapped to byte spans in the
+caller's original source.

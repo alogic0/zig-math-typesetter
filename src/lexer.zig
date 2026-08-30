@@ -107,7 +107,7 @@ pub fn lexAlloc(
                 index += 1;
                 break :single .operator;
             },
-            ',', '.', ':', ';', '!', '?' => single: {
+            ',', '.', ':', ';', '!', '?', '(', ')' => single: {
                 index += 1;
                 break :single .punctuation;
             },
@@ -291,11 +291,11 @@ test "lexes structural punctuation without interpreting it" {
         .close_optional,
         .close_group,
         .alignment,
-        .character,
+        .punctuation,
         .identifier,
         .punctuation,
         .identifier,
-        .character,
+        .punctuation,
         .character,
         .end_of_input,
     }, tokens);

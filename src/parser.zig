@@ -176,7 +176,7 @@ const Parser = struct {
     fn parseAtom(parser: *Parser, depth: u16) ParseError!NodeIndex {
         const base = try parser.parsePrimary(depth);
         const base_item = parser.nodes.items[@intCast(base)];
-        if (base_item.data == .spacing) return base;
+        if (base_item.data == .spacing or base_item.data == .relax) return base;
         return parser.parseScripts(base, depth);
     }
 
@@ -226,6 +226,13 @@ const Parser = struct {
             .underset => parser.parseAnnotation(command_token, depth, .underset),
             .left_fence => parser.parseFence(command_token, depth),
             .right_fence => parser.fail(.unmatched_right, command_token.span),
+            .relax => relax_node: {
+                parser.cursor += 1;
+                break :relax_node parser.addNode(.{
+                    .span = command_token.span,
+                    .data = .relax,
+                });
+            },
             .spacing => |spacing| spacing_node: {
                 parser.cursor += 1;
                 break :spacing_node parser.addNode(.{
@@ -351,6 +358,15 @@ const Parser = struct {
         });
     }
 
+    fn parseRequiredAtom(parser: *Parser, depth: u16) ParseError!NodeIndex {
+        parser.skipIgnored();
+        const argument = parser.current();
+        if (argument.kind == .end_of_input) {
+            return parser.fail(.missing_argument, argument.span);
+        }
+        return parser.parsePrimary(depth);
+    }
+
     fn parseAccent(
         parser: *Parser,
         command_token: Token,
@@ -358,7 +374,7 @@ const Parser = struct {
         accent: command_registry.Accent,
     ) ParseError!NodeIndex {
         parser.cursor += 1;
-        const body = try parser.parseRequiredGroup(depth);
+        const body = try parser.parseRequiredAtom(depth);
         return parser.addNode(.{
             .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
             .data = .{ .accent = .{ .body = body, .kind = accent } },
@@ -412,10 +428,12 @@ const Parser = struct {
         const delimiter = parser.current();
         const lexeme = delimiter.lexeme(parser.source) orelse unreachable;
         const value: ast.FenceDelimiter = switch (delimiter.kind) {
-            .character => if (std.mem.eql(u8, lexeme, "("))
+            .punctuation => if (std.mem.eql(u8, lexeme, "("))
                 .left_parenthesis
             else if (std.mem.eql(u8, lexeme, ")"))
                 .right_parenthesis
+            else if (std.mem.eql(u8, lexeme, "."))
+                .invisible
             else
                 return parser.fail(.invalid_fence_delimiter, delimiter.span),
             .open_optional => .left_bracket,
@@ -428,10 +446,6 @@ const Parser = struct {
                 return parser.fail(.invalid_fence_delimiter, delimiter.span),
             .operator => if (std.mem.eql(u8, lexeme, "|"))
                 .vertical_bar
-            else
-                return parser.fail(.invalid_fence_delimiter, delimiter.span),
-            .punctuation => if (std.mem.eql(u8, lexeme, "."))
-                .invisible
             else
                 return parser.fail(.invalid_fence_delimiter, delimiter.span),
             else => return parser.fail(.invalid_fence_delimiter, delimiter.span),
@@ -1213,14 +1227,20 @@ test "parses accents and named operators as semantic atoms" {
     );
 }
 
-test "accents require brace-group bodies" {
+test "accents accept grouped or single-atom bodies" {
     var missing = try parseAlloc(std.testing.allocator, "\\hat", .{});
     defer missing.deinit();
     try expectDiagnostic(missing, .missing_argument, .{ .start = 4, .end = 4 });
 
     var ungrouped = try parseAlloc(std.testing.allocator, "\\vec x", .{});
     defer ungrouped.deinit();
-    try expectDiagnostic(ungrouped, .missing_argument, .{ .start = 5, .end = 6 });
+    const parsed = try expectParsed(ungrouped);
+    const tree = parsed.tree();
+    const accent = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .accent => |value| value,
+        else => return error.ExpectedAccent,
+    };
+    try expectData(.identifier, tree.node(accent.body).?);
 }
 
 test "parses paired fences and semantic delimiters" {

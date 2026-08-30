@@ -14,9 +14,9 @@ pub const Profile = enum(u8) {
     core,
 };
 
-/// Macro expansion is intentionally disabled in the initial package contract.
 pub const MacroPolicy = enum(u8) {
     disabled,
+    enabled,
 };
 
 pub const Options = struct {
@@ -36,7 +36,7 @@ test "options default to the safe core profile" {
     try std.testing.expect(options.strict);
     try std.testing.expectEqual(Profile.core, options.profile);
     try std.testing.expectEqual(MacroPolicy.disabled, options.macro_policy);
-    try std.testing.expectEqual(@as(u32, 0), options.limits.max_macro_expansions);
+    try std.testing.expectEqual(@as(u32, 1024), options.limits.max_macro_expansions);
 }
 
 test "display mode and limits are configurable" {

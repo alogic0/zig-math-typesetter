@@ -2,8 +2,9 @@
 
 ## Status
 
-The 0.1 core-profile implementation is complete. It includes bounded parsing,
-the documented 139-entry command registry, backend-neutral normalization, safe
+The core-profile implementation is complete. It includes bounded parsing,
+the documented 140-entry command registry, optional bounded token macros,
+backend-neutral normalization, safe
 Presentation MathML, staged and one-shot public APIs, native and
 freestanding-Wasm checks, downstream viewer integration, and an executable
 compatibility and hostile-input corpus. Publishing and tagging remain explicit
@@ -44,7 +45,7 @@ Callers pass one delimiter-free expression at a time.
 - Complete TeX or LaTeX compatibility.
 - A browser DOM API.
 - Markdown parsing.
-- Persistent or user-defined macros.
+- Source-defined or globally mutable macros.
 - URLs, images, arbitrary HTML, CSS, classes, IDs, or event attributes.
 - Equation numbering and document cross-references.
 - A custom HTML/CSS layout engine.
@@ -85,16 +86,39 @@ var result = try math.renderMathMlAlloc(allocator, source, options);
 defer result.deinit(allocator);
 ```
 
+Implemented optional macro shape:
+
+```zig
+const definitions = [_]math.MacroDefinition{.{
+    .name = "f",
+    .replacement = "#1f(#2)",
+    .argument_count = 2,
+}};
+
+var result = try math.renderMathMlWithMacrosAlloc(
+    allocator,
+    source,
+    &definitions,
+    options,
+);
+defer result.deinit(allocator);
+```
+
+`MacroSession.init` provides an explicitly owned reusable definition set when
+multiple expressions use the same macros.
+
 Both result unions keep source diagnostics distinct from Zig allocation and
 writer errors. These declarations remain pre-1.0 APIs rather than frozen
 compatibility promises.
 
 ### Ownership
 
-`Document` owns a duplicate of the source plus all tree storage. Nodes
-store source offsets rather than borrowed slices. `Document.deinit` releases
-all owned memory. The output variant returned by `renderMathMlAlloc` belongs to
-the caller and is released by `RenderResult.deinit` with the same allocator.
+`Document` owns a duplicate of the source plus all tree storage. Macro-expanded
+documents own both the caller's original source and the internal expanded
+source used by tree spans. `Document.source` always returns the original input.
+`Document.deinit` releases all owned memory. The output variant returned by
+`renderMathMlAlloc` belongs to the caller and is released by
+`RenderResult.deinit` with the same allocator.
 
 The one-shot API may use a borrowed source internally because parse,
 normalization, and rendering complete before it returns, but that implementation
@@ -124,7 +148,7 @@ UTF-8 expression source
 lexer -------- source-spanned tokens
         |
         v
-bounded macro expander (disabled initially)
+bounded macro expander (opt-in caller definitions)
         |
         v
 parser ------- semantic AST
@@ -234,7 +258,7 @@ Design options around profiles without promising all profiles immediately:
 
 - `core`: initial grammar, common symbols, fractions, roots, scripts, and text;
 - `ams`: later matrices, cases, aligned structures, and extended operators;
-- `macros`: later bounded expansion; and
+- caller-provided macros through isolated helpers or an owned session; and
 - `full`: an eventual reviewed union, not an alias for complete LaTeX.
 
 Build configuration may omit unused profiles from size-sensitive Wasm builds.
@@ -250,8 +274,11 @@ values to validate through tests and fuzzing:
 - maximum tokens: 32,768;
 - maximum expression nodes: 16,384;
 - maximum group and expression depth: 64;
-- maximum macro expansions: zero while macros are disabled;
-- maximum expanded tokens: 65,536 once macros exist;
+- maximum macro definitions per session: 256;
+- maximum macro expansions: 1,024;
+- maximum macro recursion depth: 32;
+- maximum expanded tokens: 65,536;
+- maximum expanded bytes: 262,144;
 - bounded numeric dimensions; and
 - bounded rows and columns once arrays exist.
 
@@ -265,10 +292,7 @@ remain disabled by default.
 
 ## Macro expansion design constraints
 
-Do not implement macros in the first vertical slice. Preserve the lexer/parser
-boundary so bounded expansion can be inserted later.
-
-When implemented:
+The implemented token expander sits between lexing and parsing:
 
 - expansion state lives in an explicit `Session`;
 - a session is caller-owned and deinitialized explicitly;
@@ -278,6 +302,12 @@ When implemented:
 - untrusted documents do not share sessions; and
 - built-in commands cannot be redefined unless an explicit compatibility mode
   permits it.
+
+Replacement templates support up to nine positional arguments, brace-group or
+single-token arguments, and `##` for a literal hash. Serialization preserves
+token boundaries, and an origin map translates expansion and parser failures
+back to the caller's original byte spans. Source-level `\def`, `\newcommand`,
+and mutation of a session remain deliberately unsupported.
 
 ## Native and Wasm compatibility
 
@@ -383,9 +413,9 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 139 control-sequence spellings to
+The compile-time registry currently maps 140 control-sequence spellings to
 typed parser actions: 88 spellings for 81 semantic symbols, 29 named operators,
-seven spacing commands, and 15 structured commands. The structured set includes
+seven spacing commands, one no-op, and 15 structured commands. The structured set includes
 `\frac`, `\sqrt`, `\text`, line and point accents, annotations, and paired
 fences. The symbol set
 includes lowercase and uppercase Greek, common variants,
@@ -476,6 +506,14 @@ Exit criteria: AMS-profile additions do not alter core-profile output or pull
 unused features into core-only Wasm builds.
 
 ### Milestone 7: Optional bounded macros
+
+Progress: complete. Caller-provided definitions are compiled into immutable,
+owned sessions. One-shot APIs create isolated sessions; reusable sessions keep
+definitions across expressions while resetting counters. Expansion supports up
+to nine positional token arguments, preserves token boundaries, maps failures
+to original source spans, and enforces independent recursion, expansion, token,
+and byte limits. Built-ins cannot be redefined, and source-level definition
+commands remain unsupported.
 
 - Implement explicit sessions and bounded expansion.
 - Add isolated and persistent-session tests.

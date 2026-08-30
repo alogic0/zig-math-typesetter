@@ -103,6 +103,7 @@ const Context = struct {
                 try writeEscaped(context.writer, command_registry.lookupNamedOperator(operator).text);
                 try context.writer.writeAll("</mi>");
             },
+            .relax => {},
             .identifier => try context.renderSourceLeaf("mi", node.span),
             .number => try context.renderSourceLeaf("mn", node.span),
             .operator, .punctuation => try context.renderSourceLeaf("mo", node.span),

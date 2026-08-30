@@ -90,6 +90,7 @@ pub const Data = union(enum) {
     spacing: Spacing,
     symbol: Symbol,
     named_operator: NamedOperator,
+    relax,
     identifier,
     number,
     operator,

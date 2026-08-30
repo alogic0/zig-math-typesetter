@@ -13,6 +13,11 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   `\ddot`.
 - Twenty-nine upright named operators with display-limit behavior for `\lim`,
   `\limsup`, `\liminf`, `\min`, `\max`, `\sup`, and `\inf`.
+- Generic caller-provided token macros with up to nine positional arguments,
+  reusable owned sessions, isolated one-shot APIs, original-source diagnostics,
+  and independent expansion, recursion, token, and byte limits.
+- `\relax` as a semantic no-op, single-token accent arguments, and ordinary
+  literal parentheses needed by macro-generated function notation.
 
 ## [0.1.0] - 2026-08-30
 

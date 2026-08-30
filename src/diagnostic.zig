@@ -56,6 +56,8 @@ pub const Code = enum(u16) {
     invalid_fence_delimiter = 17,
     unclosed_fence = 18,
     unmatched_right = 19,
+    too_many_expanded_bytes = 20,
+    macro_recursion_too_deep = 21,
 };
 
 /// A compact source failure. Allocator and writer failures remain Zig errors
@@ -90,4 +92,5 @@ test "diagnostic code values remain stable" {
     try std.testing.expectEqual(@as(u16, 15), @backingInt(Code.too_many_matrix_columns));
     try std.testing.expectEqual(@as(u16, 16), @backingInt(Code.duplicate_script));
     try std.testing.expectEqual(@as(u16, 19), @backingInt(Code.unmatched_right));
+    try std.testing.expectEqual(@as(u16, 21), @backingInt(Code.macro_recursion_too_deep));
 }

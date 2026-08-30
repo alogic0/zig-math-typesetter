@@ -151,6 +151,10 @@ const Context = struct {
                 try context.writer.printStringEscaped(operator_info.text);
                 try context.writer.print(" {t})", .{operator_info.limit_behavior});
             },
+            .relax => {
+                try context.indent(depth);
+                try context.writer.print("(relax {}..{})", .{ node.span.start, node.span.end });
+            },
             .identifier => try context.renderLeaf("identifier", node, depth),
             .number => try context.renderLeaf("number", node, depth),
             .operator => try context.renderLeaf("operator", node, depth),

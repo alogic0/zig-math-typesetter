@@ -4,9 +4,10 @@ const std = @import("std");
 const math = @import("math_typesetter");
 
 export fn mathTypesetterVersionLength() usize {
-    var result = math.renderMathMlAlloc(
+    var result = math.renderMathMlWithMacrosAlloc(
         std.heap.wasm_allocator,
-        "\\frac{\\alpha_i}{2}",
+        "\\sq{\\alpha_i}",
+        &.{.{ .name = "sq", .replacement = "#1^2", .argument_count = 1 }},
         .{},
     ) catch return 0;
     defer result.deinit(std.heap.wasm_allocator);

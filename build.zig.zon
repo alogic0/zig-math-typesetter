@@ -13,6 +13,7 @@
         "build.sh",
         "build.zig",
         "build.zig.zon",
+        "conformance_options.zig",
         "docs",
         "src",
         "tests",

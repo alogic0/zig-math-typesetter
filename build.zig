@@ -21,24 +21,6 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run math typesetter tests");
     test_step.dependOn(&run_tests.step);
 
-    var support_file = b.root.openFile(
-        b.graph.io,
-        "docs/SUPPORTED_COMMANDS.md",
-        .{ .mode = .read_only },
-    ) catch @panic("unable to open docs/SUPPORTED_COMMANDS.md");
-    defer support_file.close(b.graph.io);
-    var support_reader = support_file.reader(b.graph.io, &.{});
-    const support_markdown = support_reader.interface.allocRemaining(
-        b.allocator,
-        .limited(1024 * 1024),
-    ) catch @panic("unable to read docs/SUPPORTED_COMMANDS.md");
-    const conformance_options = b.addOptions();
-    conformance_options.addOption([]const u8, "supported_commands", support_markdown);
-    const generated_options = b.addWriteFiles().add(
-        "conformance_options.zig",
-        conformance_options.contents.items,
-    );
-
     const conformance_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/conformance.zig"),
@@ -48,7 +30,9 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "math_typesetter", .module = math_typesetter },
                 .{
                     .name = "conformance_options",
-                    .module = b.createModule(.{ .root_source_file = generated_options }),
+                    .module = b.createModule(.{
+                        .root_source_file = b.path("conformance_options.zig"),
+                    }),
                 },
             },
         }),

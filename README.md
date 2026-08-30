@@ -26,6 +26,9 @@ removes brace wrappers, propagates math styles, and resolves large-operator
 limit placement. The internal MathML backend renders the complete implemented
 syntax as a safe, escaped Presentation MathML subset. Public staged and one-shot
 rendering APIs are available for native and freestanding-Wasm callers.
+Caller-provided token macros are available through isolated one-shot helpers or
+reusable, explicitly owned sessions. Expansion is bounded by independent
+recursion, invocation, token, and byte limits.
 
 ## Documents
 
@@ -59,6 +62,32 @@ Use `math.parse` followed by `math.mathml.render` or
 `math.mathml.renderAlloc` when one owned document must be rendered repeatedly.
 Successful documents and allocating output have explicit `deinit` ownership;
 source diagnostics remain distinct from allocator and writer errors.
+
+## Macros
+
+Macros are data supplied by the caller; they are not hard-coded commands and
+cannot redefine built-ins. Positional arguments accept brace groups or single
+tokens, matching forms such as `\f\hat\xi`.
+
+```zig
+const macros = [_]math.MacroDefinition{.{
+    .name = "f",
+    .replacement = "#1f(#2)",
+    .argument_count = 2,
+}};
+
+var result = try math.renderMathMlWithMacrosAlloc(
+    allocator,
+    "\\f\\hat\\xi",
+    &macros,
+    .{},
+);
+defer result.deinit(allocator);
+```
+
+Use `MacroSession.init` when the same validated definitions should be reused
+across expressions. Sessions own their definitions and must be deinitialized.
+Source commands such as `\def` and `\newcommand` remain unsupported.
 
 ## Compatibility contract
 

@@ -12,9 +12,10 @@ KaTeX compatibility. The package does not recognize `$...$`, `$$...$$`, or any
 other host-language delimiter. It has no browser, Markdown, filesystem,
 network, font, or DOM behavior.
 
-## Deliberately unsupported in 0.1
+## Deliberately unsupported
 
-- user-defined or persistent macros;
+- source-defined macros such as `\def` and `\newcommand`, mutable definitions,
+  and process-global macro state;
 - matrices, arrays, cases, and aligned environments;
 - equation numbering and cross-references;
 - style, size, color, font, and class commands;
@@ -25,6 +26,11 @@ network, font, or DOM behavior.
 Unknown command spellings return `unknown_command`. Syntax that is tokenized but
 outside the current grammar returns a stable typed diagnostic. Invalid and
 over-limit input never returns partial MathML.
+
+Caller-provided token macros are an opt-in extension over the command profile.
+Definitions are validated and copied into an isolated one-shot or reusable
+caller-owned session. Built-ins cannot be redefined, and expansion is bounded
+independently by invocation count, recursion depth, token count, and byte count.
 
 ## Output and host boundary
 
