@@ -1532,6 +1532,24 @@ test "accents accept grouped or single-atom bodies" {
     try expectData(.identifier, tree.node(accent.body).?);
 }
 
+test "wide accents preserve their semantic kinds" {
+    var result = try parseAlloc(std.testing.allocator, "\\widehat{xyz}+\\widetilde x", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    const wide_hat = switch (tree.node(children[0]).?.data) {
+        .accent => |value| value,
+        else => return error.ExpectedAccent,
+    };
+    const wide_tilde = switch (tree.node(children[2]).?.data) {
+        .accent => |value| value,
+        else => return error.ExpectedAccent,
+    };
+    try std.testing.expectEqual(command_registry.Accent.wide_hat, wide_hat.kind);
+    try std.testing.expectEqual(command_registry.Accent.wide_tilde, wide_tilde.kind);
+}
+
 test "math alphabet commands require and scope a brace-group body" {
     var result = try parseAlloc(std.testing.allocator, "\\mathbf{Ax1}y", .{});
     defer result.deinit();

@@ -194,7 +194,7 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 160 exact control-sequence spellings
+The implemented registry contains 162 exact control-sequence spellings
 dispatched through typed parser actions. Ninety-five spellings map to 88
 semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,

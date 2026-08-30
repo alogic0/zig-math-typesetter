@@ -18,6 +18,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   standalone symbols and `\left`/`\right` fences.
 - Safe flat `\operatorname{name}` support for custom upright side-script
   operators.
+- Semantic `\widehat` and `\widetilde` accents with fixed MathML stretching
+  hints.
 
 ## [0.4.0] - 2026-08-30
 

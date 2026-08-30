@@ -412,6 +412,8 @@ fn expectAllowedTag(tag: []const u8) !void {
     if (std.mem.eql(u8, tag, "mfrac displaystyle=\"true\"") or
         std.mem.eql(u8, tag, "mfrac displaystyle=\"false\"") or
         std.mem.eql(u8, tag, "mfrac linethickness=\"0\"")) return;
+    if (std.mem.eql(u8, tag, "mover accent=\"true\"") or
+        std.mem.eql(u8, tag, "mo stretchy=\"true\"")) return;
 
     const prefix = "mspace width=\"";
     if (std.mem.startsWith(u8, tag, prefix) and std.mem.endsWith(u8, tag, "\"/")) {

@@ -20,7 +20,8 @@ renderer-selected `width` on `mspace`, drawn from `-0.1667em`, `0.1667em`,
 `0.2222em`, `0.2778em`, `0.3333em`, `1em`, or `2em`, and
 `columnalign="right|left"` on `mtd` within `aligned`. Other fixed descendant
 attributes are `mathvariant="normal"` on `mi`, `displaystyle="true|false"` on
-`mfrac`, and `linethickness="0"` on binomial `mfrac` elements.
+`mfrac`, `linethickness="0"` on binomial `mfrac` elements,
+`accent="true"` on wide-accent `mover`, and `stretchy="true"` on their `mo`.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -265,6 +266,13 @@ These commands accept either one brace-group body or one ungrouped primary atom
 and create a semantic accent node with a compiled accent kind. They render with
 `^`, `→`, `¯`, `~`, `˙`, and `¨` respectively. Accents may nest and may take
 scripts. A missing body returns `missing_argument` at end of input.
+
+### `\widehat{body}` and `\widetilde{body}`
+
+Wide accents accept the same grouped or single-primary grammar as the narrow
+accent commands, but carry a distinct semantic kind. They emit fixed
+`accent="true"` and `stretchy="true"` hints so MathML layout can stretch the
+compiled `^` or `~` character over a multi-atom body.
 
 ### `\overset{annotation}{base}` and `\underset{annotation}{base}`
 

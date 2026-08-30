@@ -65,10 +65,11 @@ const Context = struct {
                 try context.writer.writeAll("</mi>");
             },
             .accent => |accent| {
-                try context.writer.writeAll("<mover>");
+                const info = command_registry.lookupAccent(accent.kind);
+                try context.writer.writeAll(if (info.wide) "<mover accent=\"true\">" else "<mover>");
                 try context.renderNode(accent.body);
-                try context.writer.writeAll("<mo>");
-                try context.renderScalar(command_registry.lookupAccent(accent.kind).scalar);
+                try context.writer.writeAll(if (info.wide) "<mo stretchy=\"true\">" else "<mo>");
+                try context.renderScalar(info.scalar);
                 try context.writer.writeAll("</mo></mover>");
             },
             .math_alphabet => |alphabet| {
@@ -546,6 +547,33 @@ test "renders fences accents annotations and spacing" {
             "</mrow><mo>]</mo></mrow></mrow></math>",
         output,
     );
+}
+
+test "renders wide accents with fixed stretching hints" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\widehat{xyz}+\\widetilde{ab}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mover accent=\"true\"><mrow><mi>x</mi><mi>y</mi><mi>z</mi></mrow>" ++
+            "<mo stretchy=\"true\">^</mo></mover>",
+    ) != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mover accent=\"true\"><mrow><mi>a</mi><mi>b</mi></mrow>" ++
+            "<mo stretchy=\"true\">~</mo></mover>",
+    ) != null);
 }
 
 test "renders the expanded compiled fence repertoire" {

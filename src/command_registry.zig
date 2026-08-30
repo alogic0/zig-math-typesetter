@@ -118,6 +118,8 @@ pub const Accent = enum {
     tilde,
     dot,
     double_dot,
+    wide_hat,
+    wide_tilde,
 };
 
 /// A scoped mathematical alphabet selection. Rendering backends decide how to
@@ -141,6 +143,7 @@ pub const FractionKind = enum {
 
 pub const AccentInfo = struct {
     scalar: u21,
+    wide: bool = false,
 };
 
 pub const NamedOperator = enum {
@@ -337,6 +340,8 @@ pub const accent_infos = [_]AccentInfo{
     .{ .scalar = '~' },
     .{ .scalar = '˙' },
     .{ .scalar = '¨' },
+    .{ .scalar = '^', .wide = true },
+    .{ .scalar = '~', .wide = true },
 };
 
 pub const named_operator_infos = [_]NamedOperatorInfo{
@@ -520,6 +525,8 @@ pub const entries = [_]Entry{
     .{ .name = "tilde", .action = .{ .accent = .tilde } },
     .{ .name = "dot", .action = .{ .accent = .dot } },
     .{ .name = "ddot", .action = .{ .accent = .double_dot } },
+    .{ .name = "widehat", .action = .{ .accent = .wide_hat } },
+    .{ .name = "widetilde", .action = .{ .accent = .wide_tilde } },
     .{ .name = "overset", .action = .overset },
     .{ .name = "underset", .action = .underset },
     .{ .name = "left", .action = .left_fence },
@@ -651,7 +658,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 160), entries.len);
+    try std.testing.expectEqual(@as(usize, 162), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);
