@@ -15,9 +15,10 @@ uses this scalar rather than copying command spellings into output.
 The public renderer emits only `math`, `mrow`, `mi`, `mn`, `mo`, `mtext`,
 `mspace`, `mfrac`, `msqrt`, `mroot`, `msub`, `msup`, `msubsup`, `munder`,
 `mover`, `munderover`, `mtable`, `mtr`, and `mtd`. Root attributes are fixed to
-`class="zig-math"` and `display="inline|block"`. The only descendant attribute is a renderer-selected
-`width` on `mspace`, drawn from `-0.1667em`, `0.1667em`, `0.2222em`, `0.2778em`,
-`0.3333em`, `1em`, or `2em`.
+`class="zig-math"` and `display="inline|block"`. Descendant attributes are a
+renderer-selected `width` on `mspace`, drawn from `-0.1667em`, `0.1667em`,
+`0.2222em`, `0.2778em`, `0.3333em`, `1em`, or `2em`, and
+`columnalign="right|left"` on `mtd` within `aligned`.
 
 All source-derived text is escaped for `&`, `<`, `>`, double quotes, and single
 quotes. Element names, attribute names, symbol scalars, fence characters, and
@@ -264,9 +265,13 @@ brace followed by the table, with no closing delimiter. It is intended for
 piecewise definitions such as
 `\begin{cases}x & x > 0 \\ -x & x \le 0\end{cases}`.
 
+`aligned` also uses the bounded table grammar. Its cells alternate fixed
+`columnalign="right"` and `columnalign="left"` values so relation markers can
+form aligned pairs without admitting source-controlled attributes.
+
 ## Deferred commands
 
-Wide and extensible accents, aligned structures, source-defined macros such as `\def` and
+Wide and extensible accents, source-defined macros such as `\def` and
 `\newcommand`, and macro mutation commands remain unsupported. They return
 `unknown_command` until their registry entries and parser behavior are
 implemented and documented.

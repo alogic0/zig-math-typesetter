@@ -794,6 +794,7 @@ fn tableKindForEnvironment(name: []const u8) ?ast.TableKind {
     if (std.mem.eql(u8, name, "vmatrix")) return .determinant;
     if (std.mem.eql(u8, name, "Vmatrix")) return .double_determinant;
     if (std.mem.eql(u8, name, "cases")) return .cases;
+    if (std.mem.eql(u8, name, "aligned")) return .aligned;
     return null;
 }
 

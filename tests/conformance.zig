@@ -275,6 +275,9 @@ fn expectAllowedTag(tag: []const u8) !void {
             std.mem.eql(u8, tag[1..], name)) return;
     }
 
+    if (std.mem.eql(u8, tag, "mtd columnalign=\"right\"") or
+        std.mem.eql(u8, tag, "mtd columnalign=\"left\"")) return;
+
     const prefix = "mspace width=\"";
     if (std.mem.startsWith(u8, tag, prefix) and std.mem.endsWith(u8, tag, "\"/")) {
         const width = tag[prefix.len .. tag.len - 2];

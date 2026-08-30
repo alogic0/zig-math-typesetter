@@ -85,7 +85,7 @@ const Context = struct {
                 try context.writer.writeAll("</mrow>");
             },
             .table => |table| try context.renderTable(table),
-            .table_row => |row| try context.renderTableRow(row),
+            .table_row => |row| try context.renderTableRow(row, false),
             .spacing => |spacing| try context.writer.print(
                 "<mspace width=\"{s}\"/>",
                 .{spacingWidth(spacing)},
@@ -145,7 +145,7 @@ const Context = struct {
             .determinant => .{ .left = "|", .right = "|" },
             .double_determinant => .{ .left = "‖", .right = "‖" },
             .cases => .{ .left = "{", .right = null },
-            .aligned => unreachable,
+            .aligned => .{ .left = null, .right = null },
         };
         const fenced = delimiters.left != null or delimiters.right != null;
         if (fenced) try context.writer.writeAll("<mrow>");
@@ -156,7 +156,14 @@ const Context = struct {
         }
         try context.writer.writeAll("<mtable>");
         for (context.document.children(table.rows) orelse unreachable) |row| {
-            try context.renderNode(row);
+            const row_node = context.document.node(row) orelse unreachable;
+            try context.renderTableRow(
+                switch (row_node.data) {
+                    .table_row => |value| value,
+                    else => unreachable,
+                },
+                table.kind == .aligned,
+            );
         }
         try context.writer.writeAll("</mtable>");
         if (delimiters.right) |right| {
@@ -167,10 +174,21 @@ const Context = struct {
         if (fenced) try context.writer.writeAll("</mrow>");
     }
 
-    fn renderTableRow(context: Context, row: normalize.TableRow) Writer.Error!void {
+    fn renderTableRow(
+        context: Context,
+        row: normalize.TableRow,
+        aligned: bool,
+    ) Writer.Error!void {
         try context.writer.writeAll("<mtr>");
-        for (context.document.children(row.cells) orelse unreachable) |cell| {
-            try context.writer.writeAll("<mtd>");
+        for (context.document.children(row.cells) orelse unreachable, 0..) |cell, column| {
+            if (aligned) {
+                try context.writer.print(
+                    "<mtd columnalign=\"{s}\">",
+                    .{if (column % 2 == 0) "right" else "left"},
+                );
+            } else {
+                try context.writer.writeAll("<mtd>");
+            }
             try context.renderNode(cell);
             try context.writer.writeAll("</mtd>");
         }
@@ -469,6 +487,33 @@ test "renders AMS cases with only a compiled opening brace" {
     try std.testing.expect(std.mem.indexOf(u8, output, "</mtable><mo>") == null);
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "<mtr>"));
     try std.testing.expectEqual(@as(usize, 4), std.mem.count(u8, output, "<mtd>"));
+}
+
+test "renders AMS aligned cells with fixed alternating alignment" {
+    const source = "\\begin{aligned}x&=1\\\\long&=2\\end{aligned}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "<mtr>"));
+    try std.testing.expectEqual(
+        @as(usize, 2),
+        std.mem.count(u8, output, "<mtd columnalign=\"right\">"),
+    );
+    try std.testing.expectEqual(
+        @as(usize, 2),
+        std.mem.count(u8, output, "<mtd columnalign=\"left\">"),
+    );
 }
 
 test "propagates writer failure" {
