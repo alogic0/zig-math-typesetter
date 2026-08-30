@@ -711,6 +711,24 @@ test "renders the extended relation set" {
     }
 }
 
+test "renders vertical diagonal and hooked arrows" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\uparrow\\downarrow\\updownarrow\\Uparrow\\Downarrow\\Updownarrow" ++
+            "\\nearrow\\searrow\\swarrow\\nwarrow\\hookleftarrow\\hookrightarrow",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+    for ([_][]const u8{ "↑", "↓", "↕", "⇑", "⇓", "⇕", "↗", "↘", "↙", "↖", "↩", "↪" }) |symbol| {
+        try std.testing.expect(std.mem.indexOf(u8, output, symbol) != null);
+    }
+}
+
 test "renders an AMS matrix through table elements" {
     const source = "\\begin{matrix}a&b\\\\c&\\frac{d}{e}\\end{matrix}";
     var parse_result = try parser.parseAllocWithProfile(

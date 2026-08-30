@@ -160,6 +160,18 @@ spacing widths are selected exclusively by compiled renderer code.
 | `\bigwedge` | ⋀ | operator | large operator |
 | `\bigoplus` | ⨁ | operator | large operator |
 | `\bigotimes` | ⨂ | operator | large operator |
+| `\uparrow` | ↑ | operator | relation |
+| `\downarrow` | ↓ | operator | relation |
+| `\updownarrow` | ↕ | operator | relation |
+| `\Uparrow` | ⇑ | operator | relation |
+| `\Downarrow` | ⇓ | operator | relation |
+| `\Updownarrow` | ⇕ | operator | relation |
+| `\nearrow` | ↗ | operator | relation |
+| `\searrow` | ↘ | operator | relation |
+| `\swarrow` | ↙ | operator | relation |
+| `\nwarrow` | ↖ | operator | relation |
+| `\hookleftarrow` | ↩ | operator | relation |
+| `\hookrightarrow` | ↪ | operator | relation |
 
 The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
 `rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair

@@ -27,6 +27,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - Twelve ordering, congruence, divisibility, parallel, and perpendicular
   relation commands.
 - Multiple and contour integrals plus six display-limit big operators.
+- Vertical, diagonal, and hooked arrow commands.
 
 ## [0.4.0] - 2026-08-30
 

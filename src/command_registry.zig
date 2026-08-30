@@ -123,6 +123,18 @@ pub const Symbol = enum {
     big_logical_and,
     big_circled_plus,
     big_circled_times,
+    up_arrow,
+    down_arrow,
+    up_down_arrow,
+    double_up_arrow,
+    double_down_arrow,
+    double_up_down_arrow,
+    north_east_arrow,
+    south_east_arrow,
+    south_west_arrow,
+    north_west_arrow,
+    hook_left_arrow,
+    hook_right_arrow,
 };
 
 pub const Role = enum {
@@ -401,6 +413,18 @@ pub const symbol_infos = [_]SymbolInfo{
     largeOperatorInfo('⋀', .display_limits),
     largeOperatorInfo('⨁', .display_limits),
     largeOperatorInfo('⨂', .display_limits),
+    symbolInfo('↑', .operator, .relation),
+    symbolInfo('↓', .operator, .relation),
+    symbolInfo('↕', .operator, .relation),
+    symbolInfo('⇑', .operator, .relation),
+    symbolInfo('⇓', .operator, .relation),
+    symbolInfo('⇕', .operator, .relation),
+    symbolInfo('↗', .operator, .relation),
+    symbolInfo('↘', .operator, .relation),
+    symbolInfo('↙', .operator, .relation),
+    symbolInfo('↖', .operator, .relation),
+    symbolInfo('↩', .operator, .relation),
+    symbolInfo('↪', .operator, .relation),
 };
 
 pub const accent_infos = [_]AccentInfo{
@@ -578,6 +602,18 @@ pub const entries = [_]Entry{
     symbolCommand("bigwedge", .big_logical_and),
     symbolCommand("bigoplus", .big_circled_plus),
     symbolCommand("bigotimes", .big_circled_times),
+    symbolCommand("uparrow", .up_arrow),
+    symbolCommand("downarrow", .down_arrow),
+    symbolCommand("updownarrow", .up_down_arrow),
+    symbolCommand("Uparrow", .double_up_arrow),
+    symbolCommand("Downarrow", .double_down_arrow),
+    symbolCommand("Updownarrow", .double_up_down_arrow),
+    symbolCommand("nearrow", .north_east_arrow),
+    symbolCommand("searrow", .south_east_arrow),
+    symbolCommand("swarrow", .south_west_arrow),
+    symbolCommand("nwarrow", .north_west_arrow),
+    symbolCommand("hookleftarrow", .hook_left_arrow),
+    symbolCommand("hookrightarrow", .hook_right_arrow),
     namedOperatorCommand("sin", .sin),
     namedOperatorCommand("cos", .cos),
     namedOperatorCommand("tan", .tan),
@@ -766,7 +802,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 200), entries.len);
+    try std.testing.expectEqual(@as(usize, 212), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);
