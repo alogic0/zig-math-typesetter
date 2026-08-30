@@ -1,8 +1,8 @@
 //! Public package root for the Zig math typesetter.
 //!
 //! The current public contract contains only plain configuration and diagnostic
-//! types. The internal lexical document owns its source and token storage until
-//! the parser establishes the complete public `Document` contract.
+//! types. The internal parsed document owns its source, token, and semantic-tree
+//! storage until the parser establishes the complete public `Document` contract.
 
 const std = @import("std");
 
@@ -22,8 +22,8 @@ pub const Profile = options.Profile;
 pub const MacroPolicy = options.MacroPolicy;
 pub const Options = options.Options;
 
-test "public contract and internal document load" {
+test "public contract and internal parser load" {
     std.testing.refAllDecls(@This());
-    std.testing.refAllDecls(@import("document.zig"));
+    std.testing.refAllDecls(@import("parser.zig"));
     try std.testing.expectEqualStrings("0.0.0", version);
 }

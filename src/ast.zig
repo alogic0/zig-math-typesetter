@@ -1,1 +1,107 @@
 //! Owned semantic expression tree.
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Span = @import("diagnostic.zig").Span;
+
+pub const NodeIndex = u32;
+
+pub const ChildRange = struct {
+    start: u32,
+    len: u32,
+
+    pub fn slice(range: ChildRange, child_items: []const NodeIndex) ?[]const NodeIndex {
+        const start: usize = @intCast(range.start);
+        const len: usize = @intCast(range.len);
+        if (start > child_items.len) return null;
+        if (len > child_items.len - start) return null;
+        return child_items[start .. start + len];
+    }
+};
+
+pub const Data = union(enum) {
+    row: ChildRange,
+    group: NodeIndex,
+    identifier,
+    number,
+    operator,
+    punctuation,
+};
+
+pub const Node = struct {
+    span: Span,
+    data: Data,
+};
+
+/// Owns node and child-index storage. Node spans index source owned by the
+/// parsed document that contains this tree.
+pub const Tree = struct {
+    allocator: Allocator,
+    node_items: []Node,
+    child_items: []NodeIndex,
+    root_index: NodeIndex,
+
+    pub fn initOwned(
+        allocator: Allocator,
+        nodes: []Node,
+        child_indices: []NodeIndex,
+        root_node: NodeIndex,
+    ) Tree {
+        return .{
+            .allocator = allocator,
+            .node_items = nodes,
+            .child_items = child_indices,
+            .root_index = root_node,
+        };
+    }
+
+    pub fn deinit(tree: *Tree) void {
+        tree.allocator.free(tree.child_items);
+        tree.allocator.free(tree.node_items);
+        tree.* = undefined;
+    }
+
+    pub fn root(tree: Tree) NodeIndex {
+        return tree.root_index;
+    }
+
+    pub fn nodeCount(tree: Tree) usize {
+        return tree.node_items.len;
+    }
+
+    pub fn node(tree: Tree, index: NodeIndex) ?*const Node {
+        const item_index: usize = @intCast(index);
+        if (item_index >= tree.node_items.len) return null;
+        return &tree.node_items[item_index];
+    }
+
+    pub fn children(tree: Tree, range: ChildRange) ?[]const NodeIndex {
+        return range.slice(tree.child_items);
+    }
+
+    pub fn rowChildren(tree: Tree, index: NodeIndex) ?[]const NodeIndex {
+        const item = tree.node(index) orelse return null;
+        return switch (item.data) {
+            .row => |range| tree.children(range),
+            else => null,
+        };
+    }
+};
+
+test "child ranges reject invalid storage bounds" {
+    const children = [_]NodeIndex{ 2, 4, 6 };
+
+    try std.testing.expectEqualSlices(
+        NodeIndex,
+        &.{ 4, 6 },
+        (ChildRange{ .start = 1, .len = 2 }).slice(&children).?,
+    );
+    try std.testing.expectEqual(
+        @as(?[]const NodeIndex, null),
+        (ChildRange{ .start = 4, .len = 0 }).slice(&children),
+    );
+    try std.testing.expectEqual(
+        @as(?[]const NodeIndex, null),
+        (ChildRange{ .start = 2, .len = 2 }).slice(&children),
+    );
+}

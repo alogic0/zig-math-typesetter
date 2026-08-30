@@ -167,6 +167,18 @@ diagnostics without emitting output markup.
 
 Parsing must complete successfully before an output backend writes anything.
 
+The implemented first parser increment accepts rows, nested brace groups,
+ASCII and Unicode identifiers, decimal numbers, operators, and punctuation.
+Whitespace and comments remain in the owned source but do not become semantic
+nodes. Commands currently produce `unknown_command`; scripts and other deferred
+syntax produce `unexpected_token` until their dedicated increments land.
+
+`ParsedDocument` keeps the lexical document and semantic tree under one
+lifetime. Structural failures discard all partially built storage and return a
+non-owning diagnostic. Node and nesting limits are checked at the point each
+resource would be created, and allocation-failure testing covers the complete
+lex-copy-parse path.
+
 ### `src/ast.zig`
 
 Defines the owned semantic expression tree. The document owns its source and
@@ -176,6 +188,11 @@ Nodes should represent mathematical meaning rather than MathML tags. Expected
 families include rows, identifiers, numbers, operators, text, fractions,
 radicals, scripts, under/over constructions, fences, style changes, spacing,
 and arrays.
+
+The implemented tree uses stable `u32` node indices and a flattened child-index
+array. Rows refer to checked ranges in that array, groups refer to a body node,
+and leaf nodes carry only their semantic kind and source span. The tree owns no
+source slices and exposes checked node and row-child lookup helpers.
 
 ## Normalization
 

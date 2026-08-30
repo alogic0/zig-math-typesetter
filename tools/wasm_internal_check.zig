@@ -1,13 +1,13 @@
-//! Build-only adapter proving that owned document creation compiles freestanding.
+//! Build-only adapter proving that owned parsing compiles freestanding.
 
 const std = @import("std");
-const document = @import("math_typesetter_internal");
+const parser = @import("math_typesetter_internal");
 
-export fn mathTypesetterDocumentTokenCount() u32 {
-    var result = document.create(std.heap.wasm_allocator, "x_1", .{}) catch return 0;
+export fn mathTypesetterParsedNodeCount() u32 {
+    var result = parser.parseAlloc(std.heap.wasm_allocator, "a{b+1}", .{}) catch return 0;
     defer result.deinit();
     return switch (result) {
-        .document => |value| @intCast(value.tokenCount()),
+        .document => |value| @intCast(value.tree().nodeCount()),
         .diagnostic => 0,
     };
 }
