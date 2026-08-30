@@ -366,10 +366,10 @@ const Normalizer = struct {
         style: Style,
     ) Allocator.Error!NodeIndex {
         const parsed_rows = normalizer.parsed_tree.children(parsed_table.rows).?;
-        const content_style: Style = if (parsed_table.kind == .substack)
-            .script
-        else
-            tableCellStyle(style);
+        const content_style: Style = switch (parsed_table.kind) {
+            .substack, .small_matrix => .script,
+            else => tableCellStyle(style),
+        };
         var rows: ArrayList(NodeIndex) = .empty;
         defer rows.deinit(normalizer.allocator);
         for (parsed_rows) |row| {

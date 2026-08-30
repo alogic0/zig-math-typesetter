@@ -4,7 +4,7 @@
 
 Version 0.4.0 extends the default `core` profile with the documented scoped
 mathematical alphabets. The optional cumulative `ams` profile additionally enables the documented matrix,
-cases, and aligned environments. The complete, case-sensitive surface is
+cases, aligned, and `smallmatrix` environments. The complete, case-sensitive surface is
 [Supported commands](SUPPORTED_COMMANDS.md). A construct is supported only when
 the registry, parser semantics, normalization, MathML output, diagnostics,
 executable conformance corpus, and documentation agree.

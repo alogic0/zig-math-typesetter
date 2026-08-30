@@ -77,6 +77,7 @@ test "reviewed AMS table corpus is profile gated and structurally safe" {
         .{ .source = "\\begin{Vmatrix}a&b\\end{Vmatrix}", .fragment = "<mo>‖</mo>" },
         .{ .source = "\\begin{cases}x&x>0\\\\-x&x\\le0\\end{cases}", .fragment = "</mtable></mrow>" },
         .{ .source = "\\begin{aligned}x&=1\\\\y&=2\\end{aligned}", .fragment = "columnalign=\"right\"" },
+        .{ .source = "\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}", .fragment = "<mtable>" },
     };
 
     for (cases) |case| {

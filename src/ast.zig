@@ -104,6 +104,7 @@ pub const TableKind = enum {
     cases,
     aligned,
     substack,
+    small_matrix,
 };
 
 pub const Table = struct {

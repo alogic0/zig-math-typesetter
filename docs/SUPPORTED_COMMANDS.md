@@ -444,6 +444,10 @@ piecewise definitions such as
 `columnalign="right"` and `columnalign="left"` values so relation markers can
 form aligned pairs without admitting source-controlled attributes.
 
+`smallmatrix` uses the bounded table grammar without compiled delimiters and
+normalizes every cell in script style. Delimiters can be added explicitly with
+`\left` and `\right` when needed.
+
 ## Deferred commands
 
 Wide and extensible accents, definition commands such as `\def` and

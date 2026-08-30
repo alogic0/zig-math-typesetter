@@ -931,6 +931,7 @@ fn tableKindForEnvironment(name: []const u8) ?ast.TableKind {
     if (std.mem.eql(u8, name, "Vmatrix")) return .double_determinant;
     if (std.mem.eql(u8, name, "cases")) return .cases;
     if (std.mem.eql(u8, name, "aligned")) return .aligned;
+    if (std.mem.eql(u8, name, "smallmatrix")) return .small_matrix;
     return null;
 }
 
@@ -2156,6 +2157,27 @@ test "AMS profile parses bounded matrix rows and cells" {
     const second_cell_children = tree.rowChildren(second_cell).?;
     try std.testing.expectEqual(@as(usize, 1), second_cell_children.len);
     try expectData(.fraction, tree.node(second_cell_children[0]).?);
+}
+
+test "AMS profile parses smallmatrix as a compact undecorated table" {
+    var result = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}",
+        .{},
+        .ams,
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const table = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .table => |value| value,
+        else => return error.ExpectedTable,
+    };
+    try std.testing.expectEqual(ast.TableKind.small_matrix, table.kind);
+    const rows = tree.children(table.rows).?;
+    try std.testing.expectEqual(@as(usize, 2), rows.len);
+    try std.testing.expectEqual(@as(usize, 2), tree.tableCells(rows[0]).?.len);
+    try std.testing.expectEqual(@as(usize, 2), tree.tableCells(rows[1]).?.len);
 }
 
 test "matrix syntax is profile gated and reports environment failures" {

@@ -198,6 +198,7 @@ const Context = struct {
             .cases => .{ .left = "{", .right = null },
             .aligned => .{ .left = null, .right = null },
             .substack => .{ .left = null, .right = null },
+            .small_matrix => .{ .left = null, .right = null },
         };
         const fenced = delimiters.left != null or delimiters.right != null;
         if (fenced) try context.writer.writeAll("<mrow>");
@@ -872,6 +873,31 @@ test "renders an AMS matrix through table elements" {
             "<mtr><mtd><mrow><mi>a</mi></mrow></mtd><mtd><mrow><mi>b</mi></mrow></mtd></mtr>" ++
             "<mtr><mtd><mrow><mi>c</mi></mrow></mtd><mtd><mrow><mfrac>" ++
             "<mrow><mi>d</mi></mrow><mrow><mi>e</mi></mrow></mfrac></mrow></mtd></mtr>" ++
+            "</mtable></mrow></math>",
+        output,
+    );
+}
+
+test "renders smallmatrix without compiled delimiters" {
+    const source = "\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow><mtable>" ++
+            "<mtr><mtd><mrow><mi>a</mi></mrow></mtd><mtd><mrow><mi>b</mi></mrow></mtd></mtr>" ++
+            "<mtr><mtd><mrow><mi>c</mi></mrow></mtd><mtd><mrow><mi>d</mi></mrow></mtd></mtr>" ++
             "</mtable></mrow></math>",
         output,
     );
