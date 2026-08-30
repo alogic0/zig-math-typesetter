@@ -20,6 +20,7 @@ const NodeIndex = ast.NodeIndex;
 const Span = diagnostic.Span;
 const Symbol = command_registry.Symbol;
 const Token = token.Token;
+const TokenKind = token.Kind;
 
 pub const ParsedDocument = struct {
     lexical: LexicalDocument,
@@ -61,6 +62,11 @@ const TreeResult = union(enum) {
 
 const ParseFailure = error{ParseFailure};
 const ParseError = Allocator.Error || ParseFailure;
+
+const Delimiter = struct {
+    closing_kind: TokenKind,
+    opening_span: Span,
+};
 
 const Parser = struct {
     allocator: Allocator,
@@ -105,7 +111,7 @@ const Parser = struct {
         parser: *Parser,
         depth: u16,
         start: u32,
-        opening_group: ?Span,
+        delimiter: ?Delimiter,
     ) ParseError!NodeIndex {
         var children: ArrayList(NodeIndex) = .empty;
         defer children.deinit(parser.allocator);
@@ -114,13 +120,16 @@ const Parser = struct {
             const current_token = parser.current();
             switch (current_token.kind) {
                 .end_of_input => {
-                    if (opening_group) |opening| {
-                        return parser.fail(.unclosed_group, opening);
+                    if (delimiter) |value| {
+                        return parser.fail(.unclosed_group, value.opening_span);
                     }
                     return parser.finishRow(&children, .{ .start = start, .end = current_token.span.start });
                 },
-                .close_group => {
-                    if (opening_group == null) {
+                .close_group, .close_optional => {
+                    const expected = delimiter orelse {
+                        return parser.fail(.unexpected_token, current_token.span);
+                    };
+                    if (current_token.kind != expected.closing_kind) {
                         return parser.fail(.unexpected_token, current_token.span);
                     }
                     return parser.finishRow(&children, .{ .start = start, .end = current_token.span.start });
@@ -167,6 +176,7 @@ const Parser = struct {
                 });
             },
             .fraction => parser.parseFraction(command_token, depth),
+            .square_root => parser.parseRoot(command_token, depth),
         };
     }
 
@@ -193,6 +203,44 @@ const Parser = struct {
             return parser.fail(.missing_argument, argument.span);
         }
         return parser.parseGroup(depth);
+    }
+
+    fn parseRoot(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        parser.cursor += 1;
+        parser.skipIgnored();
+        const index = if (parser.current().kind == .open_optional)
+            try parser.parseOptionalArgument(depth)
+        else
+            null;
+        const radicand = try parser.parseRequiredGroup(depth);
+        return parser.addNode(.{
+            .span = .{
+                .start = command_token.span.start,
+                .end = parser.nodeSpan(radicand).end,
+            },
+            .data = .{ .root = .{
+                .radicand = radicand,
+                .index = index,
+            } },
+        });
+    }
+
+    fn parseOptionalArgument(parser: *Parser, depth: u16) ParseError!NodeIndex {
+        const opening = parser.current();
+        std.debug.assert(opening.kind == .open_optional);
+        if (depth >= parser.limits.max_nesting_depth) {
+            return parser.fail(.nesting_too_deep, opening.span);
+        }
+        parser.cursor += 1;
+
+        const body = try parser.parseRow(depth + 1, opening.span.end, .{
+            .closing_kind = .close_optional,
+            .opening_span = opening.span,
+        });
+        const closing = parser.current();
+        std.debug.assert(closing.kind == .close_optional);
+        parser.cursor += 1;
+        return body;
     }
 
     fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
@@ -267,7 +315,10 @@ const Parser = struct {
         }
         parser.cursor += 1;
 
-        const body = try parser.parseRow(depth + 1, opening.span.end, opening.span);
+        const body = try parser.parseRow(depth + 1, opening.span.end, .{
+            .closing_kind = .close_group,
+            .opening_span = opening.span,
+        });
         const closing = parser.current();
         std.debug.assert(closing.kind == .close_group);
         parser.cursor += 1;
@@ -593,6 +644,111 @@ test "fractions require two brace-group arguments" {
     try expectDiagnostic(ungrouped_denominator, .missing_argument, .{ .start = 8, .end = 9 });
 }
 
+test "parses square and indexed roots semantically" {
+    var square_result = try parseAlloc(std.testing.allocator, "\\sqrt{x+1}", .{});
+    defer square_result.deinit();
+    const square = try expectParsed(square_result);
+    const square_tree = square.tree();
+    const square_node = square_tree.node(square_tree.rowChildren(square_tree.root()).?[0]).?;
+    const square_root = switch (square_node.data) {
+        .root => |value| value,
+        else => return error.ExpectedRoot,
+    };
+    try std.testing.expectEqual(@as(?NodeIndex, null), square_root.index);
+    const square_body = try expectGroupBody(square_tree, square_root.radicand);
+    try std.testing.expectEqual(@as(usize, 3), square_tree.rowChildren(square_body).?.len);
+    try std.testing.expectEqual(Span{ .start = 0, .end = 10 }, square_node.span);
+
+    const indexed_source = "\\sqrt[3]{x}";
+    var indexed_result = try parseAlloc(std.testing.allocator, indexed_source, .{});
+    defer indexed_result.deinit();
+    const indexed = try expectParsed(indexed_result);
+    const indexed_tree = indexed.tree();
+    const indexed_node = indexed_tree.node(indexed_tree.rowChildren(indexed_tree.root()).?[0]).?;
+    const indexed_root = switch (indexed_node.data) {
+        .root => |value| value,
+        else => return error.ExpectedRoot,
+    };
+    const index = indexed_root.index orelse return error.ExpectedRootIndex;
+    const index_children = indexed_tree.rowChildren(index).?;
+    try std.testing.expectEqual(@as(usize, 1), index_children.len);
+    try expectData(.number, indexed_tree.node(index_children[0]).?);
+    try expectData(.group, indexed_tree.node(indexed_root.radicand).?);
+    try std.testing.expectEqual(Span{ .start = 0, .end = indexed_source.len }, indexed_node.span);
+}
+
+test "parses nested and scripted roots" {
+    var nested_result = try parseAlloc(std.testing.allocator, "\\sqrt{\\sqrt[3]{x}}", .{});
+    defer nested_result.deinit();
+    const nested = try expectParsed(nested_result);
+    const nested_tree = nested.tree();
+    const outer_node = nested_tree.node(nested_tree.rowChildren(nested_tree.root()).?[0]).?;
+    const outer = switch (outer_node.data) {
+        .root => |value| value,
+        else => return error.ExpectedRoot,
+    };
+    const radicand_body = try expectGroupBody(nested_tree, outer.radicand);
+    const radicand_children = nested_tree.rowChildren(radicand_body).?;
+    try std.testing.expectEqual(@as(usize, 1), radicand_children.len);
+    try expectData(.root, nested_tree.node(radicand_children[0]).?);
+
+    var scripted_result = try parseAlloc(std.testing.allocator, "\\sqrt{x}_i^2", .{});
+    defer scripted_result.deinit();
+    const scripted = try expectParsed(scripted_result);
+    const scripted_tree = scripted.tree();
+    const scripted_node = scripted_tree.node(scripted_tree.rowChildren(scripted_tree.root()).?[0]).?;
+    const scripts = switch (scripted_node.data) {
+        .subsup => |value| value,
+        else => return error.ExpectedCombinedScripts,
+    };
+    try expectData(.root, scripted_tree.node(scripts.base).?);
+    try expectData(.identifier, scripted_tree.node(scripts.subscript).?);
+    try expectData(.number, scripted_tree.node(scripts.superscript).?);
+}
+
+test "roots accept ignored input and empty arguments" {
+    const source = "\\sqrt % index\n [ ] % radicand\n { }";
+    var result = try parseAlloc(std.testing.allocator, source, .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const root_node = tree.node(tree.rowChildren(tree.root()).?[0]).?;
+    const root = switch (root_node.data) {
+        .root => |value| value,
+        else => return error.ExpectedRoot,
+    };
+    try std.testing.expectEqual(@as(usize, 0), tree.rowChildren(root.index.?).?.len);
+    const radicand_body = try expectGroupBody(tree, root.radicand);
+    try std.testing.expectEqual(@as(usize, 0), tree.rowChildren(radicand_body).?.len);
+    try std.testing.expectEqual(Span{ .start = 0, .end = source.len }, root_node.span);
+}
+
+test "roots require a closed optional index and brace-group radicand" {
+    var missing_radicand = try parseAlloc(std.testing.allocator, "\\sqrt", .{});
+    defer missing_radicand.deinit();
+    try expectDiagnostic(missing_radicand, .missing_argument, .{ .start = 5, .end = 5 });
+
+    var ungrouped_radicand = try parseAlloc(std.testing.allocator, "\\sqrt x", .{});
+    defer ungrouped_radicand.deinit();
+    try expectDiagnostic(ungrouped_radicand, .missing_argument, .{ .start = 6, .end = 7 });
+
+    var indexed_missing_radicand = try parseAlloc(std.testing.allocator, "\\sqrt[3]", .{});
+    defer indexed_missing_radicand.deinit();
+    try expectDiagnostic(indexed_missing_radicand, .missing_argument, .{ .start = 8, .end = 8 });
+
+    var indexed_ungrouped_radicand = try parseAlloc(std.testing.allocator, "\\sqrt[3]x", .{});
+    defer indexed_ungrouped_radicand.deinit();
+    try expectDiagnostic(indexed_ungrouped_radicand, .missing_argument, .{ .start = 8, .end = 9 });
+
+    var unclosed_index = try parseAlloc(std.testing.allocator, "\\sqrt[3{x}", .{});
+    defer unclosed_index.deinit();
+    try expectDiagnostic(unclosed_index, .unclosed_group, .{ .start = 5, .end = 6 });
+
+    var mismatched_index = try parseAlloc(std.testing.allocator, "\\sqrt[3}{x}", .{});
+    defer mismatched_index.deinit();
+    try expectDiagnostic(mismatched_index, .unexpected_token, .{ .start = 7, .end = 8 });
+}
+
 test "parses individual superscript and subscript nodes" {
     var superscript_result = try parseAlloc(std.testing.allocator, "x^2", .{});
     defer superscript_result.deinit();
@@ -750,6 +906,18 @@ test "checks nesting and node limits" {
     defer excess_depth.deinit();
     try expectDiagnostic(excess_depth, .nesting_too_deep, .{ .start = 1, .end = 2 });
 
+    var exact_optional_depth = try parseAlloc(std.testing.allocator, "\\sqrt[3]{x}", .{
+        .max_nesting_depth = 1,
+    });
+    defer exact_optional_depth.deinit();
+    _ = try expectParsed(exact_optional_depth);
+
+    var excess_optional_depth = try parseAlloc(std.testing.allocator, "\\sqrt[3]{x}", .{
+        .max_nesting_depth = 0,
+    });
+    defer excess_optional_depth.deinit();
+    try expectDiagnostic(excess_optional_depth, .nesting_too_deep, .{ .start = 5, .end = 6 });
+
     var exact_nodes = try parseAlloc(std.testing.allocator, "x", .{ .max_nodes = 2 });
     defer exact_nodes.deinit();
     _ = try expectParsed(exact_nodes);
@@ -773,10 +941,18 @@ test "checks nesting and node limits" {
     var excess_fraction_nodes = try parseAlloc(std.testing.allocator, "\\frac{a}{b}", .{ .max_nodes = 6 });
     defer excess_fraction_nodes.deinit();
     try expectDiagnostic(excess_fraction_nodes, .too_many_nodes, .{ .start = 0, .end = 11 });
+
+    var exact_root_nodes = try parseAlloc(std.testing.allocator, "\\sqrt[3]{x}", .{ .max_nodes = 7 });
+    defer exact_root_nodes.deinit();
+    _ = try expectParsed(exact_root_nodes);
+
+    var excess_root_nodes = try parseAlloc(std.testing.allocator, "\\sqrt[3]{x}", .{ .max_nodes = 5 });
+    defer excess_root_nodes.deinit();
+    try expectDiagnostic(excess_root_nodes, .too_many_nodes, .{ .start = 0, .end = 11 });
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "\\frac{\\alpha_{b+c}}{\\beta_2} \\le \\pi", .{});
+    var result = try parseAlloc(allocator, "\\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2} \\le \\pi", .{});
     defer result.deinit();
     _ = try expectParsed(result);
 }

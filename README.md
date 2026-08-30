@@ -12,9 +12,10 @@ The repository currently contains the foundational public contracts, bounded
 UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands. The first structured command, `\frac`, supports
-nested and scripted fractions with two required brace-group arguments. A
-deterministic debug-tree backend is available for parser review. Roots, text,
-normalization, and formula rendering are not implemented yet.
+nested and scripted fractions with two required brace-group arguments. Square
+and indexed roots are available through `\sqrt`. A deterministic debug-tree
+backend is available for parser review. Text commands, normalization, and
+formula rendering are not implemented yet.
 
 ## Documents
 

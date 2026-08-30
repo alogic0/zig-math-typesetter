@@ -53,8 +53,23 @@ fraction. A missing or ungrouped numerator or denominator returns
 `missing_argument` at the token found where the required group should begin, or
 at the end-of-input point when no token remains.
 
+### `\sqrt{radicand}` and `\sqrt[index]{radicand}`
+
+`\sqrt` creates a semantic root node. A bracket-delimited index is optional,
+but the radicand must always be enclosed in braces. Whitespace and comments may
+appear before the optional index and before the radicand. Empty index and
+radicand expressions are accepted.
+
+Roots may nest, and superscripts or subscripts may attach to the complete root.
+The index is parsed as a normal expression and participates in the configured
+nesting and node limits. An ungrouped or missing radicand returns
+`missing_argument` at the token found where the brace group should begin, or at
+the end-of-input point. An index without a closing `]` returns `unclosed_group`
+at its opening bracket; a mismatched closer returns `unexpected_token` at that
+closer.
+
 ## Deferred commands
 
-Roots, text, fences, large operators, spacing, accents, arrays, and macro-related
+Text, fences, large operators, spacing, accents, arrays, and macro-related
 commands remain unsupported. They return `unknown_command` until their registry
 entries and parser behavior are implemented and documented.

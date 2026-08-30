@@ -36,6 +36,11 @@ pub const Fraction = struct {
     denominator: NodeIndex,
 };
 
+pub const Root = struct {
+    radicand: NodeIndex,
+    index: ?NodeIndex,
+};
+
 pub const Data = union(enum) {
     row: ChildRange,
     group: NodeIndex,
@@ -43,6 +48,7 @@ pub const Data = union(enum) {
     superscript: Script,
     subsup: Subsup,
     fraction: Fraction,
+    root: Root,
     symbol: Symbol,
     identifier,
     number,

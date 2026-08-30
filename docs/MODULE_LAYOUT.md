@@ -165,13 +165,13 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 23 exact control-word spellings dispatched
+The implemented registry contains 24 exact control-word spellings dispatched
 through typed parser actions. Twenty-two spellings map to 19 semantic symbols:
 lowercase Greek identifiers plus a small binary and relation set. Symbol
 metadata is stored once per semantic ID, independently of command aliases. The
-remaining entry selects structured fraction parsing. Tests enforce unique,
-lexer-compatible names, complete symbol metadata, and action lookup. The exact
-current surface is listed in [Supported Commands](SUPPORTED_COMMANDS.md).
+remaining entries select structured fraction or root parsing. Tests enforce
+unique, lexer-compatible names, complete symbol metadata, and action lookup. The
+exact current surface is listed in [Supported Commands](SUPPORTED_COMMANDS.md).
 
 ### `src/parser.zig`
 
@@ -191,8 +191,12 @@ scripts. The `\frac` action consumes exactly two brace-group arguments and
 produces a semantic fraction node; fractions may nest and take scripts.
 Whitespace and comments may precede each required group, but ungrouped or
 missing arguments produce `missing_argument` at the token found in their place.
-Unregistered commands produce `unknown_command`; other deferred syntax produces
-`unexpected_token` until its dedicated increment lands.
+The `\sqrt` action optionally consumes a bracket-delimited index expression,
+then requires one brace-group radicand. Root indices participate in the nesting
+limit, and missing closers remain source-spanned structural diagnostics. Square
+and indexed roots may nest and take scripts. Unregistered commands produce
+`unknown_command`; other deferred syntax produces `unexpected_token` until its
+dedicated increment lands.
 
 Missing script arguments point to the marker that requires the argument.
 Repeated superscript or subscript markers return the stable `duplicate_script`
@@ -217,11 +221,12 @@ and arrays.
 The implemented tree uses stable `u32` node indices and a flattened child-index
 array. Rows refer to checked ranges in that array, groups refer to a body node,
 script nodes refer to their base and arguments by index, and fraction nodes use
-named numerator and denominator indices. Combined scripts use named subscript
-and superscript fields independent of source order. Leaf nodes carry only their
-semantic kind and source span; registered symbol commands store a semantic
-symbol ID rather than a borrowed command-name slice. The tree owns no source
-slices and exposes checked node and row-child lookup helpers.
+named numerator and denominator indices. Root nodes use a radicand index and an
+optional degree index. Combined scripts use named subscript and superscript
+fields independent of source order. Leaf nodes carry only their semantic kind
+and source span; registered symbol commands store a semantic symbol ID rather
+than a borrowed command-name slice. The tree owns no source slices and exposes
+checked node and row-child lookup helpers.
 
 ## Normalization
 
@@ -261,6 +266,8 @@ byte strings, making output stable and ASCII-only. Symbol nodes also include
 their semantic ID, role, and atom class. Combined scripts always render in
 base/subscript/superscript order, independent of their source marker order.
 Fractions render their numerator before their denominator.
+Square roots render their radicand; indexed roots render the radicand before the
+index, matching semantic and future MathML child order rather than source order.
 
 `render` writes to `std.Io.Writer` without allocating and propagates
 `WriteFailed`. `renderAlloc` returns caller-owned bytes and reports allocation

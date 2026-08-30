@@ -53,6 +53,15 @@ const Context = struct {
                 };
                 try context.renderBranch("fraction", node.span, &children, depth);
             },
+            .root => |root| {
+                if (root.index) |root_index| {
+                    const children = [_]NodeIndex{ root.radicand, root_index };
+                    try context.renderBranch("root", node.span, &children, depth);
+                } else {
+                    const children = [_]NodeIndex{root.radicand};
+                    try context.renderBranch("sqrt", node.span, &children, depth);
+                }
+            },
             .symbol => |symbol| {
                 const symbol_info = command_registry.lookupSymbol(symbol);
                 try context.indent(depth);
@@ -225,6 +234,47 @@ test "renders fraction arguments in semantic order" {
     , output);
 }
 
+test "renders square and indexed roots in semantic order" {
+    var square_result = try parser.parseAlloc(std.testing.allocator, "\\sqrt{x}", .{});
+    defer square_result.deinit();
+    const square = try expectParsed(square_result);
+    const square_output = try renderAlloc(std.testing.allocator, &square);
+    defer std.testing.allocator.free(square_output);
+    try std.testing.expectEqualStrings(
+        \\(row 0..8
+        \\  (sqrt 0..8
+        \\    (group 5..8
+        \\      (row 6..7
+        \\        (identifier 6..7 "x")
+        \\      )
+        \\    )
+        \\  )
+        \\)
+        \\
+    , square_output);
+
+    var indexed_result = try parser.parseAlloc(std.testing.allocator, "\\sqrt[3]{x}", .{});
+    defer indexed_result.deinit();
+    const indexed = try expectParsed(indexed_result);
+    const indexed_output = try renderAlloc(std.testing.allocator, &indexed);
+    defer std.testing.allocator.free(indexed_output);
+    try std.testing.expectEqualStrings(
+        \\(row 0..11
+        \\  (root 0..11
+        \\    (group 8..11
+        \\      (row 9..10
+        \\        (identifier 9..10 "x")
+        \\      )
+        \\    )
+        \\    (row 6..7
+        \\      (number 6..7 "3")
+        \\    )
+        \\  )
+        \\)
+        \\
+    , indexed_output);
+}
+
 test "renders empty rows and aliases semantically" {
     var empty_result = try parser.parseAlloc(std.testing.allocator, "", .{});
     defer empty_result.deinit();
@@ -269,7 +319,7 @@ test "propagates writer failure" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parser.parseAlloc(allocator, "\\frac{\\alpha_i}{2}^{2}+{x,y}", .{});
+    var result = try parser.parseAlloc(allocator, "\\frac{\\sqrt[3]{\\alpha_i}}{2}^{2}+{x,y}", .{});
     defer result.deinit();
     const parsed = try expectParsed(result);
     const output = try renderAlloc(allocator, &parsed);

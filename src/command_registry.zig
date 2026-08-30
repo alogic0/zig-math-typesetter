@@ -44,6 +44,7 @@ pub const SymbolInfo = struct {
 pub const Action = union(enum) {
     symbol: Symbol,
     fraction,
+    square_root,
 };
 
 pub const Entry = struct {
@@ -101,6 +102,7 @@ pub const entries = [_]Entry{
     symbolCommand("ne", .not_equal),
     symbolCommand("neq", .not_equal),
     .{ .name = "frac", .action = .fraction },
+    .{ .name = "sqrt", .action = .square_root },
 };
 
 pub fn lookup(name: []const u8) ?*const Entry {
@@ -125,7 +127,7 @@ fn symbolCommand(name: []const u8, semantic_symbol: Symbol) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .fraction => null,
+        .fraction, .square_root => null,
     };
 }
 
@@ -149,12 +151,16 @@ test "registry resolves symbols, aliases, and structured actions" {
         std.meta.Tag(Action).fraction,
         std.meta.activeTag(lookup("frac").?.action),
     );
+    try std.testing.expectEqual(
+        std.meta.Tag(Action).square_root,
+        std.meta.activeTag(lookup("sqrt").?.action),
+    );
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("Alpha"));
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("unknown"));
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 23), entries.len);
+    try std.testing.expectEqual(@as(usize, 24), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         for (entry.name) |byte| try std.testing.expect(std.ascii.isAlphabetic(byte));
