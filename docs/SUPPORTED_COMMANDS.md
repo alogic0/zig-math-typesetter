@@ -151,8 +151,22 @@ depend on source argument order. The complete construction may take scripts.
 Missing or ungrouped arguments return `missing_argument` at the corresponding
 position.
 
+### `\left delimiter ... \right delimiter`
+
+Paired fences accept `(` and `)`; `[` and `]`; escaped braces `\{` and `\}`;
+the symmetric vertical bar `|`; and `.` for an invisible side. Opening sides
+accept only opening delimiters, closing sides accept only closing delimiters,
+and the two visible shapes need not match. Whitespace and comments may precede
+either delimiter.
+
+Fence bodies are normal math expressions, may contain nested fences, and may
+take scripts as a complete unit. Fences participate in the nesting limit.
+Unsupported or wrongly oriented delimiters return `invalid_fence_delimiter`.
+Missing `\right` returns `unclosed_fence` at `\left`; a standalone `\right`
+returns `unmatched_right`.
+
 ## Deferred commands
 
-Fences, spacing, other accents, arrays, and macro-related commands remain
-unsupported. They return `unknown_command` until their registry entries and
-parser behavior are implemented and documented.
+Spacing, other accents, arrays, and macro-related commands remain unsupported.
+They return `unknown_command` until their registry entries and parser behavior
+are implemented and documented.

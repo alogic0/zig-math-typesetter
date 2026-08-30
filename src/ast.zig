@@ -46,6 +46,23 @@ pub const Annotation = struct {
     annotation: NodeIndex,
 };
 
+pub const FenceDelimiter = enum {
+    left_parenthesis,
+    right_parenthesis,
+    left_bracket,
+    right_bracket,
+    left_brace,
+    right_brace,
+    vertical_bar,
+    invisible,
+};
+
+pub const Fence = struct {
+    left: FenceDelimiter,
+    body: NodeIndex,
+    right: FenceDelimiter,
+};
+
 pub const Data = union(enum) {
     row: ChildRange,
     group: NodeIndex,
@@ -59,6 +76,7 @@ pub const Data = union(enum) {
     underline: NodeIndex,
     overset: Annotation,
     underset: Annotation,
+    fence: Fence,
     symbol: Symbol,
     identifier,
     number,

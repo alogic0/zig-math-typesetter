@@ -378,16 +378,19 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 80 control-word spellings to typed
+The compile-time registry currently maps 82 control-word spellings to typed
 parser actions: 73 spellings for 66 semantic symbols plus `\frac`, `\sqrt`,
-`\text`, `\overline`, `\underline`, `\overset`, and `\underset`. The symbol set
+`\text`, `\overline`, `\underline`, `\overset`, `\underset`, `\left`, and
+`\right`. The symbol set
 includes lowercase and uppercase Greek, common variants,
 arrows, set notation, relations, binary operators, and ordinary mathematical
 symbols. `\sum`, `\prod`, and `\coprod` carry display-limit metadata, while
 `\int` retains side scripts. The initial text action preserves a flat UTF-8 content span while
 rejecting nested groups and embedded commands. Line accents and explicit
 over/under annotations use named semantic children and accept scripts. Other
-structured commands remain for subsequent parser slices. Deterministic
+structured commands remain for subsequent parser slices. Paired fences support
+parentheses, brackets, escaped braces, vertical bars, and invisible sides with
+dedicated delimiter and pairing diagnostics. Deterministic
 debug-tree output now covers every implemented AST node through writer and
 allocating APIs.
 

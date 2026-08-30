@@ -165,13 +165,13 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 80 exact control-word spellings dispatched
+The implemented registry contains 82 exact control-word spellings dispatched
 through typed parser actions. Seventy-three spellings map to 66 semantic symbols:
 Greek letters and variants, arrows, set notation, relations, binary operators,
 ordinary mathematical symbols, and large operators. Large operators declare
 whether scripts move to limits in display style. Symbol metadata is stored once
 per semantic ID, independently of command aliases. The remaining entries select
-structured fraction, root, text, line-accent, or annotation parsing. Tests
+structured fraction, root, text, line-accent, annotation, or paired-fence parsing. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
 lookup. The exact current surface is listed in
 [Supported Commands](SUPPORTED_COMMANDS.md).
@@ -211,6 +211,11 @@ return `unexpected_token`; embedded control sequences return
 named base and annotation indices so every backend sees semantic child order.
 All four structures may nest and take scripts.
 
+`\left` begins a delimiter-bounded row terminated only by the matching
+structural `\right`. Nested fence rows participate in the parser nesting limit.
+Delimiter orientation, missing closers, and unmatched `\right` commands return
+dedicated stable diagnostics before a tree can escape.
+
 Missing script arguments point to the marker that requires the argument.
 Repeated superscript or subscript markers return the stable `duplicate_script`
 diagnostic at the repeated marker.
@@ -242,6 +247,8 @@ content span so their node span can still cover the complete `\text{...}` syntax
 nodes carry only their semantic kind and source span; registered symbol commands
 store a semantic symbol ID rather than a borrowed command-name slice. The tree
 owns no source slices and exposes checked node and row-child lookup helpers.
+Fence nodes store explicit left and right delimiter kinds plus a semantic body
+row; the delimiter source is never reinterpreted by output backends.
 
 ## Normalization
 
@@ -285,6 +292,7 @@ Square roots render their radicand; indexed roots render the radicand before the
 index, matching semantic and future MathML child order rather than source order.
 Text output shows the full syntax span and escapes the verbatim content span.
 Over/under annotation nodes render the base before the annotation.
+Fence output includes both semantic delimiter kinds before its body row.
 
 `render` writes to `std.Io.Writer` without allocating and propagates
 `WriteFailed`. `renderAlloc` returns caller-owned bytes and reports allocation

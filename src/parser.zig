@@ -63,9 +63,19 @@ const TreeResult = union(enum) {
 const ParseFailure = error{ParseFailure};
 const ParseError = Allocator.Error || ParseFailure;
 
-const Delimiter = struct {
-    closing_kind: TokenKind,
-    opening_span: Span,
+const RowTerminator = union(enum) {
+    token: struct {
+        closing_kind: TokenKind,
+        opening_span: Span,
+    },
+    right_fence: Span,
+};
+
+const FenceSide = enum { left, right };
+
+const ParsedFenceDelimiter = struct {
+    value: ast.FenceDelimiter,
+    span: Span,
 };
 
 const Parser = struct {
@@ -111,25 +121,48 @@ const Parser = struct {
         parser: *Parser,
         depth: u16,
         start: u32,
-        delimiter: ?Delimiter,
+        terminator: ?RowTerminator,
     ) ParseError!NodeIndex {
         var children: ArrayList(NodeIndex) = .empty;
         defer children.deinit(parser.allocator);
 
         while (true) {
             const current_token = parser.current();
+            if (parser.isRightFenceCommand(current_token)) {
+                if (terminator) |value| switch (value) {
+                    .right_fence => {
+                        return parser.finishRow(&children, .{
+                            .start = start,
+                            .end = current_token.span.start,
+                        });
+                    },
+                    .token => {},
+                };
+                return parser.fail(.unmatched_right, current_token.span);
+            }
             switch (current_token.kind) {
                 .end_of_input => {
-                    if (delimiter) |value| {
-                        return parser.fail(.unclosed_group, value.opening_span);
-                    }
+                    if (terminator) |value| return switch (value) {
+                        .token => |token_terminator| parser.fail(
+                            .unclosed_group,
+                            token_terminator.opening_span,
+                        ),
+                        .right_fence => |opening_span| parser.fail(
+                            .unclosed_fence,
+                            opening_span,
+                        ),
+                    };
                     return parser.finishRow(&children, .{ .start = start, .end = current_token.span.start });
                 },
                 .close_group, .close_optional => {
-                    const expected = delimiter orelse {
+                    const expected = terminator orelse {
                         return parser.fail(.unexpected_token, current_token.span);
                     };
-                    if (current_token.kind != expected.closing_kind) {
+                    const token_terminator = switch (expected) {
+                        .token => |value| value,
+                        .right_fence => return parser.fail(.unexpected_token, current_token.span),
+                    };
+                    if (current_token.kind != token_terminator.closing_kind) {
                         return parser.fail(.unexpected_token, current_token.span);
                     }
                     return parser.finishRow(&children, .{ .start = start, .end = current_token.span.start });
@@ -182,6 +215,8 @@ const Parser = struct {
             .underline => parser.parseUnaryStructure(command_token, depth, .underline),
             .overset => parser.parseAnnotation(command_token, depth, .overset),
             .underset => parser.parseAnnotation(command_token, depth, .underset),
+            .left_fence => parser.parseFence(command_token, depth),
+            .right_fence => parser.fail(.unmatched_right, command_token.span),
         };
     }
 
@@ -238,10 +273,10 @@ const Parser = struct {
         }
         parser.cursor += 1;
 
-        const body = try parser.parseRow(depth + 1, opening.span.end, .{
+        const body = try parser.parseRow(depth + 1, opening.span.end, .{ .token = .{
             .closing_kind = .close_optional,
             .opening_span = opening.span,
-        });
+        } });
         const closing = parser.current();
         std.debug.assert(closing.kind == .close_optional);
         parser.cursor += 1;
@@ -318,6 +353,74 @@ const Parser = struct {
         });
     }
 
+    fn parseFence(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        if (depth >= parser.limits.max_nesting_depth) {
+            return parser.fail(.nesting_too_deep, command_token.span);
+        }
+        parser.cursor += 1;
+        const left = try parser.parseFenceDelimiter(.left);
+        const body = try parser.parseRow(depth + 1, left.span.end, .{
+            .right_fence = command_token.span,
+        });
+
+        const right_command = parser.current();
+        std.debug.assert(parser.isRightFenceCommand(right_command));
+        parser.cursor += 1;
+        const right = try parser.parseFenceDelimiter(.right);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = right.span.end },
+            .data = .{ .fence = .{
+                .left = left.value,
+                .body = body,
+                .right = right.value,
+            } },
+        });
+    }
+
+    fn parseFenceDelimiter(parser: *Parser, side: FenceSide) ParseError!ParsedFenceDelimiter {
+        parser.skipIgnored();
+        const delimiter = parser.current();
+        const lexeme = delimiter.lexeme(parser.source) orelse unreachable;
+        const value: ast.FenceDelimiter = switch (delimiter.kind) {
+            .character => if (std.mem.eql(u8, lexeme, "("))
+                .left_parenthesis
+            else if (std.mem.eql(u8, lexeme, ")"))
+                .right_parenthesis
+            else
+                return parser.fail(.invalid_fence_delimiter, delimiter.span),
+            .open_optional => .left_bracket,
+            .close_optional => .right_bracket,
+            .control_symbol => if (std.mem.eql(u8, lexeme, "\\{"))
+                .left_brace
+            else if (std.mem.eql(u8, lexeme, "\\}"))
+                .right_brace
+            else
+                return parser.fail(.invalid_fence_delimiter, delimiter.span),
+            .operator => if (std.mem.eql(u8, lexeme, "|"))
+                .vertical_bar
+            else
+                return parser.fail(.invalid_fence_delimiter, delimiter.span),
+            .punctuation => if (std.mem.eql(u8, lexeme, "."))
+                .invisible
+            else
+                return parser.fail(.invalid_fence_delimiter, delimiter.span),
+            else => return parser.fail(.invalid_fence_delimiter, delimiter.span),
+        };
+        const valid = switch (side) {
+            .left => switch (value) {
+                .left_parenthesis, .left_bracket, .left_brace, .vertical_bar, .invisible => true,
+                else => false,
+            },
+            .right => switch (value) {
+                .right_parenthesis, .right_bracket, .right_brace, .vertical_bar, .invisible => true,
+                else => false,
+            },
+        };
+        if (!valid) return parser.fail(.invalid_fence_delimiter, delimiter.span);
+        parser.cursor += 1;
+        return .{ .value = value, .span = delimiter.span };
+    }
+
     fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
         var subscript: ?NodeIndex = null;
         var superscript: ?NodeIndex = null;
@@ -390,10 +493,10 @@ const Parser = struct {
         }
         parser.cursor += 1;
 
-        const body = try parser.parseRow(depth + 1, opening.span.end, .{
+        const body = try parser.parseRow(depth + 1, opening.span.end, .{ .token = .{
             .closing_kind = .close_group,
             .opening_span = opening.span,
-        });
+        } });
         const closing = parser.current();
         std.debug.assert(closing.kind == .close_group);
         parser.cursor += 1;
@@ -445,6 +548,12 @@ const Parser = struct {
                 else => return,
             }
         }
+    }
+
+    fn isRightFenceCommand(parser: Parser, candidate: Token) bool {
+        if (candidate.kind != .control_word) return false;
+        const lexeme = candidate.lexeme(parser.source) orelse unreachable;
+        return std.mem.eql(u8, lexeme, "\\right");
     }
 
     fn fail(parser: *Parser, code: DiagnosticCode, span: Span) ParseFailure {
@@ -1021,6 +1130,79 @@ test "over and under structures require brace-group arguments" {
     try expectDiagnostic(ungrouped_base, .missing_argument, .{ .start = 12, .end = 13 });
 }
 
+test "parses paired fences and semantic delimiters" {
+    var result = try parseAlloc(std.testing.allocator, "\\left(x+1\\right)", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const fence_node = tree.node(tree.rowChildren(tree.root()).?[0]).?;
+    const fence = switch (fence_node.data) {
+        .fence => |value| value,
+        else => return error.ExpectedFence,
+    };
+    try std.testing.expectEqual(ast.FenceDelimiter.left_parenthesis, fence.left);
+    try std.testing.expectEqual(ast.FenceDelimiter.right_parenthesis, fence.right);
+    try std.testing.expectEqual(@as(usize, 3), tree.rowChildren(fence.body).?.len);
+    try std.testing.expectEqual(Span{ .start = 0, .end = 16 }, fence_node.span);
+
+    var braces_result = try parseAlloc(std.testing.allocator, "\\left\\{x\\right\\}", .{});
+    defer braces_result.deinit();
+    const braces = try expectParsed(braces_result);
+    const braces_tree = braces.tree();
+    const brace_fence = switch (braces_tree.node(braces_tree.rowChildren(braces_tree.root()).?[0]).?.data) {
+        .fence => |value| value,
+        else => return error.ExpectedFence,
+    };
+    try std.testing.expectEqual(ast.FenceDelimiter.left_brace, brace_fence.left);
+    try std.testing.expectEqual(ast.FenceDelimiter.right_brace, brace_fence.right);
+}
+
+test "fences nest and accept scripts" {
+    var result = try parseAlloc(std.testing.allocator, "\\left[\\frac{1}{\\left(x\\right)}\\right]^2", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const scripted = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .superscript => |value| value,
+        else => return error.ExpectedSuperscript,
+    };
+    const outer = switch (tree.node(scripted.base).?.data) {
+        .fence => |value| value,
+        else => return error.ExpectedFence,
+    };
+    try std.testing.expectEqual(ast.FenceDelimiter.left_bracket, outer.left);
+    try std.testing.expectEqual(ast.FenceDelimiter.right_bracket, outer.right);
+    const outer_children = tree.rowChildren(outer.body).?;
+    try std.testing.expectEqual(@as(usize, 1), outer_children.len);
+    try expectData(.fraction, tree.node(outer_children[0]).?);
+}
+
+test "reports fence pairing and delimiter diagnostics" {
+    var unmatched = try parseAlloc(std.testing.allocator, "\\right)", .{});
+    defer unmatched.deinit();
+    try expectDiagnostic(unmatched, .unmatched_right, .{ .start = 0, .end = 6 });
+
+    var unclosed = try parseAlloc(std.testing.allocator, "\\left(x", .{});
+    defer unclosed.deinit();
+    try expectDiagnostic(unclosed, .unclosed_fence, .{ .start = 0, .end = 5 });
+
+    var missing_left = try parseAlloc(std.testing.allocator, "\\left x\\right)", .{});
+    defer missing_left.deinit();
+    try expectDiagnostic(missing_left, .invalid_fence_delimiter, .{ .start = 6, .end = 7 });
+
+    var wrong_left = try parseAlloc(std.testing.allocator, "\\left) x \\right)", .{});
+    defer wrong_left.deinit();
+    try expectDiagnostic(wrong_left, .invalid_fence_delimiter, .{ .start = 5, .end = 6 });
+
+    var wrong_right = try parseAlloc(std.testing.allocator, "\\left(x\\right(", .{});
+    defer wrong_right.deinit();
+    try expectDiagnostic(wrong_right, .invalid_fence_delimiter, .{ .start = 13, .end = 14 });
+
+    var missing_right = try parseAlloc(std.testing.allocator, "\\left(x\\right", .{});
+    defer missing_right.deinit();
+    try expectDiagnostic(missing_right, .invalid_fence_delimiter, .{ .start = 13, .end = 13 });
+}
+
 test "parses individual superscript and subscript nodes" {
     var superscript_result = try parseAlloc(std.testing.allocator, "x^2", .{});
     defer superscript_result.deinit();
@@ -1190,6 +1372,12 @@ test "checks nesting and node limits" {
     defer excess_optional_depth.deinit();
     try expectDiagnostic(excess_optional_depth, .nesting_too_deep, .{ .start = 5, .end = 6 });
 
+    var excess_fence_depth = try parseAlloc(std.testing.allocator, "\\left(x\\right)", .{
+        .max_nesting_depth = 0,
+    });
+    defer excess_fence_depth.deinit();
+    try expectDiagnostic(excess_fence_depth, .nesting_too_deep, .{ .start = 0, .end = 5 });
+
     var exact_nodes = try parseAlloc(std.testing.allocator, "x", .{ .max_nodes = 2 });
     defer exact_nodes.deinit();
     _ = try expectParsed(exact_nodes);
@@ -1224,7 +1412,7 @@ test "checks nesting and node limits" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "\\overset{n}{\\sum} \\text{area} = \\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2} \\le \\pi", .{});
+    var result = try parseAlloc(allocator, "\\left(\\overset{n}{\\sum} \\text{area} = \\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2}\\right) \\le \\pi", .{});
     defer result.deinit();
     _ = try expectParsed(result);
 }

@@ -19,7 +19,8 @@ and indexed roots are available through `\sqrt`. A deterministic debug-tree
 backend is available for parser review. `\text` supports an initial flat,
 verbatim plain-text subset. Overlines, underlines, and explicit over/under
 annotations are represented semantically. Normalization and formula rendering
-are not implemented yet.
+are not implemented yet. `\left` and `\right` provide bounded, nested pairing
+for the documented basic fence set.
 
 ## Documents
 

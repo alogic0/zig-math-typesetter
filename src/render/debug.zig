@@ -84,6 +84,19 @@ const Context = struct {
                 const children = [_]NodeIndex{ annotation.base, annotation.annotation };
                 try context.renderBranch("underset", node.span, &children, depth);
             },
+            .fence => |fence| {
+                try context.indent(depth);
+                try context.writer.print("(fence {}..{} {t} {t}\n", .{
+                    node.span.start,
+                    node.span.end,
+                    fence.left,
+                    fence.right,
+                });
+                try context.renderNode(fence.body, depth + 1);
+                try context.writer.writeByte('\n');
+                try context.indent(depth);
+                try context.writer.writeByte(')');
+            },
             .symbol => |symbol| {
                 const symbol_info = command_registry.lookupSymbol(symbol);
                 try context.indent(depth);
@@ -358,6 +371,25 @@ test "renders over and under annotations in semantic order" {
         \\      (row 25..26
         \\        (identifier 25..26 "x")
         \\      )
+        \\    )
+        \\  )
+        \\)
+        \\
+    , output);
+}
+
+test "renders paired fence metadata and body" {
+    var result = try parser.parseAlloc(std.testing.allocator, "\\left(x\\right]", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..14
+        \\  (fence 0..14 left_parenthesis right_bracket
+        \\    (row 6..7
+        \\      (identifier 6..7 "x")
         \\    )
         \\  )
         \\)
