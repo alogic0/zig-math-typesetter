@@ -2,8 +2,8 @@
 
 ## Profile
 
-The default `core` profile retains the version 0.2.0 command surface. The
-optional cumulative `ams` profile additionally enables the documented matrix,
+Version 0.3.0 retains the version 0.2.0 command surface in the default `core`
+profile. The optional cumulative `ams` profile additionally enables the documented matrix,
 cases, and aligned environments. The complete, case-sensitive surface is
 [Supported commands](SUPPORTED_COMMANDS.md). A construct is supported only when
 the registry, parser semantics, normalization, MathML output, diagnostics,
@@ -52,7 +52,7 @@ browser matrix.
 
 ## Stability
 
-Diagnostic numeric values, explicit ownership rules, and the 0.2 command/output
+Diagnostic numeric values, explicit ownership rules, and the 0.3 command/output
 contract are intentional compatibility surfaces. Before 1.0, Zig API names and
 tree internals may change between minor versions. Removing syntax or changing
 the meaning of an accepted expression requires a changelog entry and a minor

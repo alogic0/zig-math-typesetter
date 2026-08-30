@@ -2,8 +2,8 @@
 
 ## Status
 
-Version 0.2.0 of the core-profile implementation is complete. The next package
-surface adds an optional cumulative AMS profile. The library now includes
+Version 0.3.0 includes the complete 0.2 core profile plus an optional cumulative
+AMS table profile. The library includes
 bounded parsing, the documented 142-entry command registry, optional bounded
 token macros, backend-neutral normalization, safe Presentation MathML, staged
 and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
@@ -502,8 +502,9 @@ limits hold under hostile input, and downstream integration is reproducible.
 Progress: the library profile, bounded semantic table model, matrix variants,
 cases, aligned cells, MathML table vocabulary, fixed alignment attributes, and
 executable conformance coverage are implemented. Generic source-configured
-arrays remain deferred. Downstream sanitizer and renderer integration is the
-remaining release task.
+arrays remain deferred. Downstream sanitizer and renderer integration are
+complete; enabling the profile added 5,368 bytes to Zig Markdown Viewer's
+reviewed release-small Wasm renderer.
 
 - Add arrays, matrices, cases, aligned structures, and the required MathML table
   elements.

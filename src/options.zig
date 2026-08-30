@@ -15,7 +15,7 @@ pub const Profile = enum(u8) {
     ams,
 
     pub fn includes(profile: Profile, required: Profile) bool {
-        return @intFromEnum(profile) >= @intFromEnum(required);
+        return @backingInt(profile) >= @backingInt(required);
     }
 };
 
