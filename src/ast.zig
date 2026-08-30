@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const Symbol = @import("command_registry.zig").Symbol;
 const Span = @import("diagnostic.zig").Span;
 
 pub const NodeIndex = u32;
@@ -36,6 +37,7 @@ pub const Data = union(enum) {
     subscript: Script,
     superscript: Script,
     subsup: Subsup,
+    symbol: Symbol,
     identifier,
     number,
     operator,

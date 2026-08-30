@@ -23,8 +23,8 @@ root.zig
   +-- macro_expander.zig
   |
   +-- parser.zig ------- ast.zig
-  |       |
-  |       +------------- command_registry.zig
+  |       |                 |
+  |       +---------- command_registry.zig
   |
   +-- normalize.zig
   |
@@ -159,6 +159,13 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
+The implemented registry contains 22 exact control-word spellings for 19
+semantic symbols: lowercase Greek identifiers plus a small binary and relation
+set. Each entry records its Unicode scalar, output role, and TeX-style atom
+class. Aliases resolve to the same semantic symbol ID. Tests enforce unique,
+lexer-compatible names and complete reverse semantic lookup. The exact current
+surface is listed in [Supported Commands](SUPPORTED_COMMANDS.md).
+
 ### `src/parser.zig`
 
 Builds an expression tree from expanded tokens. It owns grouping, arguments,
@@ -172,8 +179,9 @@ identifiers, decimal numbers, operators, punctuation, superscripts, subscripts,
 and combined scripts in either source order. Script arguments may be one
 primary or a brace group. Whitespace and comments remain in the owned source
 but do not become semantic nodes, including around script markers. Commands
-currently produce `unknown_command`; other deferred syntax produces
-`unexpected_token` until its dedicated increment lands.
+in the compile-time symbol registry become semantic symbol nodes and may take
+scripts. Unregistered commands produce `unknown_command`; other deferred syntax
+produces `unexpected_token` until its dedicated increment lands.
 
 Missing script arguments point to the marker that requires the argument.
 Repeated superscript or subscript markers return the stable `duplicate_script`
@@ -199,8 +207,9 @@ The implemented tree uses stable `u32` node indices and a flattened child-index
 array. Rows refer to checked ranges in that array, groups refer to a body node,
 and script nodes refer to their base and arguments by index. Combined scripts
 use named subscript and superscript fields independent of source order. Leaf
-nodes carry only their semantic kind and source span. The tree owns no source
-slices and exposes checked node and row-child lookup helpers.
+nodes carry only their semantic kind and source span; registered commands store
+a semantic symbol ID rather than a borrowed command-name slice. The tree owns
+no source slices and exposes checked node and row-child lookup helpers.
 
 ## Normalization
 

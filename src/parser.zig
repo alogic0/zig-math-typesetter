@@ -4,6 +4,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const ArrayList = std.ArrayList;
 const ast = @import("ast.zig");
+const command_registry = @import("command_registry.zig");
 const diagnostic = @import("diagnostic.zig");
 const document = @import("document.zig");
 const limits_module = @import("limits.zig");
@@ -17,6 +18,7 @@ const Limits = limits_module.Limits;
 const Node = ast.Node;
 const NodeIndex = ast.NodeIndex;
 const Span = diagnostic.Span;
+const Symbol = command_registry.Symbol;
 const Token = token.Token;
 
 pub const ParsedDocument = struct {
@@ -62,6 +64,7 @@ const ParseError = Allocator.Error || ParseFailure;
 
 const Parser = struct {
     allocator: Allocator,
+    source: []const u8,
     tokens: []const Token,
     limits: Limits,
     cursor: usize = 0,
@@ -70,9 +73,15 @@ const Parser = struct {
     node_count: Counter,
     failure: ?Diagnostic = null,
 
-    fn init(allocator: Allocator, tokens: []const Token, limits: Limits) Parser {
+    fn init(
+        allocator: Allocator,
+        source: []const u8,
+        tokens: []const Token,
+        limits: Limits,
+    ) Parser {
         return .{
             .allocator = allocator,
+            .source = source,
             .tokens = tokens,
             .limits = limits,
             .node_count = Counter.init(limits.max_nodes),
@@ -135,9 +144,25 @@ const Parser = struct {
             .operator => parser.consumeLeaf(.operator),
             .punctuation => parser.consumeLeaf(.punctuation),
             .open_group => parser.parseGroup(depth),
-            .control_word, .control_symbol => parser.fail(.unknown_command, current_token.span),
+            .control_word => parser.parseControlWord(),
+            .control_symbol => parser.fail(.unknown_command, current_token.span),
             else => parser.fail(.unexpected_token, current_token.span),
         };
+    }
+
+    fn parseControlWord(parser: *Parser) ParseError!NodeIndex {
+        const command_token = parser.current();
+        const lexeme = command_token.lexeme(parser.source) orelse unreachable;
+        std.debug.assert(lexeme.len > 1 and lexeme[0] == '\\');
+        const entry = command_registry.lookup(lexeme[1..]) orelse {
+            return parser.fail(.unknown_command, command_token.span);
+        };
+
+        parser.cursor += 1;
+        return parser.addNode(.{
+            .span = command_token.span,
+            .data = .{ .symbol = entry.symbol },
+        });
     }
 
     fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
@@ -291,7 +316,12 @@ pub fn parseAlloc(
             var lexical = lexical_value;
             errdefer lexical.deinit();
 
-            const tree_result = try parseTokensAlloc(allocator, lexical.tokens(), limits);
+            const tree_result = try parseTokensAlloc(
+                allocator,
+                lexical.source(),
+                lexical.tokens(),
+                limits,
+            );
             return switch (tree_result) {
                 .diagnostic => |failure| diagnostic_result: {
                     lexical.deinit();
@@ -308,10 +338,11 @@ pub fn parseAlloc(
 
 fn parseTokensAlloc(
     allocator: Allocator,
+    source: []const u8,
     tokens: []const Token,
     limits: Limits,
 ) Allocator.Error!TreeResult {
-    var parser = Parser.init(allocator, tokens, limits);
+    var parser = Parser.init(allocator, source, tokens, limits);
     defer parser.deinit();
 
     const tree = parser.buildTree() catch |err| switch (err) {
@@ -339,6 +370,14 @@ fn expectDiagnostic(result: Result, code: DiagnosticCode, span: Span) !void {
 
 fn expectData(comptime tag: std.meta.Tag(ast.Data), node: *const Node) !void {
     try std.testing.expectEqual(tag, std.meta.activeTag(node.data));
+}
+
+fn expectSymbol(expected: Symbol, node: *const Node) !void {
+    const actual = switch (node.data) {
+        .symbol => |symbol| symbol,
+        else => return error.ExpectedSymbol,
+    };
+    try std.testing.expectEqual(expected, actual);
 }
 
 test "parses leaf atoms into a root row" {
@@ -379,6 +418,48 @@ test "parses nested groups with source spans" {
     };
     try std.testing.expectEqualSlices(NodeIndex, &.{ 1, 2, 3 }, tree.rowChildren(body).?);
     try std.testing.expectEqual(Span{ .start = 2, .end = 5 }, tree.node(body).?.span);
+}
+
+test "parses registered symbol commands into semantic nodes" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\alpha+\\beta\\leq\\gamma",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+
+    try std.testing.expectEqual(@as(usize, 5), children.len);
+    try expectSymbol(.alpha, tree.node(children[0]).?);
+    try expectData(.operator, tree.node(children[1]).?);
+    try expectSymbol(.beta, tree.node(children[2]).?);
+    try expectSymbol(.less_than_or_equal, tree.node(children[3]).?);
+    try expectSymbol(.gamma, tree.node(children[4]).?);
+    try std.testing.expectEqual(Span{ .start = 0, .end = 6 }, tree.node(children[0]).?.span);
+}
+
+test "registered symbols accept scripts and aliases share semantics" {
+    var scripted_result = try parseAlloc(std.testing.allocator, "\\alpha_1", .{});
+    defer scripted_result.deinit();
+    const scripted = try expectParsed(scripted_result);
+    const scripted_tree = scripted.tree();
+    const scripted_children = scripted_tree.rowChildren(scripted_tree.root()).?;
+    const subscript = switch (scripted_tree.node(scripted_children[0]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    try expectSymbol(.alpha, scripted_tree.node(subscript.base).?);
+    try expectData(.number, scripted_tree.node(subscript.script).?);
+
+    var aliases_result = try parseAlloc(std.testing.allocator, "\\le\\leq", .{});
+    defer aliases_result.deinit();
+    const aliases = try expectParsed(aliases_result);
+    const aliases_tree = aliases.tree();
+    const alias_children = aliases_tree.rowChildren(aliases_tree.root()).?;
+    try expectSymbol(.less_than_or_equal, aliases_tree.node(alias_children[0]).?);
+    try expectSymbol(.less_than_or_equal, aliases_tree.node(alias_children[1]).?);
 }
 
 test "parses individual superscript and subscript nodes" {
@@ -516,6 +597,10 @@ test "reports structural and deferred syntax diagnostics" {
     defer unknown_command.deinit();
     try expectDiagnostic(unknown_command, .unknown_command, .{ .start = 0, .end = 5 });
 
+    var case_sensitive_command = try parseAlloc(std.testing.allocator, "\\Alpha", .{});
+    defer case_sensitive_command.deinit();
+    try expectDiagnostic(case_sensitive_command, .unknown_command, .{ .start = 0, .end = 6 });
+
     var leading_script = try parseAlloc(std.testing.allocator, "^2", .{});
     defer leading_script.deinit();
     try expectDiagnostic(leading_script, .unexpected_token, .{ .start = 0, .end = 1 });
@@ -552,7 +637,7 @@ test "checks nesting and node limits" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "a_{b+c}^{d_2} 12+α", .{});
+    var result = try parseAlloc(allocator, "\\alpha_{b+c}^{\\beta_2} \\le \\pi", .{});
     defer result.deinit();
     _ = try expectParsed(result);
 }

@@ -5,7 +5,8 @@
 In progress. The repository contains a buildable scaffold, its foundational
 public contracts, the internal source-spanned lexer, allocator-owned documents,
 and semantic parsing for rows, groups, leaf atoms, superscripts, and subscripts.
-Commands, normalization, and typesetting are not implemented yet.
+An initial compile-time symbol-command registry is implemented. Structured
+commands, normalization, and typesetting are not implemented yet.
 
 ## Objective
 
@@ -372,8 +373,9 @@ leaks, invalid slices, panics, or unbounded work.
 Progress: semantic AST storage and parsing for rows, nested groups, identifiers,
 numbers, operators, punctuation, superscripts, subscripts, and combined scripts
 are implemented. The parsed document owns the source, tokens, nodes, and
-child-index storage as one lifetime. Commands, the command registry, and debug
-output remain for subsequent slices.
+child-index storage as one lifetime. The compile-time registry currently maps 22
+control-word spellings to 19 Greek, binary, and relation symbols. Structured
+commands and debug output remain for subsequent slices.
 
 - Implement rows, atoms, groups, scripts, fractions, roots, text, symbols, and
   operators.
