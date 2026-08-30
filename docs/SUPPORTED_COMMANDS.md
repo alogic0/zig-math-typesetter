@@ -473,6 +473,10 @@ form aligned pairs without admitting source-controlled attributes.
 normalizes every cell in script style. Delimiters can be added explicitly with
 `\left` and `\right` when needed.
 
+`gathered` accepts one expression per row and centers the rows in an
+undelimited table. Rows are separated by `\\`; alignment markers are rejected
+because the environment has exactly one column.
+
 ## Deferred commands
 
 Wide and extensible accents, definition commands such as `\def` and

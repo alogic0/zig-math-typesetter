@@ -197,6 +197,7 @@ const Context = struct {
             .double_determinant => .{ .left = "‖", .right = "‖" },
             .cases => .{ .left = "{", .right = null },
             .aligned => .{ .left = null, .right = null },
+            .gathered => .{ .left = null, .right = null },
             .substack => .{ .left = null, .right = null },
             .small_matrix => .{ .left = null, .right = null },
         };
@@ -1048,6 +1049,31 @@ test "renders AMS aligned cells with fixed alternating alignment" {
     try std.testing.expectEqual(
         @as(usize, 2),
         std.mem.count(u8, output, "<mtd columnalign=\"left\">"),
+    );
+}
+
+test "renders gathered rows as centered table cells" {
+    const source = "\\begin{gathered}x=1\\\\y=2\\end{gathered}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow><mtable>" ++
+            "<mtr><mtd><mrow><mi>x</mi><mo>=</mo><mn>1</mn></mrow></mtd></mtr>" ++
+            "<mtr><mtd><mrow><mi>y</mi><mo>=</mo><mn>2</mn></mrow></mtd></mtr>" ++
+            "</mtable></mrow></math>",
+        output,
     );
 }
 

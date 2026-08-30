@@ -7,6 +7,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- A bounded one-column `gathered` environment for centered display rows.
 - Scoped semantic support for `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`,
   `\mathtt`, `\mathbb`, and `\mathcal`.
 - MathML Core-safe Unicode mathematical alphabet rendering with a fixed

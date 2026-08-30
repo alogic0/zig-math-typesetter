@@ -236,8 +236,8 @@ and indexed roots may nest and take scripts. Unregistered commands produce
 dedicated increment lands.
 
 With the `ams` profile, `\begin` and `\end` delimit bounded table environments.
-The parser recognizes the documented matrix variants, cases, and aligned
-forms; constructs semantic row and cell ranges; enforces independent matrix
+The parser recognizes the documented matrix variants, cases, aligned, and
+gathered forms; constructs semantic row and cell ranges; enforces independent matrix
 row and column limits; and reports stable unknown, unclosed, and mismatched
 environment diagnostics. The default core profile reports the environment
 commands as unknown.

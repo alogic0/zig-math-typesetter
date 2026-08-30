@@ -227,7 +227,7 @@ attach scripts structurally rather than emit them during tokenization.
 ### Deferred features
 
 - Generic arrays with source-defined column specifications.
-- Additional AMS environments such as `alignedat` and `gathered`.
+- Additional AMS environments such as `alignedat`.
 - Accents beyond the initial over/under constructions.
 - Additional style and size switches.
 - Colors.
@@ -525,7 +525,7 @@ limits hold under hostile input, and downstream integration is reproducible.
 ### Milestone 6: Optional AMS profile
 
 Progress: the library profile, bounded semantic table model, matrix variants,
-cases, aligned cells, compact `smallmatrix`, MathML table vocabulary, fixed alignment attributes, and
+cases, aligned and gathered rows, compact `smallmatrix`, MathML table vocabulary, fixed alignment attributes, and
 executable conformance coverage are implemented. Generic source-configured
 arrays remain deferred. Downstream sanitizer and renderer integration are
 complete; enabling the profile added 5,368 bytes to Zig Markdown Viewer's
