@@ -165,13 +165,13 @@ single source of truth for the published support matrix.
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
 resources are outside the initial trusted surface.
 
-The implemented registry contains 25 exact control-word spellings dispatched
-through typed parser actions. Twenty-two spellings map to 19 semantic symbols:
-lowercase Greek identifiers plus a small binary and relation set. Symbol
-metadata is stored once per semantic ID, independently of command aliases. The
-remaining entries select structured fraction, root, or text parsing. Tests
-enforce unique, lexer-compatible names, complete symbol metadata, and action
-lookup. The exact current surface is listed in
+The implemented registry contains 72 exact control-word spellings dispatched
+through typed parser actions. Sixty-nine spellings map to 62 semantic symbols:
+Greek letters and variants, arrows, set notation, relations, binary operators,
+and ordinary mathematical symbols. Symbol metadata is stored once per semantic
+ID, independently of command aliases. The remaining entries select structured
+fraction, root, or text parsing. Tests enforce unique, lexer-compatible names,
+complete symbol metadata, and action lookup. The exact current surface is listed in
 [Supported Commands](SUPPORTED_COMMANDS.md).
 
 ### `src/parser.zig`

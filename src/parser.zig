@@ -589,6 +589,41 @@ test "registered symbols accept scripts and aliases share semantics" {
     try expectSymbol(.less_than_or_equal, aliases_tree.node(alias_children[1]).?);
 }
 
+test "parses expanded identifiers operators relations and aliases" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\Gamma \\in \\emptyset \\Rightarrow \\varphi \\cup \\nabla",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 7), children.len);
+    try expectSymbol(.capital_gamma, tree.node(children[0]).?);
+    try expectSymbol(.element_of, tree.node(children[1]).?);
+    try expectSymbol(.empty_set, tree.node(children[2]).?);
+    try expectSymbol(.double_right_arrow, tree.node(children[3]).?);
+    try expectSymbol(.variant_phi, tree.node(children[4]).?);
+    try expectSymbol(.set_union, tree.node(children[5]).?);
+    try expectSymbol(.nabla, tree.node(children[6]).?);
+
+    var aliases_result = try parseAlloc(std.testing.allocator, "\\gets\\leftarrow\\to\\rightarrow\\land\\wedge\\lor\\vee", .{});
+    defer aliases_result.deinit();
+    const aliases = try expectParsed(aliases_result);
+    const alias_tree = aliases.tree();
+    const alias_children = alias_tree.rowChildren(alias_tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 8), alias_children.len);
+    try expectSymbol(.left_arrow, alias_tree.node(alias_children[0]).?);
+    try expectSymbol(.left_arrow, alias_tree.node(alias_children[1]).?);
+    try expectSymbol(.right_arrow, alias_tree.node(alias_children[2]).?);
+    try expectSymbol(.right_arrow, alias_tree.node(alias_children[3]).?);
+    try expectSymbol(.logical_and, alias_tree.node(alias_children[4]).?);
+    try expectSymbol(.logical_and, alias_tree.node(alias_children[5]).?);
+    try expectSymbol(.logical_or, alias_tree.node(alias_children[6]).?);
+    try expectSymbol(.logical_or, alias_tree.node(alias_children[7]).?);
+}
+
 test "parses fractions with semantic numerator and denominator" {
     const source = "\\frac{a+1}{\\beta_2}";
     var result = try parseAlloc(std.testing.allocator, source, .{});

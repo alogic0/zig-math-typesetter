@@ -327,6 +327,19 @@ test "renders empty rows and aliases semantically" {
         \\)
         \\
     , unicode_output);
+
+    var expanded_result = try parser.parseAlloc(std.testing.allocator, "\\Rightarrow\\emptyset", .{});
+    defer expanded_result.deinit();
+    const expanded = try expectParsed(expanded_result);
+    const expanded_output = try renderAlloc(std.testing.allocator, &expanded);
+    defer std.testing.allocator.free(expanded_output);
+    try std.testing.expectEqualStrings(
+        \\(row 0..20
+        \\  (symbol 0..11 double_right_arrow "\xe2\x87\x92" operator relation)
+        \\  (symbol 11..20 empty_set "\xe2\x88\x85" identifier ordinary)
+        \\)
+        \\
+    , expanded_output);
 }
 
 test "propagates writer failure" {

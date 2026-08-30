@@ -36,9 +36,57 @@ backends. MathML rendering is not implemented yet.
 | `\geq` | ≥ | operator | relation |
 | `\ne` | ≠ | operator | relation |
 | `\neq` | ≠ | operator | relation |
+| `\varepsilon` | ϵ | identifier | ordinary |
+| `\vartheta` | ϑ | identifier | ordinary |
+| `\varphi` | ϕ | identifier | ordinary |
+| `\varrho` | ϱ | identifier | ordinary |
+| `\varsigma` | ς | identifier | ordinary |
+| `\Gamma` | Γ | identifier | ordinary |
+| `\Delta` | Δ | identifier | ordinary |
+| `\Theta` | Θ | identifier | ordinary |
+| `\Lambda` | Λ | identifier | ordinary |
+| `\Pi` | Π | identifier | ordinary |
+| `\Sigma` | Σ | identifier | ordinary |
+| `\Phi` | Φ | identifier | ordinary |
+| `\Omega` | Ω | identifier | ordinary |
+| `\leftarrow` | ← | operator | relation |
+| `\gets` | ← | operator | relation |
+| `\rightarrow` | → | operator | relation |
+| `\to` | → | operator | relation |
+| `\leftrightarrow` | ↔ | operator | relation |
+| `\Leftarrow` | ⇐ | operator | relation |
+| `\Rightarrow` | ⇒ | operator | relation |
+| `\Leftrightarrow` | ⇔ | operator | relation |
+| `\mapsto` | ↦ | operator | relation |
+| `\in` | ∈ | operator | relation |
+| `\notin` | ∉ | operator | relation |
+| `\ni` | ∋ | operator | relation |
+| `\subset` | ⊂ | operator | relation |
+| `\subseteq` | ⊆ | operator | relation |
+| `\supset` | ⊃ | operator | relation |
+| `\supseteq` | ⊇ | operator | relation |
+| `\cup` | ∪ | operator | binary |
+| `\cap` | ∩ | operator | binary |
+| `\emptyset` | ∅ | identifier | ordinary |
+| `\approx` | ≈ | operator | relation |
+| `\equiv` | ≡ | operator | relation |
+| `\sim` | ∼ | operator | relation |
+| `\propto` | ∝ | operator | relation |
+| `\div` | ÷ | operator | binary |
+| `\ast` | ∗ | operator | binary |
+| `\oplus` | ⊕ | operator | binary |
+| `\otimes` | ⊗ | operator | binary |
+| `\wedge` | ∧ | operator | binary |
+| `\land` | ∧ | operator | binary |
+| `\vee` | ∨ | operator | binary |
+| `\lor` | ∨ | operator | binary |
+| `\infty` | ∞ | identifier | ordinary |
+| `\partial` | ∂ | identifier | ordinary |
+| `\nabla` | ∇ | identifier | ordinary |
 
-The `le`/`leq`, `ge`/`geq`, and `ne`/`neq` pairs are aliases. Each pair stores
-the same semantic symbol ID in the AST.
+The `le`/`leq`, `ge`/`geq`, `ne`/`neq`, `leftarrow`/`gets`,
+`rightarrow`/`to`, `wedge`/`land`, and `vee`/`lor` pairs are aliases. Each pair
+stores the same semantic symbol ID in the AST.
 
 ## Structured commands
 
