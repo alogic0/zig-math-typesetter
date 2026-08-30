@@ -46,6 +46,18 @@ const Context = struct {
                 };
                 try context.renderBranch("subsup", node.span, &children, depth);
             },
+            .limit_modified => |modified| {
+                const children = [_]NodeIndex{modified.base};
+                try context.renderBranch(
+                    switch (modified.modifier) {
+                        .limits => "limits",
+                        .no_limits => "nolimits",
+                    },
+                    node.span,
+                    &children,
+                    depth,
+                );
+            },
             .fraction => |fraction| {
                 const children = [_]NodeIndex{
                     fraction.numerator,
@@ -440,6 +452,21 @@ test "renders large-operator limit metadata" {
         \\)
         \\
     , output);
+}
+
+test "renders explicit script placement modifiers" {
+    var result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\int\\limits_0^1+\\sum\\nolimits_i",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(u8, output, "(limits 0..11") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "(nolimits 16..29") != null);
 }
 
 test "renders over and under annotations in semantic order" {

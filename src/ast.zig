@@ -36,6 +36,11 @@ pub const Subsup = struct {
     superscript: NodeIndex,
 };
 
+pub const LimitModified = struct {
+    base: NodeIndex,
+    modifier: command_registry.LimitModifier,
+};
+
 pub const Fraction = struct {
     numerator: NodeIndex,
     denominator: NodeIndex,
@@ -122,6 +127,7 @@ pub const Data = union(enum) {
     subscript: Script,
     superscript: Script,
     subsup: Subsup,
+    limit_modified: LimitModified,
     fraction: Fraction,
     root: Root,
     text: Span,

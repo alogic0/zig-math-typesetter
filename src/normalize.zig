@@ -233,6 +233,7 @@ const Normalizer = struct {
                 scripts.superscript,
                 style,
             ),
+            .limit_modified => |modified| normalizer.normalizeNode(modified.base, style),
             .fraction => |fraction| normalizer.addNode(.{
                 .span = parsed_node.span,
                 .style = style,
@@ -435,7 +436,10 @@ const Normalizer = struct {
                     try normalizer.normalizeNode(superscript, scriptStyle(base_style))
                 else
                     null,
-                .placement = normalizer.scriptPlacement(parsed_base, base_style),
+                .placement = if (normalizer.limitModifier(parsed_base)) |modifier| switch (modifier) {
+                    .limits => .limits,
+                    .no_limits => .side,
+                } else normalizer.scriptPlacement(parsed_base, base_style),
             } },
         });
     }
@@ -506,12 +510,23 @@ const Normalizer = struct {
         };
     }
 
+    fn limitModifier(
+        normalizer: Normalizer,
+        parsed_index: ast.NodeIndex,
+    ) ?command_registry.LimitModifier {
+        return switch (normalizer.parsed_tree.node(parsed_index).?.data) {
+            .limit_modified => |modified| modified.modifier,
+            else => null,
+        };
+    }
+
     fn limitBehavior(normalizer: Normalizer, parsed_index: ast.NodeIndex) ?command_registry.LimitBehavior {
         const base = normalizer.parsed_tree.node(parsed_index).?;
         return switch (base.data) {
             .symbol => |value| command_registry.lookupSymbol(value).limit_behavior,
             .named_operator => |value| command_registry.lookupNamedOperator(value).limit_behavior,
             .math_style => |styled| normalizer.limitBehavior(styled.body),
+            .limit_modified => |modified| normalizer.limitBehavior(modified.base),
             .group => |body| normalizer.limitBehavior(body),
             .row => |range| row: {
                 const children = normalizer.parsed_tree.children(range).?;
@@ -529,6 +544,7 @@ const Normalizer = struct {
     ) Style {
         return switch (normalizer.parsed_tree.node(parsed_index).?.data) {
             .math_style => |styled| styleForCommand(styled.kind),
+            .limit_modified => |modified| normalizer.styleForParsedBase(modified.base, inherited),
             else => inherited,
         };
     }
@@ -650,6 +666,36 @@ test "normalization resolves large operator limit placement" {
         else => return error.ExpectedScripts,
     };
     try std.testing.expectEqual(ScriptPlacement.side, inline_sum.placement);
+}
+
+test "explicit limit modifiers override style and operator defaults" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\int\\limits_0^1+\\sum\\nolimits_i^n",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+
+    var inline_document = try normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer inline_document.deinit();
+    const inline_children = inline_document.rowChildren(inline_document.root()).?;
+    const inline_integral = switch (inline_document.node(inline_children[0]).?.data) {
+        .scripts => |value| value,
+        else => return error.ExpectedScripts,
+    };
+    try std.testing.expectEqual(ScriptPlacement.limits, inline_integral.placement);
+
+    var display = try normalizeAlloc(std.testing.allocator, &parsed, .{
+        .display_mode = .display_math,
+    });
+    defer display.deinit();
+    const display_children = display.rowChildren(display.root()).?;
+    const display_sum = switch (display.node(display_children[2]).?.data) {
+        .scripts => |value| value,
+        else => return error.ExpectedScripts,
+    };
+    try std.testing.expectEqual(ScriptPlacement.side, display_sum.placement);
 }
 
 test "normalization preserves accent style and resolves named operator limits" {

@@ -205,6 +205,15 @@ otherwise. `\int` keeps side scripts in both styles.
 The multiple and contour integrals also keep side scripts. The six `\big...`
 operators use display limits like `\sum`.
 
+### Limit placement modifiers
+
+`\limits` and `\nolimits` may follow a large operator, named operator, or
+`\operatorname` and must appear before `_` and `^` scripts. `\limits` forces
+under/over placement in both inline and display styles; `\nolimits` forces side
+scripts in both styles. For example, `\int\limits_0^1` uses `munderover`, while
+`\sum\nolimits_{i=0}^n` uses `msubsup` even in display math. Misplaced,
+repeated, or post-script modifiers return `unexpected_token`.
+
 ## Named operators
 
 | Commands | Rendered text | Script placement |

@@ -228,7 +228,8 @@ const Parser = struct {
         const base = try parser.parsePrimary(depth);
         const base_item = parser.nodes.items[@intCast(base)];
         if (base_item.data == .spacing or base_item.data == .relax) return base;
-        return parser.parseScripts(base, depth);
+        const modified_base = try parser.parseLimitModifier(base);
+        return parser.parseScripts(modified_base, depth);
     }
 
     fn parsePrimary(parser: *Parser, depth: u16) ParseError!NodeIndex {
@@ -383,6 +384,7 @@ const Parser = struct {
             .accent => |accent| parser.parseAccent(command_token, depth, accent),
             .math_alphabet => |alphabet| parser.parseMathAlphabet(command_token, depth, alphabet),
             .math_style => |style| parser.parseMathStyle(command_token, depth, style),
+            .limit_modifier => parser.fail(.unexpected_token, command_token.span),
             .fraction => |kind| parser.parseFraction(command_token, depth, kind),
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
@@ -757,6 +759,48 @@ const Parser = struct {
         return .{ .value = value, .span = delimiter.span };
     }
 
+    fn parseLimitModifier(
+        parser: *Parser,
+        base: NodeIndex,
+    ) ParseError!NodeIndex {
+        parser.skipIgnored();
+        const candidate = parser.current();
+        if (candidate.kind != .control_word) return base;
+        const lexeme = candidate.lexeme(parser.source) orelse unreachable;
+        const entry = command_registry.lookup(lexeme[1..]) orelse return base;
+        const modifier = switch (entry.action) {
+            .limit_modifier => |value| value,
+            else => return base,
+        };
+        if (!parser.supportsLimitModifier(base)) {
+            return parser.fail(.unexpected_token, candidate.span);
+        }
+        parser.cursor += 1;
+        parser.skipIgnored();
+        const next = parser.current();
+        if (next.kind == .control_word) {
+            const next_lexeme = next.lexeme(parser.source) orelse unreachable;
+            if (command_registry.lookup(next_lexeme[1..])) |next_entry| {
+                if (next_entry.action == .limit_modifier) {
+                    return parser.fail(.unexpected_token, next.span);
+                }
+            }
+        }
+        return parser.addNode(.{
+            .span = .{ .start = parser.nodeSpan(base).start, .end = candidate.span.end },
+            .data = .{ .limit_modified = .{ .base = base, .modifier = modifier } },
+        });
+    }
+
+    fn supportsLimitModifier(parser: Parser, base: NodeIndex) bool {
+        return switch (parser.nodes.items[@intCast(base)].data) {
+            .symbol => |symbol| command_registry.lookupSymbol(symbol).atom_class == .large_operator,
+            .named_operator, .operator_name => true,
+            .math_style => |styled| parser.supportsLimitModifier(styled.body),
+            else => false,
+        };
+    }
+
     fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
         var subscript: ?NodeIndex = null;
         var superscript: ?NodeIndex = null;
@@ -1111,6 +1155,68 @@ test "registered symbols accept scripts and aliases share semantics" {
     const alias_children = aliases_tree.rowChildren(aliases_tree.root()).?;
     try expectSymbol(.less_than_or_equal, aliases_tree.node(alias_children[0]).?);
     try expectSymbol(.less_than_or_equal, aliases_tree.node(alias_children[1]).?);
+}
+
+test "limit modifiers follow operators and precede scripts" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\int\\limits_0^1+\\sum\\nolimits_{i=0}^n+\\lim\\limits_{x\\to0}",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    const integral = switch (tree.node(children[0]).?.data) {
+        .subsup => |value| value,
+        else => return error.ExpectedCombinedScripts,
+    };
+    const integral_modifier = switch (tree.node(integral.base).?.data) {
+        .limit_modified => |value| value,
+        else => return error.ExpectedLimitModifier,
+    };
+    try std.testing.expectEqual(command_registry.LimitModifier.limits, integral_modifier.modifier);
+    const sum = switch (tree.node(children[2]).?.data) {
+        .subsup => |value| value,
+        else => return error.ExpectedCombinedScripts,
+    };
+    const sum_modifier = switch (tree.node(sum.base).?.data) {
+        .limit_modified => |value| value,
+        else => return error.ExpectedLimitModifier,
+    };
+    try std.testing.expectEqual(command_registry.LimitModifier.no_limits, sum_modifier.modifier);
+    const limit = switch (tree.node(children[4]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    const named_modifier = switch (tree.node(limit.base).?.data) {
+        .limit_modified => |value| value,
+        else => return error.ExpectedLimitModifier,
+    };
+    try std.testing.expectEqual(command_registry.LimitModifier.limits, named_modifier.modifier);
+
+    var no_scripts = try parseAlloc(std.testing.allocator, "\\sum\\limits+x", .{});
+    defer no_scripts.deinit();
+    const no_scripts_parsed = try expectParsed(no_scripts);
+    const no_scripts_tree = no_scripts_parsed.tree();
+    try expectData(
+        .limit_modified,
+        no_scripts_tree.node(no_scripts_tree.rowChildren(no_scripts_tree.root()).?[0]).?,
+    );
+}
+
+test "limit modifiers reject invalid positions and duplicates" {
+    const cases = [_]struct { source: []const u8, span: Span }{
+        .{ .source = "x\\limits_1", .span = .{ .start = 1, .end = 8 } },
+        .{ .source = "\\limits_1", .span = .{ .start = 0, .end = 7 } },
+        .{ .source = "\\sum\\limits\\nolimits_1", .span = .{ .start = 11, .end = 20 } },
+        .{ .source = "\\sum_i\\limits", .span = .{ .start = 6, .end = 13 } },
+    };
+    for (cases) |case| {
+        var result = try parseAlloc(std.testing.allocator, case.source, .{});
+        defer result.deinit();
+        try expectDiagnostic(result, .unexpected_token, case.span);
+    }
 }
 
 test "parses expanded identifiers operators relations and aliases" {

@@ -327,6 +327,7 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .accent => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
         .math_alphabet => std.fmt.allocPrint(allocator, "\\{s}{{Ax1}}", .{entry.name}),
         .math_style => std.fmt.allocPrint(allocator, "\\{s}{{x}}", .{entry.name}),
+        .limit_modifier => std.fmt.allocPrint(allocator, "\\sum\\{s}_i", .{entry.name}),
         .fraction => std.fmt.allocPrint(allocator, "\\{s}{{x}}{{y}}", .{entry.name}),
         .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
         .text => allocator.dupe(u8, "\\text{plain text}"),

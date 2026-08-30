@@ -38,6 +38,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - Bounded one-column `\substack` rows for multi-line scripts and limits.
 - A compact, undecorated `smallmatrix` environment in the optional AMS profile.
 - Scoped `\mathfrak` Latin letters through MathML Core-safe Unicode mapping.
+- Explicit `\limits` and `\nolimits` overrides for large and named operators.
 
 ## [0.4.0] - 2026-08-30
 

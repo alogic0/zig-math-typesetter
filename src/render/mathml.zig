@@ -490,6 +490,28 @@ test "renders display limits and integral side scripts" {
     );
 }
 
+test "renders explicit limits and nolimits placement" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\int\\limits_0^1+\\sum\\nolimits_i^n",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .display_mode = .display_math };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"block\"><mrow>" ++
+            "<munderover><mo>∫</mo><mn>0</mn><mn>1</mn></munderover><mo>+</mo>" ++
+            "<msubsup><mo>∑</mo><mi>i</mi><mi>n</mi></msubsup></mrow></math>",
+        output,
+    );
+}
+
 test "renders extended integrals with side scripts and big operators with display limits" {
     const options: options_module.Options = .{ .display_mode = .display_math };
     var parse_result = try parser.parseAlloc(

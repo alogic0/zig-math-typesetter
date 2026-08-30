@@ -4,7 +4,7 @@
 
 Version 0.4.0 includes the complete 0.2 core profile plus an optional cumulative
 AMS table profile. The library includes
-bounded parsing, the documented 236-entry command registry, optional bounded
+bounded parsing, the documented 238-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
 and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
@@ -436,16 +436,17 @@ are implemented. Fractions require two brace-group arguments, may nest, and may
 take scripts. Square roots require a brace-group radicand; indexed roots add an
 optional bracketed expression. Roots may also nest and take scripts. The parsed
 document owns the source, tokens, nodes, and child-index storage as one lifetime.
-The compile-time registry currently maps 236 control-sequence spellings to
+The compile-time registry currently maps 238 control-sequence spellings to
 typed parser actions: 160 spellings for 150 semantic symbols, 29 named operators,
-seven spacing commands, one no-op, and 39 structured commands. The structured
+seven spacing commands, one no-op, and 41 structured commands. The structured
 set includes `\frac`, `\sqrt`, `\text`, line and point accents, annotations,
 paired fences, one-column `\substack` limits, AMS environment delimiters, and eight scoped mathematical
 alphabets. The symbol set
 includes lowercase and uppercase Greek, common variants,
 arrows, set notation, relations, binary operators, and ordinary mathematical
 symbols. `\sum`, `\prod`, and `\coprod` carry display-limit metadata, while
-`\int` retains side scripts. The initial text action preserves a flat UTF-8 content span while
+`\int` retains side scripts unless explicitly overridden by `\limits` or
+`\nolimits`. The initial text action preserves a flat UTF-8 content span while
 rejecting nested groups and embedded commands. Accents and explicit over/under
 annotations use typed semantic children and accept scripts. Other
 structured commands remain for subsequent parser slices. Paired fences support

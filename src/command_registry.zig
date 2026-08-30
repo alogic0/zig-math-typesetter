@@ -173,6 +173,11 @@ pub const LimitBehavior = enum {
     display_limits,
 };
 
+pub const LimitModifier = enum {
+    limits,
+    no_limits,
+};
+
 pub const Accent = enum {
     hat,
     vector,
@@ -289,6 +294,7 @@ pub const Action = union(enum) {
     accent: Accent,
     math_alphabet: MathAlphabet,
     math_style: MathStyle,
+    limit_modifier: LimitModifier,
     fraction: FractionKind,
     square_root,
     text,
@@ -726,6 +732,8 @@ pub const entries = [_]Entry{
     .{ .name = "textstyle", .action = .{ .math_style = .text } },
     .{ .name = "scriptstyle", .action = .{ .math_style = .script } },
     .{ .name = "scriptscriptstyle", .action = .{ .math_style = .script_script } },
+    .{ .name = "limits", .action = .{ .limit_modifier = .limits } },
+    .{ .name = "nolimits", .action = .{ .limit_modifier = .no_limits } },
     .{ .name = "overline", .action = .overline },
     .{ .name = "underline", .action = .underline },
     .{ .name = "overbrace", .action = .overbrace },
@@ -801,7 +809,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .math_alphabet, .math_style, .fraction, .square_root, .text, .operator_name, .parenthesized_modulo, .substack, .overline, .underline, .overbrace, .underbrace, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
+        .named_operator, .accent, .math_alphabet, .math_style, .limit_modifier, .fraction, .square_root, .text, .operator_name, .parenthesized_modulo, .substack, .overline, .underline, .overbrace, .underbrace, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
     };
 }
 
@@ -858,6 +866,13 @@ test "registry resolves symbols, aliases, and structured actions" {
         },
     );
     try std.testing.expectEqual(
+        LimitModifier.limits,
+        switch (lookup("limits").?.action) {
+            .limit_modifier => |value| value,
+            else => return error.ExpectedLimitModifier,
+        },
+    );
+    try std.testing.expectEqual(
         NamedOperator.lim,
         switch (lookup("lim").?.action) {
             .named_operator => |value| value,
@@ -876,7 +891,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 236), entries.len);
+    try std.testing.expectEqual(@as(usize, 238), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);
