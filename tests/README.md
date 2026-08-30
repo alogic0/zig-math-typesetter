@@ -3,7 +3,8 @@
 `conformance.zig` derives coverage from the compile-time command registry. It
 checks documentation coverage, representative inline and display structures,
 the exact MathML element/attribute contract, hostile source, resource limits,
-stable diagnostics, and a deterministic 1,024-case arbitrary-input corpus.
+stable diagnostics, declaration-buffer session creation, and a deterministic
+1,024-case arbitrary-input corpus.
 
 Small unit and allocation-failure tests remain next to the Zig source they
 exercise. Run all tests with `./build.sh test`, or the cross-module corpus alone

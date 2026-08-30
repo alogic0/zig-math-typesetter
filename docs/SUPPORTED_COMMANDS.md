@@ -271,10 +271,10 @@ form aligned pairs without admitting source-controlled attributes.
 
 ## Deferred commands
 
-Wide and extensible accents, source-defined macros such as `\def` and
-`\newcommand`, and macro mutation commands remain unsupported. They return
-`unknown_command` until their registry entries and parser behavior are
-implemented and documented.
+Wide and extensible accents, definition commands such as `\def` and
+`\newcommand` inside expressions, and macro mutation commands remain
+unsupported. They return `unknown_command` until their registry entries and
+parser behavior are implemented and documented.
 
 ## Caller-provided macro expansion
 
@@ -301,3 +301,21 @@ copies of their definitions; expansion counters reset for every expression.
 `max_expanded_tokens`, and `max_expanded_bytes` bound independent resources.
 Expansion and downstream parse diagnostics are mapped to byte spans in the
 caller's original source.
+
+## Separate macro declaration buffers
+
+`parseMacroDeclarationsAlloc` accepts a separate buffer containing comments,
+whitespace, and restricted `\newcommand{\name}[N]{replacement}` declarations.
+The optional argument count is one digit from zero through nine. Replacement
+groups may contain nested groups, escaped braces, and comments.
+
+The successful result owns one source copy plus a definition slice whose names
+and replacements borrow from that copy. `MacroDeclarationResult.deinit`
+releases both. Malformed UTF-8, syntax, source size, and definition count return
+stable `MacroDeclarationDiagnosticCode` values with byte spans; allocation
+failures remain Zig errors. Macro names, replacements, duplicates, built-in
+collisions, and expansion limits are still validated by `MacroSession.init`.
+
+This API parses configuration data only. It does not recognize Markdown fences,
+execute definitions, mutate sessions, or enable `\newcommand` inside a math
+expression.

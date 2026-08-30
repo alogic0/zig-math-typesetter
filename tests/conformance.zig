@@ -241,6 +241,67 @@ test "caller macros remain safe bounded and source mapped" {
     );
 }
 
+test "declaration buffers create safe bounded macro sessions" {
+    var declaration_result = try math.parseMacroDeclarationsAlloc(
+        std.testing.allocator,
+        \\% Portable declarations
+        \\\newcommand{\safe}[1]{\text{#1}}
+        \\\newcommand{\f}[2]{#1f(#2)}
+    ,
+        .{},
+    );
+    defer declaration_result.deinit();
+    const definitions = switch (declaration_result) {
+        .declarations => |declarations| declarations.definitions,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+    var session = try math.MacroSession.init(std.testing.allocator, definitions, .{});
+    defer session.deinit();
+    var rendered = try session.renderMathMlAlloc(
+        std.testing.allocator,
+        "\\f{x}{y}+\\safe{<script>&}",
+        .{},
+    );
+    defer rendered.deinit(std.testing.allocator);
+    const output = switch (rendered) {
+        .output => |value| value,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+    try expectSafeMathMl(output, .inline_math);
+    try std.testing.expect(std.mem.indexOf(u8, output, "&lt;script&gt;&amp;") != null);
+
+    var malformed = try math.parseMacroDeclarationsAlloc(
+        std.testing.allocator,
+        "\\newcommand{x}{x}",
+        .{},
+    );
+    defer malformed.deinit();
+    const failure = switch (malformed) {
+        .diagnostic => |value| value,
+        .declarations => return error.ExpectedDiagnostic,
+    };
+    try std.testing.expectEqual(
+        math.MacroDeclarationDiagnosticCode.expected_macro_name,
+        failure.code,
+    );
+    try std.testing.expectEqual(math.Span{ .start = 11, .end = 12 }, failure.span);
+
+    var collision_result = try math.parseMacroDeclarationsAlloc(
+        std.testing.allocator,
+        "\\newcommand{\\frac}[2]{#1/#2}",
+        .{},
+    );
+    defer collision_result.deinit();
+    const collision_definitions = switch (collision_result) {
+        .declarations => |declarations| declarations.definitions,
+        .diagnostic => return error.UnexpectedDiagnostic,
+    };
+    try std.testing.expectError(
+        error.BuiltInRedefinition,
+        math.MacroSession.init(std.testing.allocator, collision_definitions, .{}),
+    );
+}
+
 test "deterministic arbitrary-input regression corpus terminates safely" {
     const alphabet = "abcXYZ019{}[]_^+-*/=<>|,.;!?% \\&\n";
     var state: u64 = 0x6a09e667f3bcc909;

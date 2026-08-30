@@ -2,7 +2,7 @@
 
 ## Profile
 
-Version 0.3.0 retains the version 0.2.0 command surface in the default `core`
+Version 0.4.0 retains the version 0.3.0 command surface in the default `core`
 profile. The optional cumulative `ams` profile additionally enables the documented matrix,
 cases, and aligned environments. The complete, case-sensitive surface is
 [Supported commands](SUPPORTED_COMMANDS.md). A construct is supported only when
@@ -16,8 +16,8 @@ network, font, or DOM behavior.
 
 ## Deliberately unsupported
 
-- source-defined macros such as `\def` and `\newcommand`, mutable definitions,
-  and process-global macro state;
+- definition commands inside expressions, mutable definitions, and
+  process-global macro state;
 - generic arrays with source-defined column specifications, `alignedat`, and
   other unlisted environments;
 - equation numbering and cross-references;
@@ -34,6 +34,10 @@ Caller-provided token macros are an opt-in extension over the command profile.
 Definitions are validated and copied into an isolated one-shot or reusable
 caller-owned session. Built-ins cannot be redefined, and expansion is bounded
 independently by invocation count, recursion depth, token count, and byte count.
+Hosts may obtain the same definition data from a separate restricted
+`\newcommand{\name}[N]{replacement}` buffer. Declaration parsing owns its input
+copy, reports stable byte-spanned diagnostics, and does not execute definitions
+or alter expression-parser state.
 
 ## Output and host boundary
 
@@ -52,7 +56,7 @@ browser matrix.
 
 ## Stability
 
-Diagnostic numeric values, explicit ownership rules, and the 0.3 command/output
+Diagnostic numeric values, explicit ownership rules, and the 0.4 command/output
 contract are intentional compatibility surfaces. Before 1.0, Zig API names and
 tree internals may change between minor versions. Removing syntax or changing
 the meaning of an accepted expression requires a changelog entry and a minor

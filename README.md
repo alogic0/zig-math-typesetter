@@ -8,7 +8,7 @@ package is intended to be reusable by projects such as Zig Markdown Viewer
 without depending on Markdown syntax, JavaScript, browser DOM APIs, fonts, or
 runtime network access.
 
-The 0.2 core profile contains the foundational public contracts, bounded
+The 0.4 package contains the foundational public contracts, bounded
 UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
 rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
 relation symbol commands, including variants, arrows, and set notation. The
@@ -29,6 +29,8 @@ rendering APIs are available for native and freestanding-Wasm callers.
 Caller-provided token macros are available through isolated one-shot helpers or
 reusable, explicitly owned sessions. Expansion is bounded by independent
 recursion, invocation, token, and byte limits.
+Separate declaration buffers can be parsed through a restricted, allocator-owned
+`\newcommand` API without enabling definition commands inside expressions.
 
 The optional `ams` profile adds bounded `matrix`, `pmatrix`, `bmatrix`,
 `Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, and `aligned` environments. These
@@ -93,7 +95,27 @@ defer result.deinit(allocator);
 
 Use `MacroSession.init` when the same validated definitions should be reused
 across expressions. Sessions own their definitions and must be deinitialized.
-Source commands such as `\def` and `\newcommand` remain unsupported.
+
+Hosts that store declarations as text can parse a separate restricted buffer:
+
+```zig
+var declaration_result = try math.parseMacroDeclarationsAlloc(
+    allocator,
+    "\\newcommand{\\f}[2]{#1f(#2)}",
+    .{},
+);
+defer declaration_result.deinit();
+
+const definitions = switch (declaration_result) {
+    .declarations => |declarations| declarations.definitions,
+    .diagnostic => |failure| return report(failure),
+};
+```
+
+The returned declarations own a source copy and their definition slices remain
+valid until `declaration_result.deinit()`. Pass them to `MacroSession.init`
+before that point; the session copies and owns its validated definitions.
+Expression commands such as `\def` and `\newcommand` remain unsupported.
 
 ## AMS environments
 

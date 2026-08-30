@@ -2,10 +2,11 @@
 
 ## Status
 
-Version 0.3.0 includes the complete 0.2 core profile plus an optional cumulative
+Version 0.4.0 includes the complete 0.2 core profile plus an optional cumulative
 AMS table profile. The library includes
 bounded parsing, the documented 142-entry command registry, optional bounded
-token macros, backend-neutral normalization, safe Presentation MathML, staged
+token macros, restricted declaration-buffer parsing, backend-neutral
+normalization, safe Presentation MathML, staged
 and one-shot public APIs, native and freestanding-Wasm checks, downstream viewer
 integration, and an executable compatibility and hostile-input corpus.
 
@@ -106,7 +107,21 @@ defer result.deinit(allocator);
 `MacroSession.init` provides an explicitly owned reusable definition set when
 multiple expressions use the same macros.
 
-Both result unions keep source diagnostics distinct from Zig allocation and
+Implemented declaration-buffer shape:
+
+```zig
+var declarations = try math.parseMacroDeclarationsAlloc(
+    allocator,
+    "\\newcommand{\\f}[2]{#1f(#2)}",
+    .{},
+);
+defer declarations.deinit();
+```
+
+This parses configuration data separately from expression input and returns
+owned definitions or a typed byte-spanned declaration diagnostic.
+
+The result unions keep source diagnostics distinct from Zig allocation and
 writer errors. These declarations remain pre-1.0 APIs rather than frozen
 compatibility promises.
 
@@ -530,6 +545,23 @@ commands remain unsupported.
 
 Exit criteria: macros remain opt-in, bounded, isolated by default, and removable
 from builds that do not enable them.
+
+### Milestone 8: Restricted macro declaration input
+
+Progress: complete. A separate allocator-owned parser accepts only comments,
+whitespace, and `\newcommand{\name}[N]{replacement}` declarations. It reports
+stable syntax, UTF-8, source-size, and definition-count diagnostics with byte
+spans. Successful definitions flow through the existing immutable session
+validation, so duplicates, built-in collisions, replacements, arguments, and
+expansion remain bounded by one implementation.
+
+- Add an owned declaration result with explicit source lifetime.
+- Keep declaration parsing independent of Markdown and expression parsing.
+- Compile and exercise the public API on native and freestanding Wasm targets.
+- Replace downstream duplicate declaration parsers with this package API.
+
+Exit criteria: hosts can load portable declaration text without enabling
+mutable expression commands or adding filesystem, browser, or global state.
 
 ### Future milestone: HTML/CSS layout backend
 

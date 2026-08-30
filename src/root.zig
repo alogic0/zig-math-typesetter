@@ -10,7 +10,7 @@ const internal_normalize = @import("normalize.zig");
 const internal_parser = @import("parser.zig");
 const mathml_renderer = @import("render/mathml.zig");
 
-pub const version = "0.3.0";
+pub const version = "0.4.0";
 
 pub const diagnostic = @import("diagnostic.zig");
 pub const limits = @import("limits.zig");
@@ -507,5 +507,5 @@ test "one-shot macro rendering cleans up every allocation failure" {
 test "public contract and internal pipeline load" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(@import("internal.zig"));
-    try std.testing.expectEqualStrings("0.3.0", version);
+    try std.testing.expectEqualStrings("0.4.0", version);
 }

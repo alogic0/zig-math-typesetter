@@ -21,6 +21,7 @@ root.zig
   +-- document.zig
   |
   +-- macro_expander.zig
+  +-- macro_declarations.zig
   |
   +-- parser.zig ------- ast.zig
   |       |                 |
@@ -47,6 +48,7 @@ while keeping lexer tokens and internal tree details private.
 Implemented public operations:
 
 - parse an owned document;
+- parse an owned restricted macro declaration buffer;
 - render a parsed document to a writer;
 - render MathML into an owned slice; and
 - format stable diagnostics.
@@ -171,6 +173,17 @@ Serialized output retains token boundaries, and a per-byte origin map translates
 expansion and parser diagnostics back to the original input span. Built-in
 commands cannot be redefined. Source-level definition and mutation commands are
 outside the implemented surface.
+
+### `src/macro_declarations.zig`
+
+Parses a separate configuration buffer containing only comments, whitespace,
+and restricted `\newcommand{\name}[N]{replacement}` declarations. Successful
+results own one source copy and a definition slice borrowing from it. Syntax,
+UTF-8, source-size, and definition-count failures use a declaration-specific
+stable diagnostic code and byte span; allocation remains a Zig error.
+
+This module does not recognize Markdown, execute definitions, or mutate a macro
+session. Its output flows through `macro_expander.zig` validation before use.
 
 ### `src/command_registry.zig`
 

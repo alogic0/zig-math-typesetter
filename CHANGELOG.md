@@ -5,6 +5,17 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-08-30
+
+### Added
+
+- Allocator-owned parsing for separate restricted
+  `\newcommand{\name}[N]{replacement}` declaration buffers.
+- Eight stable declaration diagnostic codes with byte spans for malformed
+  syntax, UTF-8, source limits, and definition-count limits.
+- Native conformance, allocation-failure, ownership, and freestanding-Wasm
+  coverage for declaration parsing and session creation.
+
 ## [0.3.0] - 2026-08-30
 
 ### Added
@@ -55,7 +66,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - A trailing lone backslash now returns `unknown_command` instead of reaching a
   debug assertion.
 
-[Unreleased]: https://github.com/alogic0/zig-math-typesetter/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/alogic0/zig-math-typesetter/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/alogic0/zig-math-typesetter/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/alogic0/zig-math-typesetter/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alogic0/zig-math-typesetter/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alogic0/zig-math-typesetter/releases/tag/v0.1.0
