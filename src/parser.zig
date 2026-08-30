@@ -178,6 +178,10 @@ const Parser = struct {
             .fraction => parser.parseFraction(command_token, depth),
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
+            .overline => parser.parseUnaryStructure(command_token, depth, .overline),
+            .underline => parser.parseUnaryStructure(command_token, depth, .underline),
+            .overset => parser.parseAnnotation(command_token, depth, .overset),
+            .underset => parser.parseAnnotation(command_token, depth, .underset),
         };
     }
 
@@ -280,6 +284,38 @@ const Parser = struct {
                 else => parser.cursor += 1,
             }
         }
+    }
+
+    fn parseUnaryStructure(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        comptime tag: std.meta.Tag(ast.Data),
+    ) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const body = try parser.parseRequiredGroup(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(body).end },
+            .data = @unionInit(ast.Data, @tagName(tag), body),
+        });
+    }
+
+    fn parseAnnotation(
+        parser: *Parser,
+        command_token: Token,
+        depth: u16,
+        comptime tag: std.meta.Tag(ast.Data),
+    ) ParseError!NodeIndex {
+        parser.cursor += 1;
+        const annotation = try parser.parseRequiredGroup(depth);
+        const base = try parser.parseRequiredGroup(depth);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = parser.nodeSpan(base).end },
+            .data = @unionInit(ast.Data, @tagName(tag), ast.Annotation{
+                .base = base,
+                .annotation = annotation,
+            }),
+        });
     }
 
     fn parseScripts(parser: *Parser, base: NodeIndex, depth: u16) ParseError!NodeIndex {
@@ -916,6 +952,75 @@ test "text requires a flat brace group" {
     try expectDiagnostic(command, .unsupported_command, .{ .start = 8, .end = 14 });
 }
 
+test "parses over and under structures in semantic order" {
+    var result = try parseAlloc(
+        std.testing.allocator,
+        "\\overline{x}+\\underline{y}+\\overset{!}{=}+\\underset{i}{\\sum}",
+        .{},
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const children = tree.rowChildren(tree.root()).?;
+    try std.testing.expectEqual(@as(usize, 7), children.len);
+    try expectData(.overline, tree.node(children[0]).?);
+    try expectData(.underline, tree.node(children[2]).?);
+
+    const over = switch (tree.node(children[4]).?.data) {
+        .overset => |value| value,
+        else => return error.ExpectedOverset,
+    };
+    try expectData(.group, tree.node(over.base).?);
+    try expectData(.group, tree.node(over.annotation).?);
+    const over_base = try expectGroupBody(tree, over.base);
+    try expectData(.operator, tree.node(tree.rowChildren(over_base).?[0]).?);
+    const over_annotation = try expectGroupBody(tree, over.annotation);
+    try expectData(.punctuation, tree.node(tree.rowChildren(over_annotation).?[0]).?);
+
+    const under = switch (tree.node(children[6]).?.data) {
+        .underset => |value| value,
+        else => return error.ExpectedUnderset,
+    };
+    const under_base = try expectGroupBody(tree, under.base);
+    try expectSymbol(.summation, tree.node(tree.rowChildren(under_base).?[0]).?);
+}
+
+test "over and under structures nest and accept scripts" {
+    var result = try parseAlloc(std.testing.allocator, "\\overline{\\underline{x}}^2", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const scripted = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .superscript => |value| value,
+        else => return error.ExpectedSuperscript,
+    };
+    const overline = tree.node(scripted.base).?;
+    const overline_body = switch (overline.data) {
+        .overline => |value| value,
+        else => return error.ExpectedOverline,
+    };
+    const body = try expectGroupBody(tree, overline_body);
+    try expectData(.underline, tree.node(tree.rowChildren(body).?[0]).?);
+}
+
+test "over and under structures require brace-group arguments" {
+    var missing_overline = try parseAlloc(std.testing.allocator, "\\overline", .{});
+    defer missing_overline.deinit();
+    try expectDiagnostic(missing_overline, .missing_argument, .{ .start = 9, .end = 9 });
+
+    var missing_annotation = try parseAlloc(std.testing.allocator, "\\overset", .{});
+    defer missing_annotation.deinit();
+    try expectDiagnostic(missing_annotation, .missing_argument, .{ .start = 8, .end = 8 });
+
+    var missing_base = try parseAlloc(std.testing.allocator, "\\overset{a}", .{});
+    defer missing_base.deinit();
+    try expectDiagnostic(missing_base, .missing_argument, .{ .start = 11, .end = 11 });
+
+    var ungrouped_base = try parseAlloc(std.testing.allocator, "\\underset{a}x", .{});
+    defer ungrouped_base.deinit();
+    try expectDiagnostic(ungrouped_base, .missing_argument, .{ .start = 12, .end = 13 });
+}
+
 test "parses individual superscript and subscript nodes" {
     var superscript_result = try parseAlloc(std.testing.allocator, "x^2", .{});
     defer superscript_result.deinit();
@@ -1119,7 +1224,7 @@ test "checks nesting and node limits" {
 }
 
 fn exerciseAllocationFailures(allocator: Allocator) !void {
-    var result = try parseAlloc(allocator, "\\text{area} = \\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2} \\le \\pi", .{});
+    var result = try parseAlloc(allocator, "\\overset{n}{\\sum} \\text{area} = \\frac{\\sqrt[3]{\\alpha_{b+c}}}{\\beta_2} \\le \\pi", .{});
     defer result.deinit();
     _ = try expectParsed(result);
 }

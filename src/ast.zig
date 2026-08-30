@@ -41,6 +41,11 @@ pub const Root = struct {
     index: ?NodeIndex,
 };
 
+pub const Annotation = struct {
+    base: NodeIndex,
+    annotation: NodeIndex,
+};
+
 pub const Data = union(enum) {
     row: ChildRange,
     group: NodeIndex,
@@ -50,6 +55,10 @@ pub const Data = union(enum) {
     fraction: Fraction,
     root: Root,
     text: Span,
+    overline: NodeIndex,
+    underline: NodeIndex,
+    overset: Annotation,
+    underset: Annotation,
     symbol: Symbol,
     identifier,
     number,

@@ -17,8 +17,9 @@ side-script operators such as `\int`. The first structured command, `\frac`, sup
 nested and scripted fractions with two required brace-group arguments. Square
 and indexed roots are available through `\sqrt`. A deterministic debug-tree
 backend is available for parser review. `\text` supports an initial flat,
-verbatim plain-text subset. Normalization and formula rendering are not
-implemented yet.
+verbatim plain-text subset. Overlines, underlines, and explicit over/under
+annotations are represented semantically. Normalization and formula rendering
+are not implemented yet.
 
 ## Documents
 

@@ -137,8 +137,22 @@ separators return `unsupported_command`. A missing or ungrouped argument returns
 `missing_argument`; a missing closing brace returns `unclosed_group` at the
 opening brace. Future MathML rendering will XML-escape all preserved content.
 
+### `\overline{body}` and `\underline{body}`
+
+These commands require one brace-group body and create semantic line-accent
+nodes. They may nest and may take scripts. Missing or ungrouped bodies return
+`missing_argument` at the token found where the group should begin.
+
+### `\overset{annotation}{base}` and `\underset{annotation}{base}`
+
+These commands require two brace groups in source order: annotation, then base.
+The semantic node stores named base and annotation children so renderers do not
+depend on source argument order. The complete construction may take scripts.
+Missing or ungrouped arguments return `missing_argument` at the corresponding
+position.
+
 ## Deferred commands
 
-Fences, spacing, accents, arrays, and macro-related commands remain unsupported.
-They return `unknown_command` until their registry entries and parser behavior
-are implemented and documented.
+Fences, spacing, other accents, arrays, and macro-related commands remain
+unsupported. They return `unknown_command` until their registry entries and
+parser behavior are implemented and documented.

@@ -100,6 +100,10 @@ pub const Action = union(enum) {
     fraction,
     square_root,
     text,
+    overline,
+    underline,
+    overset,
+    underset,
 };
 
 pub const Entry = struct {
@@ -257,6 +261,10 @@ pub const entries = [_]Entry{
     .{ .name = "frac", .action = .fraction },
     .{ .name = "sqrt", .action = .square_root },
     .{ .name = "text", .action = .text },
+    .{ .name = "overline", .action = .overline },
+    .{ .name = "underline", .action = .underline },
+    .{ .name = "overset", .action = .overset },
+    .{ .name = "underset", .action = .underset },
 };
 
 pub fn lookup(name: []const u8) ?*const Entry {
@@ -290,7 +298,7 @@ fn symbolCommand(name: []const u8, semantic_symbol: Symbol) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .fraction, .square_root, .text => null,
+        .fraction, .square_root, .text, .overline, .underline, .overset, .underset => null,
     };
 }
 
@@ -326,12 +334,16 @@ test "registry resolves symbols, aliases, and structured actions" {
         std.meta.Tag(Action).text,
         std.meta.activeTag(lookup("text").?.action),
     );
+    try std.testing.expectEqual(
+        std.meta.Tag(Action).overset,
+        std.meta.activeTag(lookup("overset").?.action),
+    );
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("Alpha"));
     try std.testing.expectEqual(@as(?*const Entry, null), lookup("unknown"));
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 76), entries.len);
+    try std.testing.expectEqual(@as(usize, 80), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         for (entry.name) |byte| try std.testing.expect(std.ascii.isAlphabetic(byte));

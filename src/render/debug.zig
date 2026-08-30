@@ -68,6 +68,22 @@ const Context = struct {
                 try context.writer.printStringEscaped(sourceSlice(context.source, content_span));
                 try context.writer.writeByte(')');
             },
+            .overline => |body| {
+                const children = [_]NodeIndex{body};
+                try context.renderBranch("overline", node.span, &children, depth);
+            },
+            .underline => |body| {
+                const children = [_]NodeIndex{body};
+                try context.renderBranch("underline", node.span, &children, depth);
+            },
+            .overset => |annotation| {
+                const children = [_]NodeIndex{ annotation.base, annotation.annotation };
+                try context.renderBranch("overset", node.span, &children, depth);
+            },
+            .underset => |annotation| {
+                const children = [_]NodeIndex{ annotation.base, annotation.annotation };
+                try context.renderBranch("underset", node.span, &children, depth);
+            },
             .symbol => |symbol| {
                 const symbol_info = command_registry.lookupSymbol(symbol);
                 try context.indent(depth);
@@ -311,6 +327,39 @@ test "renders large-operator limit metadata" {
         \\(row 0..8
         \\  (symbol 0..4 summation "\xe2\x88\x91" operator large_operator display_limits)
         \\  (symbol 4..8 integral "\xe2\x88\xab" operator large_operator scripts)
+        \\)
+        \\
+    , output);
+}
+
+test "renders over and under annotations in semantic order" {
+    var result = try parser.parseAlloc(std.testing.allocator, "\\overset{!}{=}\\underline{x}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const output = try renderAlloc(std.testing.allocator, &parsed);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        \\(row 0..27
+        \\  (overset 0..14
+        \\    (group 11..14
+        \\      (row 12..13
+        \\        (operator 12..13 "=")
+        \\      )
+        \\    )
+        \\    (group 8..11
+        \\      (row 9..10
+        \\        (punctuation 9..10 "!")
+        \\      )
+        \\    )
+        \\  )
+        \\  (underline 14..27
+        \\    (group 24..27
+        \\      (row 25..26
+        \\        (identifier 25..26 "x")
+        \\      )
+        \\    )
+        \\  )
         \\)
         \\
     , output);
