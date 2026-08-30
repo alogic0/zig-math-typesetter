@@ -259,9 +259,14 @@ grammar and add compiled parentheses, brackets, braces, single vertical bars,
 or double vertical bars around the `mtable`. Environment names are exact and
 case-sensitive.
 
+`cases` uses the same bounded row and cell grammar and renders a compiled left
+brace followed by the table, with no closing delimiter. It is intended for
+piecewise definitions such as
+`\begin{cases}x & x > 0 \\ -x & x \le 0\end{cases}`.
+
 ## Deferred commands
 
-Wide and extensible accents, cases, aligned structures, source-defined macros such as `\def` and
+Wide and extensible accents, aligned structures, source-defined macros such as `\def` and
 `\newcommand`, and macro mutation commands remain unsupported. They return
 `unknown_command` until their registry entries and parser behavior are
 implemented and documented.

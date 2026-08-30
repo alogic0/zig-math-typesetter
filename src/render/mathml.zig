@@ -137,18 +137,21 @@ const Context = struct {
     }
 
     fn renderTable(context: Context, table: normalize.Table) Writer.Error!void {
-        const delimiters: ?struct { left: []const u8, right: []const u8 } = switch (table.kind) {
-            .matrix => null,
+        const delimiters: struct { left: ?[]const u8, right: ?[]const u8 } = switch (table.kind) {
+            .matrix => .{ .left = null, .right = null },
             .parenthesized_matrix => .{ .left = "(", .right = ")" },
             .bracketed_matrix => .{ .left = "[", .right = "]" },
             .braced_matrix => .{ .left = "{", .right = "}" },
             .determinant => .{ .left = "|", .right = "|" },
             .double_determinant => .{ .left = "‖", .right = "‖" },
-            .cases, .aligned => unreachable,
+            .cases => .{ .left = "{", .right = null },
+            .aligned => unreachable,
         };
-        if (delimiters) |fences| {
-            try context.writer.writeAll("<mrow><mo>");
-            try writeEscaped(context.writer, fences.left);
+        const fenced = delimiters.left != null or delimiters.right != null;
+        if (fenced) try context.writer.writeAll("<mrow>");
+        if (delimiters.left) |left| {
+            try context.writer.writeAll("<mo>");
+            try writeEscaped(context.writer, left);
             try context.writer.writeAll("</mo>");
         }
         try context.writer.writeAll("<mtable>");
@@ -156,11 +159,12 @@ const Context = struct {
             try context.renderNode(row);
         }
         try context.writer.writeAll("</mtable>");
-        if (delimiters) |fences| {
+        if (delimiters.right) |right| {
             try context.writer.writeAll("<mo>");
-            try writeEscaped(context.writer, fences.right);
-            try context.writer.writeAll("</mo></mrow>");
+            try writeEscaped(context.writer, right);
+            try context.writer.writeAll("</mo>");
         }
+        if (fenced) try context.writer.writeAll("</mrow>");
     }
 
     fn renderTableRow(context: Context, row: normalize.TableRow) Writer.Error!void {
@@ -442,6 +446,29 @@ test "renders fenced AMS matrix variants with compiled delimiters" {
         try std.testing.expect(std.mem.indexOf(u8, output, opening) != null);
         try std.testing.expect(std.mem.indexOf(u8, output, closing) != null);
     }
+}
+
+test "renders AMS cases with only a compiled opening brace" {
+    const source = "\\begin{cases}x&x>0\\\\-x&x\\le0\\end{cases}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(u8, output, "<mrow><mo>{</mo><mtable>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "</mtable></mrow>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "</mtable><mo>") == null);
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "<mtr>"));
+    try std.testing.expectEqual(@as(usize, 4), std.mem.count(u8, output, "<mtd>"));
 }
 
 test "propagates writer failure" {
