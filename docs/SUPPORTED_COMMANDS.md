@@ -346,6 +346,14 @@ parenthesized-modulo node. It renders compiled parentheses, upright `mod`, and
 the fixed interword spacing before the normalized argument. The complete node
 may take scripts; missing or ungrouped arguments return `missing_argument`.
 
+### `\substack{row\\row}`
+
+`\substack` requires one brace-group body and parses `\\` as a row separator.
+It creates a one-column table normalized in script style, making it suitable for
+multi-line limits such as `\sum_{\substack{i=0\\i<n}}`. An `&` cell separator
+is rejected because every row has exactly one cell. Rows are bounded by
+`max_matrix_rows`; missing or ungrouped bodies return `missing_argument`.
+
 ### `\overline{body}` and `\underline{body}`
 
 These commands require one brace-group body and create semantic line-accent

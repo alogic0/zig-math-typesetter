@@ -197,6 +197,7 @@ const Context = struct {
             .double_determinant => .{ .left = "‖", .right = "‖" },
             .cases => .{ .left = "{", .right = null },
             .aligned => .{ .left = null, .right = null },
+            .substack => .{ .left = null, .right = null },
         };
         const fenced = delimiters.left != null or delimiters.right != null;
         if (fenced) try context.writer.writeAll("<mrow>");
@@ -571,6 +572,29 @@ test "renders parenthesized modulo with compiled text and spacing" {
         "<mrow><mo>(</mo><mi mathvariant=\"normal\">mod</mi>" ++
             "<mspace width=\"0.3333em\"/><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow>" ++
             "<mo>)</mo></mrow>",
+    ) != null);
+}
+
+test "renders substack as a one-column script-style table" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\sum_{\\substack{i=0\\\\j<n}}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .display_mode = .display_math };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<munder><mo>∑</mo><mrow><mtable>" ++
+            "<mtr><mtd><mrow><mi>i</mi><mo>=</mo><mn>0</mn></mrow></mtd></mtr>" ++
+            "<mtr><mtd><mrow><mi>j</mi><mo>&lt;</mo><mi>n</mi></mrow></mtd></mtr>" ++
+            "</mtable></mrow></munder>",
     ) != null);
 }
 

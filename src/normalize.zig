@@ -366,12 +366,16 @@ const Normalizer = struct {
         style: Style,
     ) Allocator.Error!NodeIndex {
         const parsed_rows = normalizer.parsed_tree.children(parsed_table.rows).?;
+        const content_style: Style = if (parsed_table.kind == .substack)
+            .script
+        else
+            tableCellStyle(style);
         var rows: ArrayList(NodeIndex) = .empty;
         defer rows.deinit(normalizer.allocator);
         for (parsed_rows) |row| {
             try rows.append(
                 normalizer.allocator,
-                try normalizer.normalizeNode(row, tableCellStyle(style)),
+                try normalizer.normalizeNode(row, content_style),
             );
         }
         const start: u32 = @intCast(normalizer.child_indices.items.len);

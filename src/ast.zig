@@ -103,6 +103,7 @@ pub const TableKind = enum {
     double_determinant,
     cases,
     aligned,
+    substack,
 };
 
 pub const Table = struct {

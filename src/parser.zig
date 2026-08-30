@@ -72,6 +72,7 @@ const RowTerminator = union(enum) {
     },
     right_fence: Span,
     table_cell: Span,
+    substack: Span,
 };
 
 const FenceSide = enum { left, right };
@@ -146,7 +147,7 @@ const Parser = struct {
                         .start = start,
                         .end = current_token.span.start,
                     }),
-                    .token, .right_fence => {},
+                    .token, .right_fence, .substack => {},
                 };
                 return parser.fail(
                     if (parser.profile.includes(.ams)) .mismatched_environment else .unknown_command,
@@ -161,7 +162,7 @@ const Parser = struct {
                             .end = current_token.span.start,
                         });
                     },
-                    .token => {},
+                    .token, .substack => {},
                     .table_cell => {},
                 };
                 return parser.fail(.unmatched_right, current_token.span);
@@ -181,6 +182,7 @@ const Parser = struct {
                             .unclosed_environment,
                             opening_span,
                         ),
+                        .substack => |opening_span| parser.fail(.unclosed_group, opening_span),
                     };
                     return parser.finishRow(&children, .{ .start = start, .end = current_token.span.start });
                 },
@@ -192,6 +194,10 @@ const Parser = struct {
                         .token => |value| value,
                         .right_fence => return parser.fail(.unexpected_token, current_token.span),
                         .table_cell => return parser.fail(.unexpected_token, current_token.span),
+                        .substack => return parser.finishRow(&children, .{
+                            .start = start,
+                            .end = current_token.span.start,
+                        }),
                     };
                     if (current_token.kind != token_terminator.closing_kind) {
                         return parser.fail(.unexpected_token, current_token.span);
@@ -205,6 +211,10 @@ const Parser = struct {
                             .end = current_token.span.start,
                         }),
                         .token, .right_fence => {},
+                        .substack => return parser.finishRow(&children, .{
+                            .start = start,
+                            .end = current_token.span.start,
+                        }),
                     };
                     return parser.fail(.unexpected_token, current_token.span);
                 },
@@ -382,6 +392,7 @@ const Parser = struct {
                 depth,
                 .parenthesized_modulo,
             ),
+            .substack => parser.parseSubstack(command_token, depth),
             .overline => parser.parseUnaryStructure(command_token, depth, .overline),
             .underline => parser.parseUnaryStructure(command_token, depth, .underline),
             .overbrace => parser.parseUnaryStructure(command_token, depth, .overbrace),
@@ -427,6 +438,58 @@ const Parser = struct {
                 .numerator = numerator,
                 .denominator = denominator,
                 .kind = kind,
+            } },
+        });
+    }
+
+    fn parseSubstack(parser: *Parser, command_token: Token, depth: u16) ParseError!NodeIndex {
+        parser.cursor += 1;
+        parser.skipIgnored();
+        const opening = parser.current();
+        if (opening.kind != .open_group) return parser.fail(.missing_argument, opening.span);
+        if (depth >= parser.limits.max_nesting_depth) {
+            return parser.fail(.nesting_too_deep, opening.span);
+        }
+        parser.cursor += 1;
+
+        var rows: ArrayList(NodeIndex) = .empty;
+        defer rows.deinit(parser.allocator);
+        var row_count = Counter.init(parser.limits.max_matrix_rows);
+        var closing_span = opening.span;
+        while (true) {
+            const row_start = parser.current().span.start;
+            const cell = try parser.parseRow(depth + 1, row_start, .{ .substack = opening.span });
+            if (parser.current().kind == .alignment) {
+                return parser.fail(.unexpected_token, parser.current().span);
+            }
+            var cells: ArrayList(NodeIndex) = .empty;
+            defer cells.deinit(parser.allocator);
+            try cells.append(parser.allocator, cell);
+            const row = try parser.finishTableRow(&cells, .{
+                .start = row_start,
+                .end = parser.nodeSpan(cell).end,
+            });
+            row_count.consume(1) catch return parser.fail(.too_many_matrix_rows, parser.nodeSpan(row));
+            try rows.append(parser.allocator, row);
+
+            if (parser.current().kind == .row_separator) {
+                parser.cursor += 1;
+                continue;
+            }
+            std.debug.assert(parser.current().kind == .close_group);
+            closing_span = parser.current().span;
+            parser.cursor += 1;
+            break;
+        }
+
+        const rows_start: u32 = @intCast(parser.child_indices.items.len);
+        const rows_len: u32 = @intCast(rows.items.len);
+        try parser.child_indices.appendSlice(parser.allocator, rows.items);
+        return parser.addNode(.{
+            .span = .{ .start = command_token.span.start, .end = closing_span.end },
+            .data = .{ .table = .{
+                .rows = .{ .start = rows_start, .len = rows_len },
+                .kind = .substack,
             } },
         });
     }
@@ -1431,6 +1494,49 @@ test "pmod requires one brace-group argument" {
     var missing = try parseAlloc(std.testing.allocator, "\\pmod n", .{});
     defer missing.deinit();
     try expectDiagnostic(missing, .missing_argument, .{ .start = 6, .end = 7 });
+}
+
+test "substack parses bounded one-column rows" {
+    var result = try parseAlloc(std.testing.allocator, "\\sum_{\\substack{i=0\\\\j<n}}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const sum_script = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .subscript => |value| value,
+        else => return error.ExpectedSubscript,
+    };
+    const stack_group = try expectGroupBody(tree, sum_script.script);
+    const stack = switch (tree.node(tree.rowChildren(stack_group).?[0]).?.data) {
+        .table => |value| value,
+        else => return error.ExpectedTable,
+    };
+    try std.testing.expectEqual(ast.TableKind.substack, stack.kind);
+    const rows = tree.children(stack.rows).?;
+    try std.testing.expectEqual(@as(usize, 2), rows.len);
+    try std.testing.expectEqual(@as(usize, 1), tree.tableCells(rows[0]).?.len);
+    try std.testing.expectEqual(@as(usize, 1), tree.tableCells(rows[1]).?.len);
+
+    var alignment = try parseAlloc(std.testing.allocator, "\\substack{a&b}", .{});
+    defer alignment.deinit();
+    try expectDiagnostic(alignment, .unexpected_token, .{ .start = 11, .end = 12 });
+
+    var too_many_rows = try parseAlloc(
+        std.testing.allocator,
+        "\\substack{a\\\\b}",
+        .{ .max_matrix_rows = 1 },
+    );
+    defer too_many_rows.deinit();
+    try std.testing.expectEqual(
+        DiagnosticCode.too_many_matrix_rows,
+        switch (too_many_rows) {
+            .diagnostic => |failure| failure.code,
+            .document => return error.ExpectedDiagnostic,
+        },
+    );
+
+    var missing = try parseAlloc(std.testing.allocator, "\\substack x", .{});
+    defer missing.deinit();
+    try expectDiagnostic(missing, .missing_argument, .{ .start = 10, .end = 11 });
 }
 
 test "parses over and under structures in semantic order" {

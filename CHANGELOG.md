@@ -35,6 +35,7 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - Semantic `\pmod{modulus}` with compiled parentheses, upright text, and fixed
   spacing.
 - Stretchable semantic `\overbrace` and `\underbrace` structures.
+- Bounded one-column `\substack` rows for multi-line scripts and limits.
 
 ## [0.4.0] - 2026-08-30
 
