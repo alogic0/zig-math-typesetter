@@ -338,6 +338,13 @@ fixed `mathvariant="normal"` value. Scripts attach to the complete operator and
 remain side scripts. Nested groups and embedded commands are rejected, and all
 preserved content is XML-escaped.
 
+### `\pmod{modulus}`
+
+`\pmod` requires one brace-group argument and creates a semantic
+parenthesized-modulo node. It renders compiled parentheses, upright `mod`, and
+the fixed interword spacing before the normalized argument. The complete node
+may take scripts; missing or ungrouped arguments return `missing_argument`.
+
 ### `\overline{body}` and `\underline{body}`
 
 These commands require one brace-group body and create semantic line-accent

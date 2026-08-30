@@ -124,6 +124,7 @@ pub const Data = union(enum) {
     root: Root,
     text: Span,
     operator_name: Span,
+    parenthesized_modulo: NodeIndex,
     accent: Accent,
     math_alphabet: Alphabet,
     math_style: Styled,

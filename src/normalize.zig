@@ -95,6 +95,7 @@ pub const Data = union(enum) {
     root: Root,
     text: Span,
     operator_name: Span,
+    parenthesized_modulo: NodeIndex,
     accent: Accent,
     math_alphabet: Alphabet,
     math_style: Styled,
@@ -261,6 +262,12 @@ const Normalizer = struct {
                 parsed_node.span,
                 style,
                 .{ .operator_name = content },
+            ),
+            .parenthesized_modulo => |body| normalizer.addUnary(
+                parsed_node.span,
+                body,
+                style,
+                .parenthesized_modulo,
             ),
             .accent => |accent| normalizer.addNode(.{
                 .span = parsed_node.span,

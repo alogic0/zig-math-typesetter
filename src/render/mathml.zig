@@ -64,6 +64,14 @@ const Context = struct {
                 try writeEscaped(context.writer, sourceSlice(context.source, content_span));
                 try context.writer.writeAll("</mi>");
             },
+            .parenthesized_modulo => |body| {
+                try context.writer.writeAll(
+                    "<mrow><mo>(</mo><mi mathvariant=\"normal\">mod</mi>" ++
+                        "<mspace width=\"0.3333em\"/>",
+                );
+                try context.renderNode(body);
+                try context.writer.writeAll("<mo>)</mo></mrow>");
+            },
             .accent => |accent| {
                 const info = command_registry.lookupAccent(accent.kind);
                 try context.writer.writeAll(if (info.wide) "<mover accent=\"true\">" else "<mover>");
@@ -536,6 +544,23 @@ test "renders custom upright operator names and escapes their text" {
         u8,
         output,
         "<mi mathvariant=\"normal\">a&lt;&amp;</mi>",
+    ) != null);
+}
+
+test "renders parenthesized modulo with compiled text and spacing" {
+    var parse_result = try parser.parseAlloc(std.testing.allocator, "a\\equiv b\\pmod{n+1}", .{});
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mrow><mo>(</mo><mi mathvariant=\"normal\">mod</mi>" ++
+            "<mspace width=\"0.3333em\"/><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow>" ++
+            "<mo>)</mo></mrow>",
     ) != null);
 }
 

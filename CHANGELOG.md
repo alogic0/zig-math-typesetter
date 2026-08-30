@@ -32,6 +32,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   operations, and triangle operators.
 - Five mathematical constants and four horizontal, vertical, and diagonal dot
   commands.
+- Semantic `\pmod{modulus}` with compiled parentheses, upright text, and fixed
+  spacing.
 
 ## [0.4.0] - 2026-08-30
 

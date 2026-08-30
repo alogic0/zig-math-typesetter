@@ -80,6 +80,10 @@ const Context = struct {
                 try context.writer.printStringEscaped(sourceSlice(context.source, content_span));
                 try context.writer.writeByte(')');
             },
+            .parenthesized_modulo => |body| {
+                const children = [_]NodeIndex{body};
+                try context.renderBranch("pmod", node.span, &children, depth);
+            },
             .accent => |accent| {
                 try context.indent(depth);
                 try context.writer.print("(accent {}..{} {t} ", .{

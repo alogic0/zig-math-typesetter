@@ -292,6 +292,7 @@ pub const Action = union(enum) {
     square_root,
     text,
     operator_name,
+    parenthesized_modulo,
     overline,
     underline,
     overset,
@@ -707,6 +708,7 @@ pub const entries = [_]Entry{
     .{ .name = "sqrt", .action = .square_root },
     .{ .name = "text", .action = .text },
     .{ .name = "operatorname", .action = .operator_name },
+    .{ .name = "pmod", .action = .parenthesized_modulo },
     .{ .name = "mathrm", .action = .{ .math_alphabet = .roman } },
     .{ .name = "mathbf", .action = .{ .math_alphabet = .bold } },
     .{ .name = "mathit", .action = .{ .math_alphabet = .italic } },
@@ -791,7 +793,7 @@ fn namedOperatorCommand(name: []const u8, operator: NamedOperator) Entry {
 fn actionSymbol(action: Action) ?Symbol {
     return switch (action) {
         .symbol => |semantic_symbol| semantic_symbol,
-        .named_operator, .accent, .math_alphabet, .math_style, .fraction, .square_root, .text, .operator_name, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
+        .named_operator, .accent, .math_alphabet, .math_style, .fraction, .square_root, .text, .operator_name, .parenthesized_modulo, .overline, .underline, .overset, .underset, .left_fence, .right_fence, .begin_environment, .end_environment, .relax, .spacing => null,
     };
 }
 
@@ -859,7 +861,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 231), entries.len);
+    try std.testing.expectEqual(@as(usize, 232), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

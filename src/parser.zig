@@ -377,6 +377,11 @@ const Parser = struct {
             .square_root => parser.parseRoot(command_token, depth),
             .text => parser.parseText(command_token, depth),
             .operator_name => parser.parseOperatorName(command_token, depth),
+            .parenthesized_modulo => parser.parseUnaryStructure(
+                command_token,
+                depth,
+                .parenthesized_modulo,
+            ),
             .overline => parser.parseUnaryStructure(command_token, depth, .overline),
             .underline => parser.parseUnaryStructure(command_token, depth, .underline),
             .overset => parser.parseAnnotation(command_token, depth, .overset),
@@ -1407,6 +1412,23 @@ test "operatorname parses flat upright text and attaches scripts" {
     var embedded = try parseAlloc(std.testing.allocator, "\\operatorname{\\alpha}", .{});
     defer embedded.deinit();
     try expectDiagnostic(embedded, .unsupported_command, .{ .start = 14, .end = 20 });
+}
+
+test "pmod requires one brace-group argument" {
+    var result = try parseAlloc(std.testing.allocator, "a\\pmod{n}", .{});
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const modulo = tree.node(tree.rowChildren(tree.root()).?[1]).?;
+    const body = switch (modulo.data) {
+        .parenthesized_modulo => |value| value,
+        else => return error.ExpectedParenthesizedModulo,
+    };
+    try expectData(.group, tree.node(body).?);
+
+    var missing = try parseAlloc(std.testing.allocator, "\\pmod n", .{});
+    defer missing.deinit();
+    try expectDiagnostic(missing, .missing_argument, .{ .start = 6, .end = 7 });
 }
 
 test "parses over and under structures in semantic order" {

@@ -329,6 +329,7 @@ fn sourceForEntry(allocator: std.mem.Allocator, entry: registry.Entry) ![]u8 {
         .square_root => allocator.dupe(u8, "\\sqrt[3]{x}"),
         .text => allocator.dupe(u8, "\\text{plain text}"),
         .operator_name => allocator.dupe(u8, "\\operatorname{rank}"),
+        .parenthesized_modulo => allocator.dupe(u8, "\\pmod{n}"),
         .overline => allocator.dupe(u8, "\\overline{x}"),
         .underline => allocator.dupe(u8, "\\underline{x}"),
         .overset => allocator.dupe(u8, "\\overset{n}{x}"),
