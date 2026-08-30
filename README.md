@@ -8,8 +8,9 @@ package is intended to be reusable by projects such as Zig Markdown Viewer
 without depending on Markdown syntax, JavaScript, browser DOM APIs, fonts, or
 runtime network access.
 
-This repository currently contains the package scaffold and implementation
-design. It does not render formulae yet.
+The repository currently contains the foundational public contracts, bounded
+UTF-8 lexer, and allocator-owned lexical document. Parsing and formula
+rendering are not implemented yet.
 
 ## Documents
 

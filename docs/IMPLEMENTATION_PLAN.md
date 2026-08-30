@@ -3,8 +3,8 @@
 ## Status
 
 In progress. The repository contains a buildable scaffold, its foundational
-public contracts, and the internal source-spanned lexer. Parsing and typesetting
-behavior are not implemented yet.
+public contracts, the internal source-spanned lexer, and allocator-owned lexical
+documents. Parsing and typesetting behavior are not implemented yet.
 
 ## Objective
 
@@ -352,8 +352,10 @@ native and Wasm targets, and ownership is documented.
 
 ### Milestone 1: Lexer and owned document
 
-Progress: source-spanned tokens and the bounded UTF-8 lexer are implemented.
-Owned source and document storage remain for the next slice.
+Progress: complete. Source-spanned tokens, the bounded UTF-8 lexer, owned source
+and token storage, limit checks, and exhaustive allocation-failure coverage are
+implemented. Native and freestanding-Wasm builds exercise the owned document
+path.
 
 - Implement byte spans, tokens, source ownership, and diagnostics.
 - Tokenize the initial punctuation, control sequence, grouping, script, number,

@@ -17,6 +17,8 @@ root.zig
   +-- diagnostic.zig
   |
   +-- lexer.zig -------- token.zig
+  |       |
+  +-- document.zig
   |
   +-- macro_expander.zig
   |
@@ -125,6 +127,19 @@ control words and control symbols, and always appends an end-of-input token.
 Its result owns the successful token slice and provides `deinit`; diagnostic
 results own no memory. Source and token limits are checked before unbounded work
 or allocation.
+
+### `src/document.zig`
+
+Owns a duplicate of one expression source and adopts the lexer's token slice.
+Token spans therefore remain valid even if the caller changes or releases its
+input after creation. Read-only accessors expose the source, token sequence,
+token count, and checked token lexemes until `deinit` releases both allocations.
+
+Document creation preserves the three-part failure model: allocation failure is
+a Zig error, invalid source is a non-owning diagnostic result, and success is an
+owned document. Every allocation stage has failure-injection coverage. This
+lexical document remains internal until parser storage completes the intended
+public `Document` contract.
 
 ### `src/macro_expander.zig`
 
