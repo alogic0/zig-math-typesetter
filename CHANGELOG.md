@@ -11,6 +11,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
   `\mathtt`, `\mathbb`, and `\mathcal`.
 - MathML Core-safe Unicode mathematical alphabet rendering with a fixed
   `mathvariant="normal"` exception for roman identifiers.
+- Bold and italic mathematical Greek mapping for ordinary letters, variants,
+  nabla, and partial differential.
 
 ## [0.4.0] - 2026-08-30
 

@@ -153,8 +153,8 @@ named operators keep side scripts in both styles.
 | Command | Semantic alphabet | Rendered repertoire |
 | --- | --- | --- |
 | `\mathrm{body}` | roman | original characters; `mathvariant="normal"` on `mi` |
-| `\mathbf{body}` | bold | mathematical bold Latin letters and digits |
-| `\mathit{body}` | italic | mathematical italic Latin letters |
+| `\mathbf{body}` | bold | mathematical bold Latin letters, Greek symbols, and digits |
+| `\mathit{body}` | italic | mathematical italic Latin letters and Greek symbols |
 | `\mathsf{body}` | sans serif | mathematical sans-serif Latin letters and digits |
 | `\mathtt{body}` | monospace | mathematical monospace Latin letters and digits |
 | `\mathbb{body}` | double struck | mathematical double-struck Latin letters and digits |
@@ -171,6 +171,11 @@ Symbols instead of legacy `mathvariant` values. This follows MathML Core's
 portable rendering model while keeping the output contract free of
 source-controlled attributes. Script has no digit repertoire, so digits inside
 `\mathcal` are preserved.
+
+Bold and italic mapping covers ordinary uppercase and lowercase Greek letters,
+final sigma, nabla, partial differential, and the supported epsilon, theta,
+kappa, phi, rho, and pi variants. Greek scalars are preserved in alphabets that
+do not define a corresponding Unicode repertoire.
 
 ### `\relax`
 

@@ -250,25 +250,26 @@ const Context = struct {
         try context.renderTokenOpen(element, apply_alphabet);
         const source = sourceSlice(context.source, span);
         if (apply_alphabet and context.alphabet != null and context.alphabet != .roman) {
-            try context.writeMappedAscii(source, context.alphabet.?);
+            try context.writeMappedSource(source, context.alphabet.?);
         } else {
             try writeEscaped(context.writer, source);
         }
         try context.writer.print("</{s}>", .{element});
     }
 
-    fn writeMappedAscii(
+    fn writeMappedSource(
         context: Context,
         source: []const u8,
         alphabet: command_registry.MathAlphabet,
     ) Writer.Error!void {
-        for (source) |byte| {
-            const mapped = math_alphabet.mapScalar(alphabet, byte);
-            if (mapped != byte) {
+        var iterator = std.unicode.Utf8View.initUnchecked(source).iterator();
+        while (iterator.nextCodepointSlice()) |codepoint| {
+            const scalar = std.unicode.utf8Decode(codepoint) catch unreachable;
+            const mapped = math_alphabet.mapScalar(alphabet, scalar);
+            if (mapped != scalar) {
                 try context.renderScalar(mapped);
             } else {
-                const one = [1]u8{byte};
-                try writeEscaped(context.writer, &one);
+                try writeEscaped(context.writer, codepoint);
             }
         }
     }
@@ -429,6 +430,27 @@ test "nested math alphabets override only their own scope" {
         "<math class=\"zig-math\" display=\"inline\"><mrow><mrow>" ++
             "<mi mathvariant=\"normal\">A</mi><mrow><mi>𝐱</mi></mrow>" ++
             "<mi mathvariant=\"normal\">B</mi></mrow><mi>y</mi></mrow></math>",
+        output,
+    );
+}
+
+test "renders bold and italic Greek commands variants and source identifiers" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\mathbf{\\Gamma\\alpha\\varsigma\\partial}+\\mathit{α\\vartheta\\nabla}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow>" ++
+            "<mrow><mi>𝚪</mi><mi>𝛂</mi><mi>𝛓</mi><mi>𝛛</mi></mrow>" ++
+            "<mo>+</mo><mrow><mi>𝛼</mi><mi>𝜗</mi><mi>𝛻</mi></mrow></mrow></math>",
         output,
     );
 }

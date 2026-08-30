@@ -3,17 +3,40 @@
 const std = @import("std");
 const MathAlphabet = @import("command_registry.zig").MathAlphabet;
 
-/// Maps an ASCII Latin letter or digit to its Unicode mathematical alphabet
-/// scalar. Scalars without a character in the selected alphabet are preserved.
+/// Maps a supported Latin, Greek, or digit scalar to its Unicode mathematical
+/// alphabet scalar. Scalars without a character in the selected alphabet are
+/// preserved.
 pub fn mapScalar(alphabet: MathAlphabet, scalar: u21) u21 {
     return switch (alphabet) {
         .roman => scalar,
-        .bold => mapContiguous(scalar, 0x1D400, 0x1D41A, 0x1D7CE),
-        .italic => mapItalic(scalar),
+        .bold => mapGreek(scalar, 0x1D6A8, 0x1D6C2) orelse
+            mapContiguous(scalar, 0x1D400, 0x1D41A, 0x1D7CE),
+        .italic => mapGreek(scalar, 0x1D6E2, 0x1D6FC) orelse mapItalic(scalar),
         .sans_serif => mapContiguous(scalar, 0x1D5A0, 0x1D5BA, 0x1D7E2),
         .monospace => mapContiguous(scalar, 0x1D670, 0x1D68A, 0x1D7F6),
         .double_struck => mapDoubleStruck(scalar),
         .script => mapScript(scalar),
+    };
+}
+
+fn mapGreek(scalar: u21, uppercase: u21, lowercase: u21) ?u21 {
+    if (scalar >= 'Α' and scalar <= 'Ρ') return uppercase + scalar - 'Α';
+    if (scalar == 'ϴ') return uppercase + 17;
+    if (scalar >= 'Σ' and scalar <= 'Ω') return uppercase + 18 + scalar - 'Σ';
+    if (scalar == '∇') return uppercase + 25;
+
+    if (scalar >= 'α' and scalar <= 'ρ') return lowercase + scalar - 'α';
+    if (scalar == 'ς') return lowercase + 17;
+    if (scalar >= 'σ' and scalar <= 'ω') return lowercase + 18 + scalar - 'σ';
+    if (scalar == '∂') return lowercase + 25;
+    return switch (scalar) {
+        'ϵ' => lowercase + 26,
+        'ϑ' => lowercase + 27,
+        'ϰ' => lowercase + 28,
+        'ϕ' => lowercase + 29,
+        'ϱ' => lowercase + 30,
+        'ϖ' => lowercase + 31,
+        else => null,
     };
 }
 
@@ -130,6 +153,13 @@ test "maps every supported mathematical alphabet" {
     try std.testing.expectEqual(@as(u21, 0x1D552), mapScalar(.double_struck, 'a'));
     try std.testing.expectEqual(@as(u21, 0x2133), mapScalar(.script, 'M'));
     try std.testing.expectEqual(@as(u21, 0x2134), mapScalar(.script, 'o'));
+    try std.testing.expectEqual(@as(u21, 0x1D6AA), mapScalar(.bold, 'Γ'));
+    try std.testing.expectEqual(@as(u21, 0x1D6BA), mapScalar(.bold, 'Σ'));
+    try std.testing.expectEqual(@as(u21, 0x1D6D3), mapScalar(.bold, 'ς'));
+    try std.testing.expectEqual(@as(u21, 0x1D6E1), mapScalar(.bold, 'ϖ'));
+    try std.testing.expectEqual(@as(u21, 0x1D6FB), mapScalar(.italic, '∇'));
+    try std.testing.expectEqual(@as(u21, 0x1D717), mapScalar(.italic, 'ϑ'));
+    try std.testing.expectEqual(@as(u21, 'α'), mapScalar(.double_struck, 'α'));
     try std.testing.expectEqual(@as(u21, '+'), mapScalar(.bold, '+'));
     try std.testing.expectEqual(@as(u21, '7'), mapScalar(.script, '7'));
 }
