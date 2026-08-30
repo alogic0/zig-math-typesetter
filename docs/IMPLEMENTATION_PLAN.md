@@ -1,0 +1,468 @@
+# Zig Math Typesetter Implementation Plan
+
+## Status
+
+Proposed. The repository contains an initial buildable scaffold; no parsing or
+typesetting behavior is implemented yet.
+
+## Objective
+
+Build a reusable pure-Zig library that parses a documented TeX-like mathematics
+subset and renders safe Presentation MathML. The library must work for native
+targets and `wasm32-freestanding`, remain independent of Markdown and browser
+APIs, and provide deterministic results for untrusted input.
+
+The architectural model is similar to KaTeX at a high level: tokenize and
+expand input, build a semantic parse tree, normalize it for mathematical style,
+then select an output backend. This project does not claim KaTeX compatibility
+unless and until its supported-function table and conformance corpus justify
+that claim.
+
+## Initial product contract
+
+The first useful release will:
+
+- parse a well-defined TeX-like math subset;
+- support inline and display style as caller options;
+- emit only safe Presentation MathML Core elements;
+- return typed diagnostics with byte source spans;
+- preserve allocator and writer errors as Zig errors;
+- enforce explicit complexity limits;
+- have no runtime dependencies, global mutable state, I/O, or network access;
+- compile as a Zig package for native and freestanding Wasm targets; and
+- publish an exact supported-command table.
+
+It will not recognize `$...$`, `$$...$$`, or other host-language delimiters.
+Callers pass one delimiter-free expression at a time.
+
+## Non-goals for the first release
+
+- Complete TeX or LaTeX compatibility.
+- A browser DOM API.
+- Markdown parsing.
+- Persistent or user-defined macros.
+- URLs, images, arbitrary HTML, CSS, classes, IDs, or event attributes.
+- Equation numbering and document cross-references.
+- A custom HTML/CSS layout engine.
+- Bundled fonts or font metrics.
+- SVG or raster output.
+- Chemistry, diagrams, or drawing packages.
+
+## Package API direction
+
+Expose a staged API for callers that want to reuse a parsed expression and a
+one-shot API for simple rendering.
+
+Target shape:
+
+```zig
+const math = @import("math_typesetter");
+
+const options: math.Options = .{
+    .display_mode = .block,
+    .strict = true,
+    .profile = .core,
+    .limits = .{},
+};
+
+var document = try math.parse(allocator, source, options);
+defer document.deinit();
+
+try math.mathml.render(document, writer);
+```
+
+Convenience shape:
+
+```zig
+const output = try math.renderMathMlAlloc(allocator, source, options);
+defer allocator.free(output);
+```
+
+These are design targets, not frozen declarations. Finalize exact error unions
+and writer types against the pinned Zig version during Milestone 1.
+
+### Ownership
+
+`Document` should own a duplicate of the source plus all tree storage. Nodes
+store source offsets rather than borrowed slices. `Document.deinit` releases
+all owned memory. Output returned by `renderMathMlAlloc` belongs to the caller.
+
+The one-shot API may use a borrowed source internally because parse,
+normalization, and rendering complete before it returns, but that implementation
+detail must not leak into public node lifetimes.
+
+### Error model
+
+Keep three failure classes distinct:
+
+1. Allocation errors such as `error.OutOfMemory`.
+2. Writer errors from an output backend.
+3. Source diagnostics such as unknown commands, missing arguments, invalid
+   grouping, or limit exhaustion.
+
+A diagnostic should contain a stable code and byte span. Optional explanatory
+text can be formatted separately so size-sensitive Wasm builds can omit it.
+
+The library should not wrap invalid input in host-specific fallback HTML.
+Callers decide whether to show source, an error marker, or no output.
+
+## Expression pipeline
+
+```text
+UTF-8 expression source
+        |
+        v
+lexer -------- source-spanned tokens
+        |
+        v
+bounded macro expander (disabled initially)
+        |
+        v
+parser ------- semantic AST
+        |
+        v
+normalizer --- backend-neutral math tree
+        |
+        +-- MathML renderer
+        +-- debug-tree renderer
+        +-- HTML/CSS renderer (future)
+```
+
+Parse and normalize the complete expression before writing output. Invalid
+input must never produce partial MathML.
+
+## Initial grammar
+
+Start with a recursive grammar that handles math structure without attempting
+to execute TeX:
+
+```text
+expression      := atom*
+atom            := primary scripts?
+primary         := group | command | number | identifier | operator
+group           := "{" expression "}"
+script-argument := group | primary
+scripts         := ("_" script-argument)? ("^" script-argument)?
+                 | ("^" script-argument)? ("_" script-argument)?
+```
+
+The parser must distinguish math and text modes where behavior differs. It must
+attach scripts structurally rather than emit them during tokenization.
+
+## Initial supported feature set
+
+### Core atoms
+
+- ASCII and Unicode identifiers.
+- Decimal numbers.
+- Ordinary arithmetic and comparison operators.
+- Punctuation and a documented fence set.
+- Grouping with braces.
+- Superscripts, subscripts, and combined scripts.
+
+### Structured commands
+
+- `\frac{numerator}{denominator}`.
+- `\sqrt{radicand}`.
+- `\sqrt[index]{radicand}`.
+- `\text{plain text}`.
+- `\overline`, `\underline`, `\overset`, and `\underset` after the base tree is
+  stable.
+
+### Symbols and operators
+
+- Greek letters and common variants.
+- Common relations, arrows, binary operators, and set symbols.
+- `\sum`, `\prod`, `\coprod`, `\int`, and a small reviewed large-operator set.
+- A small explicit spacing-command set.
+- `\left` and `\right` for a documented fence set.
+
+### Deferred features
+
+- Matrices and arrays.
+- Cases and aligned equations.
+- Accents beyond the initial over/under constructions.
+- Style and size switches.
+- Colors.
+- Macro expansion.
+- HTML/CSS output.
+
+Every advertised command must exist in one command registry with unit tests and
+an entry in the generated or checked support table. Unknown commands produce a
+diagnostic; they are never copied into markup.
+
+## MathML backend
+
+The initial backend may emit:
+
+```text
+math mrow mi mn mo mtext
+mfrac msqrt mroot
+msub msup msubsup
+munder mover munderover
+```
+
+Add `mtable`, `mtr`, and `mtd` only with array support. Do not emit `semantics`,
+`annotation`, `annotation-xml`, `maction`, embedded HTML, or embedded SVG.
+
+Initially allow only these attributes:
+
+- `class="zig-math"` on the root `<math>` element; and
+- `display="inline|block"` on the root `<math>` element.
+
+Descendant elements should not require attributes in the first release. If an
+attribute later becomes necessary, add it to the package output contract and
+host sanitizer guidance in the same change.
+
+Escape all expression-derived text, including text produced after command
+lookup. Element names and attribute names must always be fixed renderer code,
+never source or configuration data.
+
+## Compatibility profiles
+
+Design options around profiles without promising all profiles immediately:
+
+- `core`: initial grammar, common symbols, fractions, roots, scripts, and text;
+- `ams`: later matrices, cases, aligned structures, and extended operators;
+- `macros`: later bounded expansion; and
+- `full`: an eventual reviewed union, not an alias for complete LaTeX.
+
+Build configuration may omit unused profiles from size-sensitive Wasm builds.
+Prefer module boundaries and compile-time configuration over runtime registries
+that retain unused code and tables.
+
+## Resource and security limits
+
+Safe defaults must apply even when callers do not supply options. Initial
+values to validate through tests and fuzzing:
+
+- maximum source length: 64 KiB;
+- maximum tokens: 32,768;
+- maximum expression nodes: 16,384;
+- maximum group and expression depth: 64;
+- maximum macro expansions: zero while macros are disabled;
+- maximum expanded tokens: 65,536 once macros exist;
+- bounded numeric dimensions; and
+- bounded rows and columns once arrays exist.
+
+Each layer checks the limit for resources it creates. Limit exhaustion returns
+a source diagnostic and leaves no partially initialized owned state.
+
+The initial command set excludes behavior that can produce URLs, arbitrary
+attributes, HTML, CSS, external resources, or persistent state. If trust-bearing
+commands are ever proposed, they require a separate threat model and must
+remain disabled by default.
+
+## Macro expansion design constraints
+
+Do not implement macros in the first vertical slice. Preserve the lexer/parser
+boundary so bounded expansion can be inserted later.
+
+When implemented:
+
+- expansion state lives in an explicit `Session`;
+- a session is caller-owned and deinitialized explicitly;
+- one-shot rendering uses an isolated session;
+- persistence across expressions is opt-in;
+- argument count, expansion count, output tokens, and recursion are limited;
+- untrusted documents do not share sessions; and
+- built-in commands cannot be redefined unless an explicit compatibility mode
+  permits it.
+
+## Native and Wasm compatibility
+
+The core package must not import libc, threads, environment access, filesystem
+APIs, clocks, randomness, or networking. Tests should compile the public module
+for `wasm32-freestanding` in addition to running native behavior tests.
+
+The package itself is a Zig module, not a mandatory standalone Wasm binary. A
+host links it into its own Wasm module. A separate demonstration Wasm ABI may be
+added later, but it must remain an adapter over the same public package API.
+
+## Zig Markdown Viewer integration
+
+The viewer will consume a revision-pinned package dependency and link it into
+both its Wasm renderer and native renderer core.
+
+Responsibilities remain separate:
+
+- `zig-markdown-parser` recognizes `$...$` and `$$...$$` and creates math nodes.
+- Zig Math Typesetter parses delimiter-free node content and emits MathML.
+- Zig Markdown Viewer preserves literal delimiters on diagnostic fallback.
+- The viewer sanitizer permits only the package's documented MathML subset.
+- The viewer owns CSS, scrolling, print behavior, and standalone documents.
+
+The viewer should not ship a second Wasm module. Static linking preserves its
+current one-input/one-output renderer ABI and native/extension parity.
+
+## Testing strategy
+
+### Unit tests
+
+- Token kinds, spans, control words, control symbols, whitespace, and UTF-8.
+- Groups, arguments, modes, scripts, precedence, and command parsing.
+- Every supported command and every missing-argument path.
+- Normalized style and limits placement.
+- Exact structural MathML with insignificant whitespace ignored.
+- HTML escaping in identifiers, text, operators, and diagnostics.
+- Limit boundaries and one-over-limit cases.
+- Allocation failures at every owned initialization stage.
+- Writer failures after successful parse and normalization.
+
+### Integration tests
+
+- Parse once and render repeatedly.
+- One-shot rendering agrees with staged rendering.
+- Inline and display styles differ where expected.
+- Unknown and disabled commands produce stable diagnostics.
+- No invalid expression writes partial output.
+- Native and freestanding-Wasm compilation use the same core modules.
+
+### Fuzzing and regression tests
+
+- Fuzz arbitrary byte input through lex, parse, normalize, and MathML output.
+- Seed nested groups, script chains, optional arguments, malformed UTF-8,
+  repeated commands, large numbers, and future macro recursion.
+- Convert every crash, excessive allocation, or hang into a small permanent
+  regression fixture.
+- Assert that successful output contains only the documented tags and
+  attributes.
+
+### Conformance and provenance
+
+Maintain an input-level support corpus rather than comparing KaTeX's HTML
+byte-for-byte. If third-party TeX or KaTeX fixtures are reused, retain license
+and attribution notices and record their exact upstream revision.
+
+A command is supported only when parsing, normalized semantics, MathML output,
+failure behavior, and documentation agree.
+
+## Implementation milestones
+
+### Milestone 0: Repository and contracts
+
+- Establish the package build, pinned Zig version, module layout, and CI.
+- Finalize ownership, error, diagnostic-span, and limits types.
+- Add native tests and a freestanding-Wasm compile check.
+- Decide the project license before importing third-party fixtures.
+
+Exit criteria: the empty public package imports and tests successfully for
+native and Wasm targets, and ownership is documented.
+
+### Milestone 1: Lexer and owned document
+
+- Implement byte spans, tokens, source ownership, and diagnostics.
+- Tokenize the initial punctuation, control sequence, grouping, script, number,
+  identifier, and whitespace forms.
+- Add checked token and source limits.
+- Add allocation-failure coverage.
+
+Exit criteria: arbitrary input tokenizes or returns a stable diagnostic without
+leaks, invalid slices, panics, or unbounded work.
+
+### Milestone 2: Core parser and debug backend
+
+- Implement rows, atoms, groups, scripts, fractions, roots, text, symbols, and
+  operators.
+- Establish the compile-time command registry.
+- Render deterministic debug trees.
+- Test complete parse before output behavior.
+
+Exit criteria: all core expressions produce reviewed semantic trees and invalid
+expressions return source-spanned diagnostics.
+
+### Milestone 3: Normalization and MathML vertical slice
+
+- Resolve inline/display style, scripts, operator classes, and large-operator
+  limits.
+- Implement the initial MathML element subset.
+- Add structural output, escaping, and writer-failure tests.
+- Add the one-shot rendering API.
+
+Exit criteria: fractions, roots, combined scripts, symbols, text, and large
+operators render as safe MathML through staged and one-shot APIs.
+
+### Milestone 4: Viewer integration
+
+- Add the package as a pinned Zig Markdown Viewer dependency.
+- Link it into the existing native and Wasm renderer modules.
+- Integrate parser math nodes, literal fallback, strict sanitizer handling, and
+  viewer CSS.
+- Measure and review marginal release-small Wasm size.
+
+Exit criteria: the viewer renders inline and display math locally through its
+existing Wasm ABI and both standalone paths agree.
+
+### Milestone 5: Core compatibility release
+
+- Complete and publish the core command support table.
+- Run conformance, fuzzing, sanitizer-contract, browser, accessibility, and
+  layout QA.
+- Document unsupported commands and compatibility policy.
+- Tag the first revision suitable for a pinned downstream dependency.
+
+Exit criteria: every advertised command is tested and documented, resource
+limits hold under hostile input, and downstream integration is reproducible.
+
+### Milestone 6: Optional AMS profile
+
+- Add arrays, matrices, cases, aligned structures, and the required MathML table
+  elements.
+- Define row, column, and alignment limits.
+- Extend sanitizer guidance and downstream tests with the exact new subset.
+
+Exit criteria: AMS-profile additions do not alter core-profile output or pull
+unused features into core-only Wasm builds.
+
+### Milestone 7: Optional bounded macros
+
+- Implement explicit sessions and bounded expansion.
+- Add isolated and persistent-session tests.
+- Fuzz recursion, arguments, redefinition, and expansion limits.
+
+Exit criteria: macros remain opt-in, bounded, isolated by default, and removable
+from builds that do not enable them.
+
+### Future milestone: HTML/CSS layout backend
+
+Treat this as a separate project phase. It requires:
+
+- TeX-compatible font metrics;
+- HTML box and spacing primitives;
+- CSS and font assets;
+- visual regression infrastructure;
+- a broader sanitizer and trust model; and
+- explicit browser compatibility and package-size goals.
+
+The semantic and normalized trees should make this backend possible, but the
+MathML release must not wait for it.
+
+## Required project checks
+
+Use the pinned compiler through the repository wrapper:
+
+```sh
+./build.sh test
+./build.sh check-wasm
+```
+
+Add focused build steps for fuzzing, conformance, Wasm size, and support-table
+generation only when their implementations exist. Do not keep placeholder build
+steps that pass without exercising behavior.
+
+## Completion criteria for the first release
+
+The first reusable release is complete when:
+
+- the public package API has explicit source and output ownership;
+- the core grammar and command table are documented and fully tested;
+- valid input produces only the documented escaped MathML subset;
+- invalid, unsupported, and over-limit input returns stable diagnostics without
+  partial output;
+- allocation and writer failures clean up correctly;
+- native and `wasm32-freestanding` builds pass;
+- arbitrary-input fuzzing has no known crash, hang, or unbounded-allocation
+  case;
+- the downstream viewer can pin and link the package into its existing Wasm
+  renderer; and
+- the project makes no claim of complete TeX, LaTeX, or KaTeX compatibility.

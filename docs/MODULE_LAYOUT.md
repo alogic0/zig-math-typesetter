@@ -1,0 +1,226 @@
+# Module Layout
+
+## Design rule
+
+The package converts one TeX-like mathematical expression into a typed
+expression tree and one or more safe output formats. It does not recognize
+Markdown delimiters, inspect a browser DOM, access files or networks, or decide
+how a host application presents an invalid expression.
+
+## Dependency direction
+
+```text
+root.zig
+  |
+  +-- options.zig
+  +-- limits.zig
+  +-- diagnostic.zig
+  |
+  +-- lexer.zig -------- token.zig
+  |
+  +-- macro_expander.zig
+  |
+  +-- parser.zig ------- ast.zig
+  |       |
+  |       +------------- command_registry.zig
+  |
+  +-- normalize.zig
+  |
+  +-- render/mathml.zig
+  +-- render/debug.zig
+  +-- render/html.zig (future)
+```
+
+Lower-level modules must not import output backends. Output backends may depend
+on normalized tree types but must not reinterpret TeX source or mutate parser
+state.
+
+## Public package root
+
+### `src/root.zig`
+
+Owns the supported public API. It will re-export stable option, diagnostic,
+document, and output types while keeping lexer tokens and internal tree details
+private unless a concrete external use case requires them.
+
+Planned public operations:
+
+- parse an owned document;
+- render a parsed document to a writer;
+- render MathML into an owned slice; and
+- format stable diagnostics.
+
+The package root should remain small. It must not become a second implementation
+of parsing or rendering logic.
+
+## Configuration and diagnostics
+
+### `src/options.zig`
+
+Defines public behavior choices such as:
+
+- inline or display math mode;
+- strictness policy;
+- enabled compatibility profile;
+- macro policy;
+- diagnostic detail; and
+- resource limits.
+
+Options must be plain data usable by native and freestanding Wasm callers.
+
+### `src/limits.zig`
+
+Defines named limits and checked counters for:
+
+- source bytes;
+- tokens;
+- expression nodes;
+- parser nesting;
+- macro expansions;
+- expanded token output;
+- dimensions; and
+- matrix rows and columns.
+
+Limit checks belong at the layer that creates the limited resource. Reaching a
+limit returns a stable diagnostic rather than relying on call-stack exhaustion
+or allocator failure.
+
+### `src/diagnostic.zig`
+
+Defines stable error codes and byte-based source spans. Diagnostics should be
+compact by default so release-small Wasm builds do not retain large explanatory
+strings. Human-readable formatting can be optional.
+
+Diagnostics report invalid input, unsupported behavior, and resource limits.
+Allocator and writer errors remain Zig errors rather than source diagnostics.
+
+## Front end
+
+### `src/token.zig`
+
+Defines internal token kinds and source spans. Tokens should refer to offsets in
+the document's owned source rather than store unstable slices.
+
+### `src/lexer.zig`
+
+Converts source bytes into TeX-like tokens. It owns:
+
+- control words and control symbols;
+- braces and optional-argument brackets;
+- superscript and subscript markers;
+- alignment and row separators;
+- comments when supported;
+- whitespace normalization; and
+- invalid UTF-8 policy.
+
+The lexer must not decide command semantics.
+
+### `src/macro_expander.zig`
+
+Provides optional bounded expansion between lexing and parsing. Initial
+releases may leave this module unimplemented while macros are disabled.
+
+When enabled, expansion state must be explicit and scoped to a caller-owned
+session. There must be no process-global macro table. Expansion count, output
+size, argument count, and recursion depth are limited independently.
+
+### `src/command_registry.zig`
+
+Maps supported control sequences to parser actions, semantic symbols, operator
+classes, and mode restrictions. The table should be compile-time data and the
+single source of truth for the published support matrix.
+
+Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
+resources are outside the initial trusted surface.
+
+### `src/parser.zig`
+
+Builds an expression tree from expanded tokens. It owns grouping, arguments,
+scripts, modes, environments, and command-specific grammar. It reports source
+diagnostics without emitting output markup.
+
+Parsing must complete successfully before an output backend writes anything.
+
+### `src/ast.zig`
+
+Defines the owned semantic expression tree. The document owns its source and
+tree allocation so stored spans remain valid until `deinit`.
+
+Nodes should represent mathematical meaning rather than MathML tags. Expected
+families include rows, identifiers, numbers, operators, text, fractions,
+radicals, scripts, under/over constructions, fences, style changes, spacing,
+and arrays.
+
+## Normalization
+
+### `src/normalize.zig`
+
+Resolves input constructs into a backend-neutral math tree. It owns:
+
+- inline versus display style;
+- script style propagation;
+- operator limits placement;
+- fence pairing;
+- normalized spacing classes;
+- array shape validation; and
+- removal of parser-only wrapper nodes.
+
+Keeping this stage separate allows MathML and a possible future HTML layout
+backend to share the same semantics.
+
+## Output backends
+
+### `src/render/mathml.zig`
+
+The first production backend. It emits a deliberately small Presentation
+MathML subset to `std.Io.Writer` and escapes every text token.
+
+It must never emit scriptable attributes, URLs, embedded HTML, embedded SVG,
+`annotation-xml`, or caller-controlled tag and attribute names.
+
+### `src/render/debug.zig`
+
+Emits a deterministic textual tree for unit tests, parser debugging, and review
+of normalization changes. It is not a user-facing serialization format.
+
+### `src/render/html.zig`
+
+Reserved for a future KaTeX-style HTML/CSS layout backend. It remains outside
+the initial scope because it requires font metrics, layout primitives, CSS,
+assets, and a substantially broader security and compatibility contract.
+
+Do not add HTML-specific fields to the semantic tree before this backend has a
+concrete design.
+
+## Tests
+
+Unit tests remain beside their implementation modules. Cross-module tests and
+fixtures live under `tests/`:
+
+```text
+tests/
+├── README.md
+├── fixtures/
+├── conformance.zig
+├── integration.zig
+├── allocation_failures.zig
+└── wasm_compatibility.zig
+```
+
+Only create test files when they contain executable coverage. Third-party
+fixtures require recorded provenance and licensing.
+
+## Host integration
+
+A host such as Zig Markdown Viewer should:
+
+1. recognize Markdown math delimiters in its Markdown parser;
+2. pass delimiter-free expression source to this package;
+3. choose inline or display mode;
+4. render returned MathML inside its existing HTML output;
+5. preserve original delimited source when this package reports a diagnostic;
+6. sanitize MathML according to the exact emitted subset; and
+7. supply CSS and document-level layout.
+
+The host should link this package into its existing renderer Wasm module. A
+second Wasm binary is not required for library use.

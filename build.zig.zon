@@ -1,0 +1,19 @@
+.{
+    .name = .zig_math_typesetter,
+    .version = "0.0.0",
+    .fingerprint = 0xde5406648ae4f4b0,
+    .minimum_zig_version = "0.17.0-dev.1756+613c03321",
+    .dependencies = .{},
+    .paths = .{
+        ".gitignore",
+        "AGENTS.md",
+        "README.md",
+        "build.sh",
+        "build.zig",
+        "build.zig.zon",
+        "docs",
+        "src",
+        "tests",
+        "tools",
+    },
+}

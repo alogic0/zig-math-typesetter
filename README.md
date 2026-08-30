@@ -1,0 +1,35 @@
+# Zig Math Typesetter
+
+A planned pure-Zig TeX-like math parser and typesetter for native and
+`wasm32-freestanding` targets.
+
+The first output backend will generate a safe Presentation MathML subset. The
+package is intended to be reusable by projects such as Zig Markdown Viewer
+without depending on Markdown syntax, JavaScript, browser DOM APIs, fonts, or
+runtime network access.
+
+This repository currently contains the package scaffold and implementation
+design. It does not render formulae yet.
+
+## Documents
+
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Module layout](docs/MODULE_LAYOUT.md)
+
+## Build
+
+```sh
+./build.sh test
+```
+
+The build wrapper selects the Zig version pinned in `build.zig.zon`.
+
+## Intended package import
+
+```zig
+const math = @import("math_typesetter");
+```
+
+The eventual public API will provide staged parsing and rendering APIs plus a
+one-shot MathML rendering convenience function. API sketches in the plan are
+design targets, not yet compatibility promises.
