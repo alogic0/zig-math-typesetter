@@ -8,9 +8,10 @@ const unit = @import("../layout/unit.zig");
 
 pub const visual_classes = [_][]const u8{
     "zig-math-html",             "zig-math-inline",             "zig-math-display",
-    "zig-math-list",             "zig-math-hlist",              "zig-math-vlist",
-    "zig-math-glyph",            "zig-math-kern",               "zig-math-rule",
-    "zig-math-overlap",          "zig-math-shift",              "zig-math-position",
+    "zig-math-list",             "zig-math-hbox",               "zig-math-hlist",
+    "zig-math-vlist",            "zig-math-glyph",              "zig-math-kern",
+    "zig-math-rule",             "zig-math-overlap",            "zig-math-shift",
+    "zig-math-position",         "zig-math-anchor",             "zig-math-baseline",
     "zig-math-delimiter",        "zig-math-delimiter-vertical", "zig-math-delimiter-horizontal",
     "zig-math-assembled",        "zig-math-scope",              "zig-math-text",
     "zig-math-alpha-roman",      "zig-math-alpha-bold",         "zig-math-alpha-italic",
@@ -64,35 +65,44 @@ const Context = struct {
         const node = context.tree.node(index) orelse return error.InvalidTree;
         switch (node.data) {
             .glyph_run => |range| {
-                const glyphs = context.tree.glyphs(range) orelse return error.InvalidTree;
-                if (glyphs.len == 0) return error.InvalidTree;
-                const font_size = glyphs[0].font_size;
-                if (font_size.raw <= 0) return error.InvalidTree;
-                for (glyphs[1..]) |glyph| if (glyph.font_size.raw != font_size.raw)
-                    return error.InvalidTree;
-                try context.writeAll("<span class=\"zig-math-glyph\" style=\"font-size:");
-                try context.writeDimension(font_size);
-                try context.writeAll(";width:");
-                try context.writeDimension(node.dimensions.advance);
-                try context.writeAll(";height:");
-                try context.writeDimension(node.dimensions.height.add(node.dimensions.depth) catch
+                try context.renderGlyphRun(node, range, node.dimensions.depth.negate() catch
                     return error.InvalidTree);
-                try context.writeAll(";vertical-align:");
-                try context.writeDimension(node.dimensions.depth.negate() catch return error.InvalidTree);
-                try context.writeAll("\">");
-                for (glyphs) |glyph| {
-                    const render_scalar = if (glyph.requires_exact_glyph)
-                        0xF0000 + @as(u21, glyph.glyph_id)
-                    else
-                        glyph.scalar;
-                    try context.writeGlyphScalar(render_scalar);
-                }
-                try context.writeAll("</span>");
             },
             .horizontal_list => |range| {
-                try context.openBox("zig-math-list zig-math-hlist", node.dimensions);
-                try context.renderChildren(range);
-                try context.writeAll("</span>");
+                try context.openBox("zig-math-hbox", node.dimensions);
+                const row_dimensions: boxes.Dimensions = .{
+                    .advance = node.dimensions.advance,
+                    .height = node.dimensions.height,
+                    .depth = .zero,
+                };
+                try context.openBox("zig-math-list zig-math-hlist", row_dimensions);
+                try context.writeAll("<span class=\"zig-math-anchor\" style=\"height:");
+                try context.writeDimension(node.dimensions.height);
+                try context.writeAll("\"></span>");
+                for (context.tree.children(range) orelse return error.InvalidTree) |child| {
+                    const child_node = context.tree.node(child) orelse return error.InvalidTree;
+                    switch (child_node.data) {
+                        .glyph_run => |glyphs| try context.renderGlyphRun(
+                            child_node,
+                            glyphs,
+                            .zero,
+                        ),
+                        .kern => try context.renderNode(child),
+                        else => {
+                            try context.writeAll("<span class=\"zig-math-baseline\" style=\"width:");
+                            try context.writeDimension(child_node.dimensions.advance);
+                            try context.writeAll(";height:");
+                            try context.writeDimension(child_node.dimensions.height);
+                            try context.writeAll("\">");
+                            try context.writeAll("<span class=\"zig-math-anchor\" style=\"height:");
+                            try context.writeDimension(child_node.dimensions.height);
+                            try context.writeAll("\"></span>");
+                            try context.renderNode(child);
+                            try context.writeAll("</span>");
+                        },
+                    }
+                }
+                try context.writeAll("</span></span>");
             },
             .vertical_list => |range| try context.renderPositionedList(
                 range,
@@ -170,6 +180,40 @@ const Context = struct {
         try context.writeAll("</span>");
     }
 
+    fn renderGlyphRun(
+        context: *Context,
+        node: *const boxes.Node,
+        range: boxes.GlyphRange,
+        vertical_align: unit.MathUnit,
+    ) Error!void {
+        const glyphs = context.tree.glyphs(range) orelse return error.InvalidTree;
+        if (glyphs.len == 0) return error.InvalidTree;
+        const font_size = glyphs[0].font_size;
+        if (font_size.raw <= 0) return error.InvalidTree;
+        for (glyphs[1..]) |glyph| if (glyph.font_size.raw != font_size.raw)
+            return error.InvalidTree;
+        try context.writeAll("<span class=\"zig-math-glyph\" style=\"font-size:");
+        try context.writeDimension(font_size);
+        try context.writeAll(";width:");
+        try context.writeLocalDimension(node.dimensions.advance, font_size);
+        try context.writeAll(";height:");
+        try context.writeLocalDimension(
+            node.dimensions.height.add(node.dimensions.depth) catch return error.InvalidTree,
+            font_size,
+        );
+        try context.writeAll(";vertical-align:");
+        try context.writeLocalDimension(vertical_align, font_size);
+        try context.writeAll("\">");
+        for (glyphs) |glyph| {
+            const render_scalar = if (glyph.requires_exact_glyph)
+                0xF0000 + @as(u21, glyph.glyph_id)
+            else
+                glyph.scalar;
+            try context.writeGlyphScalar(render_scalar);
+        }
+        try context.writeAll("</span>");
+    }
+
     fn openPosition(
         context: *Context,
         left: unit.MathUnit,
@@ -213,6 +257,19 @@ const Context = struct {
         var buffer: [48]u8 = undefined;
         const formatted = formatDimension(&buffer, value) catch return error.InvalidTree;
         try context.writeAll(formatted);
+    }
+
+    fn writeLocalDimension(
+        context: *Context,
+        value: unit.MathUnit,
+        font_size: unit.MathUnit,
+    ) Error!void {
+        const local = unit.MathUnit.fromRatio(
+            value.raw,
+            unit.MathUnit.per_em,
+            font_size.raw,
+        ) catch return error.InvalidTree;
+        try context.writeDimension(local);
     }
 };
 

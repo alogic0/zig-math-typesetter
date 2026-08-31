@@ -703,9 +703,11 @@ test "accessible HTML rendering is exact safe and deterministic" {
     try std.testing.expectEqualStrings(
         "<span class=\"zig-math-composite\">" ++
             "<span class=\"zig-math-html zig-math-inline\" aria-hidden=\"true\">" ++
-            "<span class=\"zig-math-list zig-math-hlist\" style=\"width:0.55899em;height:0.488983em;vertical-align:-0.009994em\">" ++
-            "<span class=\"zig-math-glyph\" style=\"font-size:1em;width:0.55899em;height:0.488983em;vertical-align:-0.009994em\">𝑥</span>" ++
-            "</span></span><math class=\"zig-math\" display=\"inline\"><mrow><mi>x</mi></mrow></math></span>",
+            "<span class=\"zig-math-hbox\" style=\"width:0.55899em;height:0.488983em;vertical-align:-0.009994em\">" ++
+            "<span class=\"zig-math-list zig-math-hlist\" style=\"width:0.55899em;height:0.478988em;vertical-align:0em\">" ++
+            "<span class=\"zig-math-anchor\" style=\"height:0.478988em\"></span>" ++
+            "<span class=\"zig-math-glyph\" style=\"font-size:1em;width:0.55899em;height:0.488983em;vertical-align:0em\">𝑥</span>" ++
+            "</span></span></span><math class=\"zig-math\" display=\"inline\"><mrow><mi>x</mi></mrow></math></span>",
         output,
     );
 
@@ -730,6 +732,31 @@ test "HTML paints implicit scripts and explicit sizes at their layout scale" {
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "font-size:0.699996em"));
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, output, "font-size:2.48999em"));
     try std.testing.expect(std.mem.indexOf(u8, output, "class=\"zig-math-position\"") != null);
+}
+
+test "HTML expresses scaled glyph boxes in the glyph local em" {
+    var result = try renderHtmlAlloc(
+        std.testing.allocator,
+        "\\frac{4a}{2}",
+        .{},
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit(std.testing.allocator);
+    const output = switch (result) {
+        .output => |value| value,
+        .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+    };
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "font-size:0.699996em;width:0.494995em;height:0.644989em;vertical-align:0em\">4",
+    ) != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "font-size:0.699996em;width:0.346496em",
+    ) == null);
 }
 
 test "HTML leaves horizontal glyph runs in browser baseline flow" {
@@ -786,10 +813,10 @@ test "HTML uses Unicode text for mapped glyphs and private text for exact varian
     try std.testing.expect(found_private);
 }
 
-test "HTML selects a taller exact radical for a scripted radicand" {
+test "HTML selects a taller exact radical for a fraction radicand" {
     var result = try renderHtmlAlloc(
         std.testing.allocator,
-        "\\sqrt{b^2-4ac}",
+        "\\sqrt{\\frac{1}{2}}",
         .{},
         layout.metrics.stix_two_math,
         .{},
@@ -800,12 +827,12 @@ test "HTML selects a taller exact radical for a scripted radicand" {
         .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
     };
     var iterator = std.unicode.Utf8View.initUnchecked(output).iterator();
-    var found_exact_radical = false;
+    var found_tall_radical = false;
     while (iterator.nextCodepointSlice()) |codepoint| {
         const scalar = std.unicode.utf8Decode(codepoint) catch unreachable;
-        if (scalar >= 0xF0000 and scalar <= 0xFFFFD) found_exact_radical = true;
+        if (scalar > 0xF0000 + 1657 and scalar <= 0xFFFFD) found_tall_radical = true;
     }
-    try std.testing.expect(found_exact_radical);
+    try std.testing.expect(found_tall_radical);
 }
 
 test "one-shot HTML keeps hostile text out of visual markup" {
@@ -845,13 +872,17 @@ test "HTML omits padding for a wholly empty leading aligned column" {
     try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, output, "<mrow></mrow>"));
 }
 
-test "HTML stylesheet keeps horizontal children in inline baseline flow" {
+test "HTML stylesheet anchors flex rows to their metric baseline" {
     try std.testing.expect(std.mem.indexOf(
         u8,
         html.stylesheet,
-        ".zig-math-hlist{white-space:nowrap}",
+        ".zig-math-hlist{align-items:baseline;display:inline-flex;white-space:nowrap}",
     ) != null);
-    try std.testing.expect(std.mem.indexOf(u8, html.stylesheet, ".zig-math-hlist:before") == null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        html.stylesheet,
+        ".zig-math-anchor{width:0}",
+    ) != null);
 }
 
 test "AMS display rows retain a minimum line strut" {
