@@ -878,6 +878,25 @@ const Engine = struct {
         var row_depths: ArrayList(unit.MathUnit) = .empty;
         defer row_depths.deinit(engine.builder.allocator);
 
+        const use_display_strut = switch (table.kind) {
+            .aligned, .aligned_at, .split, .gathered, .multline => true,
+            else => false,
+        };
+        const minimum_row_height = if (use_display_strut)
+            try engine.scaleUnit(
+                try unit.MathUnit.fromRatio(17, unit.MathUnit.per_em, 20),
+                node.style,
+            )
+        else
+            unit.MathUnit.zero;
+        const minimum_row_depth = if (use_display_strut)
+            try engine.scaleUnit(
+                try unit.MathUnit.fromRatio(7, unit.MathUnit.per_em, 20),
+                node.style,
+            )
+        else
+            unit.MathUnit.zero;
+
         for (row_indices) |row_index| {
             const row_node = engine.normalized.node(row_index) orelse
                 return engine.fail(.invalid_document, node.span, null);
@@ -903,6 +922,8 @@ const Engine = struct {
                 height = maxUnit(height, cell.dimensions.height);
                 depth = maxUnit(depth, cell.dimensions.depth);
             }
+            height = maxUnit(height, minimum_row_height);
+            depth = maxUnit(depth, minimum_row_depth);
             try row_heights.append(engine.builder.allocator, height);
             try row_depths.append(engine.builder.allocator, depth);
         }
@@ -978,7 +999,9 @@ const Engine = struct {
                 if (column + 1 != len)
                     try children.append(engine.builder.allocator, try engine.buildKern(half_em));
             }
-            const dimensions = try horizontalDimensions(children.items);
+            var dimensions = try horizontalDimensions(children.items);
+            dimensions.height = maxUnit(dimensions.height, row_heights.items[row_number]);
+            dimensions.depth = maxUnit(dimensions.depth, row_depths.items[row_number]);
             var indices: ArrayList(boxes.NodeIndex) = .empty;
             defer indices.deinit(engine.builder.allocator);
             for (children.items) |child| try indices.append(engine.builder.allocator, child.index);

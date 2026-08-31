@@ -7,11 +7,16 @@ const Fixture = struct {
     source: []const u8,
     profile: math.Profile = .core,
     display: math.DisplayMode = .display_math,
+    inline_context: bool = false,
 };
 
 const fixtures = [_]Fixture{
     .{ .source = "x_2^3+\\int\\limits_0^1" },
-    .{ .source = "\\frac{\\sqrt[3]{x+y}}{\\binom{n}{k}}" },
+    .{
+        .source = "\\frac{\\sqrt[3]{x+y}}{\\binom{n}{k}}",
+        .display = .inline_math,
+        .inline_context = true,
+    },
     .{ .source = "\\widehat{x+y}+\\overleftrightarrow{AB}+\\overbrace{a+b+c}" },
     .{ .source = "\\left(\\frac{\\frac{x}{y}}{z}\\right]" },
     .{ .source = "\\mathbf{x}+\\mathbb{R}+\\mathfrak{g}+\\Huge{Z}+\\color{purple}{q}" },
@@ -19,7 +24,10 @@ const fixtures = [_]Fixture{
     .{ .source = "\\begin{array}{l|cr}a&b&c\\\\xx&y&z\\end{array}", .profile = .ams },
     .{ .source = "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}", .profile = .ams },
     .{ .source = "\\begin{cases}x&x>0\\\\-x&x\\le0\\end{cases}", .profile = .ams },
-    .{ .source = "\\begin{aligned}a&=b+c\\\\d&=e+f\\end{aligned}", .profile = .ams },
+    .{
+        .source = "\\begin{aligned}a&=b+c\\\\\\operatorname*{argmax}_{x\\in X}\\\\\\mathop{F}_n\\\\\\mathop{G}\\nolimits_k\\end{aligned}",
+        .profile = .ams,
+    },
     .{ .source = "\\begin{multline}a+b+c+d\\\\e+f\\\\g+h+i\\end{multline}", .profile = .ams },
 };
 
@@ -62,7 +70,9 @@ pub fn main(init: std.process.Init) !void {
                 .diagnostic, .layout_failure => return error.UnexpectedFixtureFailure,
             };
             try writer.writeAll("<div class=\"fixture\">");
+            if (fixture.inline_context) try writer.writeAll("before ");
             try writer.writeAll(html);
+            if (fixture.inline_context) try writer.writeAll(" after");
             try writer.writeAll("</div>");
         }
         try writer.writeAll("</section>");

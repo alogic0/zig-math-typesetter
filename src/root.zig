@@ -335,10 +335,10 @@ pub const mathml = struct {
 
 pub const html = struct {
     pub const Error = html_renderer.Error;
-    pub const asset_id = "stix-two-math-2.13-html-v3";
+    pub const asset_id = "stix-two-math-2.13-html-v4";
     pub const font_asset_path = "fonts/ZigMathSTIX.woff2";
     pub const font_asset_sha256 = "a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760";
-    pub const stylesheet_sha256 = "268dfd03ae5645373b4c562ccd33f82ac9b696be6a44a97c3cd34bd4e081df78";
+    pub const stylesheet_sha256 = "03dffa2950c2e42c5c972ee83234664ccd56e28efca60a8321430a02e357ae35";
     pub const stylesheet = @embedFile("assets/math.css");
     pub const classes = &html_renderer.visual_classes;
 
@@ -806,6 +806,43 @@ test "HTML omits padding for a wholly empty leading aligned column" {
     };
     try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, output, "zig-math-kern"));
     try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, output, "<mrow></mrow>"));
+}
+
+test "HTML stylesheet anchors inline lists to their recorded depth" {
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        html.stylesheet,
+        ".zig-math-hlist:before{content:\"\";height:100%;width:0}",
+    ) != null);
+}
+
+test "AMS display rows retain a minimum line strut" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "\\begin{aligned}x\\\\y\\end{aligned}",
+        .{ .profile = .ams, .display_mode = .display_math },
+    );
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const dimensions = tree.node(tree.root()).?.dimensions;
+    const total = try dimensions.height.add(dimensions.depth);
+    const two_display_struts = try layout.unit.MathUnit.fromRatio(
+        12,
+        layout.unit.MathUnit.per_em,
+        5,
+    );
+    try std.testing.expect(total.raw >= two_display_struts.raw);
 }
 
 test "HTML output limits fail before returning markup" {
