@@ -192,7 +192,7 @@ classes, and mode restrictions. The table should be compile-time data and the
 single source of truth for the published support matrix.
 
 Commands that can emit URLs, arbitrary HTML, CSS, classes, IDs, or external
-resources are outside the initial trusted surface.
+resources are outside the trusted MathML surface.
 
 The implemented registry contains 259 exact control-sequence spellings
 dispatched through typed parser actions. One hundred sixty spellings map to 150
@@ -202,8 +202,8 @@ ordinary mathematical symbols, and large operators. Large operators declare
 whether scripts move to limits in display style. Twenty-nine named operators
 carry compiled upright text and limit-placement metadata. Symbol metadata is
 stored once per semantic ID, independently of command aliases. The remaining
-entries select structured alphabet, explicit style and limit placement, custom
-operator promotion, fraction, root, text, accent, annotation,
+entries select structured alphabet, explicit style, size, color, and limit
+placement, custom operator promotion, fraction, root, text, accent, annotation,
 paired-fence, AMS environment, no-op, or spacing parsing. Every entry declares
 the minimum cumulative profile that enables it. Tests
 enforce unique, lexer-compatible names, complete symbol metadata, and action
@@ -236,18 +236,19 @@ and indexed roots may nest and take scripts. Unregistered commands produce
 dedicated increment lands.
 
 With the `ams` profile, `\begin` and `\end` delimit bounded table environments.
-The parser recognizes validated `array` column specifications, the documented matrix variants, cases, aligned,
-aligned-at, and gathered forms; constructs semantic row and cell ranges; enforces independent matrix
-row and column limits; and reports stable unknown, unclosed, and mismatched
-environment diagnostics. The default core profile reports the environment
-commands as unknown.
+The parser recognizes validated `array` column specifications, the documented
+matrix variants, cases, aligned, aligned-at, and gathered forms; constructs
+semantic row and cell ranges; enforces independent matrix row and column
+limits; and reports stable unknown, unclosed, and mismatched environment
+diagnostics. The default core profile reports the environment commands as
+unknown.
 
 The `\relax` action creates a semantic no-op that cannot take scripts. Common
 accent actions accept either a brace group or one primary atom, which supports
 token substitutions such as `\f\hat\xi` without weakening the required-group
 contracts of fractions, roots, annotations, overlines, or underlines.
 
-The initial `\text` action requires one brace group and stores its flat interior
+The `\text` action requires one brace group and stores its flat interior
 as a source span, preserving UTF-8 bytes and whitespace verbatim. Nested braces
 return `unexpected_token`; embedded control sequences return
 `unsupported_command`. Scripts may attach to the complete text node.
@@ -345,7 +346,7 @@ corresponding parsed document is alive.
 
 ### `src/render/mathml.zig`
 
-The first production backend. It emits a deliberately small Presentation
+The primary production backend. It emits a deliberately small Presentation
 MathML subset to `std.Io.Writer` and escapes every text token.
 
 It must never emit scriptable attributes, URLs, embedded HTML, embedded SVG,
@@ -354,8 +355,8 @@ It must never emit scriptable attributes, URLs, embedded HTML, embedded SVG,
 The implemented backend writes one compact `<math class="zig-math"
 display="inline|block">` tree to `std.Io.Writer`. Rows, token roles, scripts,
 display limits, fractions, square and indexed roots, text, line accents,
-annotations, fences, spacing, tables, scoped mathematical alphabets, and
-explicit styles all map
+annotations, fences, spacing, tables, scoped mathematical alphabets, explicit
+styles, fixed sizes, and named colors all map
 from normalized semantics without reinterpreting TeX commands.
 
 Every source-derived identifier, number, operator, punctuation, and text byte
@@ -364,6 +365,7 @@ tables. `mspace` widths come from a fixed mapping of semantic spacing enums.
 AMS tables add only `mtable`, `mtr`, and `mtd`; aligned cells select only fixed
 `right` or `left` values for `columnalign`. Roman identifiers use the fixed
 `mathvariant="normal"` value; other alphabets use compiled Unicode mappings.
+Size and color wrappers select only compiled `mathsize` and `mathcolor` values.
 
 `render` preserves `WriteFailed`; `renderAlloc` returns caller-owned bytes and
 maps allocation-backed writer failure to `OutOfMemory`. Exact-output, escaping,
@@ -396,7 +398,7 @@ allocation-failure, and freestanding-Wasm tests cover the backend.
 ### `src/render/html.zig`
 
 Reserved for a future KaTeX-style HTML/CSS layout backend. It remains outside
-the initial scope because it requires font metrics, layout primitives, CSS,
+the MathML phase because it requires font metrics, layout primitives, CSS,
 assets, and a substantially broader security and compatibility contract.
 
 Do not add HTML-specific fields to the semantic tree before this backend has a

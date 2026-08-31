@@ -2,8 +2,8 @@
 
 ## Status
 
-Version 0.4.0 includes the complete 0.2 core profile plus an optional cumulative
-AMS table profile. The library includes
+The current main branch builds on the published 0.4.0 package. Milestones 0
+through 8 are complete. The library includes
 bounded parsing, the documented 259-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
@@ -23,9 +23,9 @@ then select an output backend. This project does not claim KaTeX compatibility
 unless and until its supported-function table and conformance corpus justify
 that claim.
 
-## Initial product contract
+## Established product contract
 
-The first useful release will:
+The reusable MathML package:
 
 - parse a well-defined TeX-like math subset;
 - support inline and display style as caller options;
@@ -37,15 +37,15 @@ The first useful release will:
 - compile as a Zig package for native and freestanding Wasm targets; and
 - publish an exact supported-command table.
 
-It will not recognize `$...$`, `$$...$$`, or other host-language delimiters.
+It does not recognize `$...$`, `$$...$$`, or other host-language delimiters.
 Callers pass one delimiter-free expression at a time.
 
-## Non-goals for the first release
+## Non-goals for the MathML phase
 
 - Complete TeX or LaTeX compatibility.
 - A browser DOM API.
 - Markdown parsing.
-- Source-defined or globally mutable macros.
+- Definition commands inside expressions or globally mutable macros.
 - URLs, images, arbitrary HTML, CSS, classes, IDs, or event attributes.
 - Equation numbering and document cross-references.
 - A custom HTML/CSS layout engine.
@@ -178,7 +178,7 @@ normalizer --- backend-neutral math tree
 Parse and normalize the complete expression before writing output. Invalid
 input must never produce partial MathML.
 
-## Initial grammar
+## Core grammar
 
 Start with a recursive grammar that handles math structure without attempting
 to execute TeX:
@@ -196,7 +196,7 @@ scripts         := ("_" script-argument)? ("^" script-argument)?
 The parser must distinguish math and text modes where behavior differs. It must
 attach scripts structurally rather than emit them during tokenization.
 
-## Initial supported feature set
+## Implemented feature baseline
 
 ### Core atoms
 
@@ -258,13 +258,15 @@ Allow only these attributes:
 - `class="zig-math"` on the root `<math>` element;
 - `display="inline|block"` on the root `<math>` element;
 - a renderer-selected `width` from the documented fixed allowlist on `mspace`;
-- `columnalign="right|left"` on `mtd` within `aligned`; and
-- `mathvariant="normal"` on `mi` within `\mathrm`.
+- `columnalign="right|left"` on aligned and array `mtd` elements;
+- `mathvariant="normal"` on `mi` within `\mathrm`;
 - `displaystyle="true|false"` on explicit-style fractions; and
-- `linethickness="0"` on binomial fractions.
-- `accent="true"` and `stretchy="true"` on wide accents.
-- `accentunder="true"` on underbraces.
-- the four documented fixed `displaystyle` and `scriptlevel` pairs on `mstyle`.
+- `linethickness="0"` on binomial fractions;
+- `accent="true"` and `stretchy="true"` on wide accents;
+- `accentunder="true"` on underbraces;
+- the four documented fixed `displaystyle` and `scriptlevel` pairs on `mstyle`;
+- one of ten fixed `mathsize` values on `mstyle`; and
+- one of twelve fixed `mathcolor` keywords on `mstyle`.
 
 No other descendant attributes are emitted. If another attribute later becomes
 necessary, add it to the package output contract and host sanitizer guidance in
@@ -278,9 +280,10 @@ never source or configuration data.
 
 Design options around profiles without promising all profiles immediately:
 
-- `core`: initial grammar, common symbols, fractions, roots, scripts, and text;
-- `ams`: implemented matrices, cases, and aligned structures over the core
-  profile;
+- `core`: the documented symbols, structures, scripts, styles, sizes, colors,
+  and flat text subset;
+- `ams`: validated arrays, matrices, cases, aligned structures, and gathered
+  rows over the core profile;
 - caller-provided macros through isolated helpers or an owned session; and
 - `full`: an eventual reviewed union, not an alias for complete LaTeX.
 
@@ -290,8 +293,8 @@ that retain unused code and tables.
 
 ## Resource and security limits
 
-Safe defaults must apply even when callers do not supply options. Initial
-values to validate through tests and fuzzing:
+Safe defaults apply even when callers do not supply options. The validated
+defaults are:
 
 - maximum source length: 64 KiB;
 - maximum tokens: 32,768;
@@ -303,12 +306,12 @@ values to validate through tests and fuzzing:
 - maximum expanded tokens: 65,536;
 - maximum expanded bytes: 262,144;
 - bounded numeric dimensions; and
-- bounded rows and columns once arrays exist.
+- maximum table rows and columns: 64 each.
 
 Each layer checks the limit for resources it creates. Limit exhaustion returns
 a source diagnostic and leaves no partially initialized owned state.
 
-The initial command set excludes behavior that can produce URLs, arbitrary
+The MathML command set excludes behavior that can produce URLs, arbitrary
 attributes, HTML, CSS, external resources, or persistent state. If trust-bearing
 commands are ever proposed, they require a separate threat model and must
 remain disabled by default.
@@ -385,7 +388,7 @@ current one-input/one-output renderer ABI and native/extension parity.
 
 - Fuzz arbitrary byte input through lex, parse, normalize, and MathML output.
 - Seed nested groups, script chains, optional arguments, malformed UTF-8,
-  repeated commands, large numbers, and future macro recursion.
+  repeated commands, large numbers, and macro recursion.
 - Convert every crash, excessive allocation, or hang into a small permanent
   regression fixture.
 - Assert that successful output contains only the documented tags and
@@ -439,18 +442,17 @@ document owns the source, tokens, nodes, and child-index storage as one lifetime
 The compile-time registry currently maps 259 control-sequence spellings to
 typed parser actions: 160 spellings for 150 semantic symbols, 29 named operators,
 seven spacing commands, one no-op, and 62 structured commands. The structured
-set includes `\frac`, `\sqrt`, `\text`, line and point accents, annotations,
-paired fences, one-column `\substack` limits, AMS environment delimiters, and eight scoped mathematical
-alphabets. Custom display-limit operators are available through starred
+set includes fractions, roots, flat text, accents, annotations, paired fences,
+`\substack`, scoped alphabets, styles, sizes, named colors, and AMS environments.
+Custom display-limit operators are available through starred
 `\operatorname*{name}` and grouped `\mathop{body}` forms. The symbol set
 includes lowercase and uppercase Greek, common variants,
 arrows, set notation, relations, binary operators, and ordinary mathematical
 symbols. `\sum`, `\prod`, and `\coprod` carry display-limit metadata, while
 `\int` retains side scripts unless explicitly overridden by `\limits` or
-`\nolimits`. The initial text action preserves a flat UTF-8 content span while
+`\nolimits`. The text action preserves a flat UTF-8 content span while
 rejecting nested groups and embedded commands. Accents and explicit over/under
-annotations use typed semantic children and accept scripts. Other
-structured commands remain for subsequent parser slices. Paired fences support
+annotations use typed semantic children and accept scripts. Paired fences support
 parentheses, brackets, escaped braces, angle brackets, floors, ceilings,
 vertical bars, and invisible sides with
 dedicated delimiter and pairing diagnostics. Seven explicit spacing commands
@@ -505,13 +507,12 @@ existing Wasm ABI and both standalone paths agree.
 
 ### Milestone 5: Core compatibility release
 
-Progress: release-ready at version 0.1.0. The command registry drives executable
+Progress: complete. The command registry drives executable
 rendering and documentation coverage; the corpus checks both display modes,
 output allowlisting, hostile inputs, resource limits, and deterministic
 arbitrary inputs. Compatibility, unsupported syntax, and release procedures are
-documented. The first immutable tag is intentionally left to the maintainer
-after the repository is published and downstream path dependencies can become
-revision pins.
+documented. Published releases through 0.4.0 and exact downstream revision pins
+exercise the release and dependency workflow.
 
 - Complete and publish the core command support table.
 - Run conformance, fuzzing, sanitizer-contract, browser, accessibility, and
@@ -524,12 +525,12 @@ limits hold under hostile input, and downstream integration is reproducible.
 
 ### Milestone 6: Optional AMS profile
 
-Progress: the library profile, bounded semantic table model, validated arrays, matrix variants,
-cases, aligned, aligned-at, and gathered rows, compact `smallmatrix`, MathML table vocabulary, fixed alignment attributes, and
-executable conformance coverage are implemented. Generic source-configured
-advanced array column forms remain deferred. Downstream sanitizer and renderer integration are
-complete; enabling the profile added 5,368 bytes to Zig Markdown Viewer's
-reviewed release-small Wasm renderer.
+Progress: the library profile, bounded semantic table model, validated arrays,
+matrix variants, cases, aligned, aligned-at, and gathered rows, compact
+`smallmatrix`, MathML table vocabulary, fixed alignment attributes, and
+executable conformance coverage are implemented. Advanced array column forms
+remain deferred. Downstream sanitizer and renderer integration are complete;
+the release-small Wasm baseline is reviewed after each profile addition.
 
 - Add arrays, matrices, cases, aligned structures, and the required MathML table
   elements.
@@ -593,16 +594,18 @@ Use the pinned compiler through the repository wrapper:
 
 ```sh
 ./build.sh test
+./build.sh conformance
 ./build.sh check-wasm
+./build.sh -Doptimize=ReleaseSmall check-wasm
 ```
 
 Add focused build steps for fuzzing, conformance, Wasm size, and support-table
 generation only when their implementations exist. Do not keep placeholder build
 steps that pass without exercising behavior.
 
-## Completion criteria for the first release
+## Maintained release criteria
 
-The first reusable release is complete when:
+Every reusable release must preserve these conditions:
 
 - the public package API has explicit source and output ownership;
 - the core grammar and command table are documented and fully tested;

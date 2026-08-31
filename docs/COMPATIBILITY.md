@@ -2,10 +2,11 @@
 
 ## Profile
 
-Version 0.4.0 extends the default `core` profile with the documented scoped
-mathematical alphabets. The optional cumulative `ams` profile additionally enables the documented array, matrix,
-cases, aligned, `alignedat`, `gathered`, and `smallmatrix` environments. The complete,
-case-sensitive surface is
+The current main branch builds on version 0.4.0 and extends the default `core`
+profile with the documented scoped presentation commands. The optional
+cumulative `ams` profile additionally enables the documented array, matrix,
+cases, aligned, `alignedat`, `gathered`, and `smallmatrix` environments. The
+complete, case-sensitive surface is
 [Supported commands](SUPPORTED_COMMANDS.md). A construct is supported only when
 the registry, parser semantics, normalization, MathML output, diagnostics,
 executable conformance corpus, and documentation agree.
@@ -48,7 +49,8 @@ nodes; a browser host must independently allowlist the exact namespace,
 elements, root attributes, fixed `mspace` widths, fixed `mtd` alignment values,
 and fixed `mathvariant="normal"` values on `mi`.
 Explicit math styles additionally admit only the four documented fixed
-`displaystyle` and `scriptlevel` pairs on `mstyle`.
+`displaystyle` and `scriptlevel` pairs on `mstyle`. Scoped sizes and colors
+admit only the documented fixed `mathsize` values and `mathcolor` keywords.
 
 Native MathML presentation and accessibility depend on the consuming browser,
 platform, fonts, and assistive technology. Hosts should test representative
@@ -58,9 +60,9 @@ browser matrix.
 
 ## Stability
 
-Diagnostic numeric values, explicit ownership rules, and the 0.4 command/output
-contract are intentional compatibility surfaces. Before 1.0, Zig API names and
-tree internals may change between minor versions. Removing syntax or changing
-the meaning of an accepted expression requires a changelog entry and a minor
-version bump; compatible command additions require conformance and sanitizer
-contract updates.
+Diagnostic numeric values, explicit ownership rules, and the documented
+command/output contract are intentional compatibility surfaces. Before 1.0,
+Zig API names and tree internals may change between minor versions. Removing
+syntax or changing the meaning of an accepted expression requires a changelog
+entry and a minor version bump; compatible command additions require
+conformance and sanitizer contract updates.

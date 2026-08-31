@@ -3,27 +3,27 @@
 A pure-Zig TeX-like math parser and typesetter for native and
 `wasm32-freestanding` targets.
 
-The initial output backend generates a safe Presentation MathML subset. The
+The primary output backend generates a safe Presentation MathML subset. The
 package is intended to be reusable by projects such as Zig Markdown Viewer
 without depending on Markdown syntax, JavaScript, browser DOM APIs, fonts, or
 runtime network access.
 
-The 0.4 package contains the foundational public contracts, bounded
-UTF-8 lexer, allocator-owned documents, and the first semantic parser slice for
-rows, groups, leaf atoms, scripts, and an initial registry of Greek, binary, and
-relation symbol commands, including variants, arrows, and set notation. The
-registry also distinguishes display-limit operators such as `\sum` from
-side-script operators such as `\int`, and includes upright named operators such
-as `\sin`, `\log`, and `\lim`. The first structured command, `\frac`,
-supports nested and scripted fractions with two required brace-group arguments.
+The current package contains bounded lexical, macro-expansion, parsing,
+normalization, and rendering stages with allocator-owned documents. Its exact
+259-entry registry covers rows, groups, scripts, Greek, relations, arrows, set
+notation, binary operators, structured commands, scoped presentation, and the
+optional AMS table profile. The registry distinguishes display-limit operators
+such as `\sum` from side-script operators such as `\int`, and includes upright
+named operators such as `\sin`, `\log`, and `\lim`. `\frac` supports nested and
+scripted fractions with two required brace-group arguments.
 Square and indexed roots are available through `\sqrt`. A deterministic
 debug-tree backend is available for parser review. Narrow diacritic and wide
-arrow accents complement the initial hat, tilde, bar, dot, and vector set.
-`\text` supports an initial flat,
-verbatim plain-text subset. Common accents, overlines, underlines, and explicit
-over/under annotations are represented semantically. `\left` and `\right` provide bounded,
-nested pairing for the documented basic fence set. Seven explicit spacing
-commands carry exact eighteenth-em widths. An owned normalization pass now
+arrow accents complement the hat, tilde, bar, dot, and vector set. `\text`
+supports a deliberately flat, verbatim plain-text subset. Common accents,
+overlines, underlines, and explicit over/under annotations are represented
+semantically. `\left` and `\right` provide bounded, nested pairing for the
+documented basic fence set. Seven explicit spacing commands carry exact
+eighteenth-em widths. An owned normalization pass now
 removes brace wrappers, propagates math styles, and resolves large-operator
 limit placement. The internal MathML backend renders the complete implemented
 syntax as a safe, escaped Presentation MathML subset. Public staged and one-shot
@@ -31,11 +31,13 @@ rendering APIs are available for native and freestanding-Wasm callers.
 Caller-provided token macros are available through isolated one-shot helpers or
 reusable, explicitly owned sessions. Expansion is bounded by independent
 recursion, invocation, token, and byte limits.
-Separate declaration buffers can be parsed through a restricted, allocator-owned
-`\newcommand` API without enabling definition commands inside expressions.
+Separate declaration buffers can be parsed through a restricted,
+allocator-owned `\newcommand` API without enabling definition commands inside
+expressions.
 Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`,
-`\mathcal`, and `\mathfrak` alphabets render Latin letters and available digits through the
-MathML Core-compatible mathematical alphanumeric Unicode repertoire.
+`\mathcal`, and `\mathfrak` alphabets render Latin letters and available digits
+through the MathML Core-compatible mathematical alphanumeric Unicode
+repertoire.
 Explicit display, text, script, and scriptscript commands apply fixed MathML
 styles to one primary atom or brace-group body.
 Ten scoped size commands from `\tiny` through `\Huge` apply fixed compiled
@@ -50,10 +52,9 @@ forms; the starred and promoted forms use limits in display math by default.
 
 The optional `ams` profile adds bounded `array`, `matrix`, `pmatrix`, `bmatrix`,
 `Bmatrix`, `vmatrix`, `Vmatrix`, `cases`, `aligned`, `alignedat`, `gathered`, and
-`smallmatrix` environments. These
-normalize to backend-neutral table nodes and render through a narrowly extended
-MathML contract; the default `core` profile does not recognize environment
-commands.
+`smallmatrix` environments. These normalize to backend-neutral table nodes and
+render through a narrowly extended MathML contract; the default `core` profile
+does not recognize environment commands.
 
 ## Documents
 

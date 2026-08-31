@@ -357,7 +357,7 @@ braces verbatim, including whitespace, `%`, brackets, script markers, alignment
 characters, and ordinary punctuation. Empty text is accepted, and scripts may
 attach to the complete text node.
 
-This initial subset is deliberately flat: nested braces return
+This subset is deliberately flat: nested braces return
 `unexpected_token`, and embedded control words, control symbols, or row
 separators return `unsupported_command`. A missing or ungrouped argument returns
 `missing_argument`; a missing closing brace returns `unclosed_group` at the
