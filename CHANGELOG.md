@@ -7,6 +7,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Triple- and quadruple-dot accents plus stretchable left and right harpoon
+  accents.
 - A bounded one-column `multline` environment with fixed first-, middle-, and
   last-row alignment.
 - Scoped `\textcolor` and `\color` with twelve compiled named colors.

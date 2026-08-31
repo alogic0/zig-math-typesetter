@@ -185,6 +185,8 @@ pub const Accent = enum {
     tilde,
     dot,
     double_dot,
+    triple_dot,
+    quadruple_dot,
     acute,
     grave,
     check,
@@ -195,6 +197,8 @@ pub const Accent = enum {
     over_right_arrow,
     over_left_arrow,
     over_left_right_arrow,
+    over_left_harpoon,
+    over_right_harpoon,
 };
 
 /// A scoped mathematical alphabet selection. Rendering backends decide how to
@@ -549,6 +553,8 @@ pub const accent_infos = [_]AccentInfo{
     .{ .scalar = '~' },
     .{ .scalar = '˙' },
     .{ .scalar = '¨' },
+    .{ .scalar = '⃛' },
+    .{ .scalar = '⃜' },
     .{ .scalar = '´' },
     .{ .scalar = '`' },
     .{ .scalar = 'ˇ' },
@@ -559,6 +565,8 @@ pub const accent_infos = [_]AccentInfo{
     .{ .scalar = '→', .wide = true },
     .{ .scalar = '←', .wide = true },
     .{ .scalar = '↔', .wide = true },
+    .{ .scalar = '↼', .wide = true },
+    .{ .scalar = '⇀', .wide = true },
 };
 
 pub const named_operator_infos = [_]NamedOperatorInfo{
@@ -831,6 +839,8 @@ pub const entries = [_]Entry{
     .{ .name = "tilde", .action = .{ .accent = .tilde } },
     .{ .name = "dot", .action = .{ .accent = .dot } },
     .{ .name = "ddot", .action = .{ .accent = .double_dot } },
+    .{ .name = "dddot", .action = .{ .accent = .triple_dot } },
+    .{ .name = "ddddot", .action = .{ .accent = .quadruple_dot } },
     .{ .name = "acute", .action = .{ .accent = .acute } },
     .{ .name = "grave", .action = .{ .accent = .grave } },
     .{ .name = "check", .action = .{ .accent = .check } },
@@ -841,6 +851,8 @@ pub const entries = [_]Entry{
     .{ .name = "overrightarrow", .action = .{ .accent = .over_right_arrow } },
     .{ .name = "overleftarrow", .action = .{ .accent = .over_left_arrow } },
     .{ .name = "overleftrightarrow", .action = .{ .accent = .over_left_right_arrow } },
+    .{ .name = "overleftharpoon", .action = .{ .accent = .over_left_harpoon } },
+    .{ .name = "overrightharpoon", .action = .{ .accent = .over_right_harpoon } },
     .{ .name = "overset", .action = .overset },
     .{ .name = "underset", .action = .underset },
     .{ .name = "left", .action = .left_fence },
@@ -990,7 +1002,7 @@ test "registry resolves symbols, aliases, and structured actions" {
 }
 
 test "registry names and symbol metadata are complete" {
-    try std.testing.expectEqual(@as(usize, 259), entries.len);
+    try std.testing.expectEqual(@as(usize, 263), entries.len);
     for (entries, 0..) |entry, index| {
         try std.testing.expect(entry.name.len > 0);
         const control_word = std.ascii.isAlphabetic(entry.name[0]);

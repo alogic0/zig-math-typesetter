@@ -882,6 +882,33 @@ test "renders expanded narrow and arrow accents" {
     }
 }
 
+test "renders higher dots and stretchable harpoon accents" {
+    var parse_result = try parser.parseAlloc(
+        std.testing.allocator,
+        "\\dddot{x}+\\ddddot{y}+\\overleftharpoon{ab}+\\overrightharpoon{cd}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, .{});
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, .{});
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(u8, output, "<mo>⃛</mo>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "<mo>⃜</mo>") != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mo stretchy=\"true\">↼</mo>",
+    ) != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mo stretchy=\"true\">⇀</mo>",
+    ) != null);
+}
+
 test "renders stretchable overbrace and underbrace structures" {
     var parse_result = try parser.parseAlloc(
         std.testing.allocator,

@@ -420,10 +420,11 @@ accent commands, but carry a distinct semantic kind. They emit fixed
 `accent="true"` and `stretchy="true"` hints so MathML layout can stretch the
 compiled `^` or `~` character over a multi-atom body.
 
-The narrow `\acute`, `\grave`, `\check`, `\breve`, and `\mathring` commands
-use the same single-primary or grouped-body grammar and emit compiled accent
-characters. The wide `\overrightarrow`, `\overleftarrow`, and
-`\overleftrightarrow` commands emit compiled stretchable arrow accents.
+The narrow `\acute`, `\grave`, `\check`, `\breve`, `\mathring`, `\dddot`, and
+`\ddddot` commands use the same single-primary or grouped-body grammar and emit
+compiled accent characters. The wide `\overrightarrow`, `\overleftarrow`,
+`\overleftrightarrow`, `\overleftharpoon`, and `\overrightharpoon` commands emit
+compiled stretchable arrow or harpoon accents.
 
 ### `\overbrace{body}` and `\underbrace{body}`
 

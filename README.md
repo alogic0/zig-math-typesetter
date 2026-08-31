@@ -10,7 +10,7 @@ runtime network access.
 
 The current package contains bounded lexical, macro-expansion, parsing,
 normalization, and rendering stages with allocator-owned documents. Its exact
-259-entry registry covers rows, groups, scripts, Greek, relations, arrows, set
+263-entry registry covers rows, groups, scripts, Greek, relations, arrows, set
 notation, binary operators, structured commands, scoped presentation, and the
 optional AMS table profile. The registry distinguishes display-limit operators
 such as `\sum` from side-script operators such as `\int`, and includes upright
