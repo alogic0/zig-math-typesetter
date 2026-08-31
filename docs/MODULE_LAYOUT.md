@@ -375,11 +375,17 @@ allocation and limit failures clean up transactional appends.
 parsing remains in `tools/`; runtime modules import only the reviewed generated
 data under `src/assets/metrics/`. See [Font Metric Assets](FONT_METRICS.md).
 
+`spacing.zig` defines the eight visual atom classes, contextual binary-operator
+demotion, and the compiled normal and tight-style spacing tables. Spacing widths
+use exact eighteenth-em units and explicit kern nodes remain additive without
+breaking atom adjacency.
+
 `layout.zig` traverses normalized rows and maps source-backed identifiers,
 numbers, operators, punctuation, flat text, registered symbols, named
-operators, and explicit spacing into metric-backed runs and kerns. It scales
-metrics from normalized math style, aggregates checked row dimensions, and
-wraps the visual root in a source-spanned accessibility boundary. Missing
+operators, and explicit spacing into metric-backed runs and kerns. It classifies
+row atoms, normalizes unary uses of binary operators, inserts automatic spacing,
+scales metrics from normalized math style, aggregates checked row dimensions,
+and wraps the visual root in a source-spanned accessibility boundary. Missing
 glyphs and unsupported normalized structures are distinct typed failures;
 allocator, metric, arithmetic, and layout-limit failures remain Zig errors.
 

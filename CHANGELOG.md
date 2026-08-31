@@ -7,6 +7,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- TeX-like visual atom classification, context-sensitive binary-operator
+  demotion, and style-aware thin, medium, and thick inter-atom spacing.
 - Metric-backed visual layout for normalized leaf rows, including identifiers,
   numbers, operators, punctuation, symbols, named operators, flat text, and
   explicit spacing, with exact missing-glyph spans and deterministic box tests.

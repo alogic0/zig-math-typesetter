@@ -85,12 +85,14 @@ pub const Document = struct {
 };
 
 /// Optional pre-1.0 fixed-point visual layout API. It currently accepts rows
-/// containing metric-backed leaves and explicit spacing; other normalized
-/// structures return a typed `unsupported_node` failure.
+/// containing metric-backed leaves, automatic atom spacing, and explicit
+/// spacing; other normalized structures return a typed `unsupported_node`
+/// failure.
 pub const layout = struct {
     pub const unit = internal_layout.unit;
     pub const metrics = internal_layout.metrics;
     pub const box = internal_layout.box;
+    pub const spacing = internal_layout.spacing;
     pub const debug = internal_layout.debug;
     pub const FailureCode = internal_layout.engine.FailureCode;
     pub const Failure = internal_layout.engine.Failure;
@@ -544,14 +546,16 @@ test "public leaf layout builds deterministic metric-backed rows" {
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expectEqualStrings(
-        "(accessibility-boundary index=6 advance=158703 height=41877 depth=2621 span=0..11\n" ++
-            "  (horizontal-list index=5 advance=158703 height=41877 depth=2621\n" ++
+        "(accessibility-boundary index=8 advance=187829 height=41877 depth=2621 span=0..11\n" ++
+            "  (horizontal-list index=7 advance=187829 height=41877 depth=2621\n" ++
             "    (glyph-run index=0 advance=31391 height=30998 depth=0\n" ++
             "      (glyph scalar=U+0078 glyph-id=279 advance=31391 italic=0 skew=720)\n" ++
             "    )\n" ++
+            "    (kern index=5 advance=14563 height=0 depth=0 amount=14563)\n" ++
             "    (glyph-run index=1 advance=47185 height=36569 depth=2621\n" ++
             "      (glyph scalar=U+002B glyph-id=1196 advance=47185 italic=0 skew=0)\n" ++
             "    )\n" ++
+            "    (kern index=6 advance=14563 height=0 depth=0 amount=14563)\n" ++
             "    (glyph-run index=2 advance=32440 height=41877 depth=0\n" ++
             "      (glyph scalar=U+0031 glyph-id=1138 advance=32440 italic=0 skew=-458)\n" ++
             "    )\n" ++
@@ -563,6 +567,57 @@ test "public leaf layout builds deterministic metric-backed rows" {
             ")",
         output,
     );
+}
+
+fn expectLeafLayoutKerns(source: []const u8, expected: []const i32) !void {
+    var parse_result = try parse(std.testing.allocator, source, .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const boundary = switch (tree.node(tree.root()).?.data) {
+        .accessibility_boundary => |value| value,
+        else => return error.ExpectedAccessibilityBoundary,
+    };
+    const row = switch (tree.node(boundary.body).?.data) {
+        .horizontal_list => |value| value,
+        else => return error.ExpectedHorizontalList,
+    };
+    var kern_index: usize = 0;
+    for (tree.children(row).?) |child| {
+        switch (tree.node(child).?.data) {
+            .kern => |amount| {
+                if (kern_index >= expected.len) return error.UnexpectedKern;
+                try std.testing.expectEqual(expected[kern_index], amount.raw);
+                kern_index += 1;
+            },
+            else => {},
+        }
+    }
+    try std.testing.expectEqual(expected.len, kern_index);
+}
+
+test "public leaf layout classifies atoms and preserves explicit adjustments" {
+    try expectLeafLayoutKerns("-x", &.{});
+    try expectLeafLayoutKerns("x-y", &.{ 14_563, 14_563 });
+    try expectLeafLayoutKerns("x/y", &.{});
+    try expectLeafLayoutKerns("x=1", &.{ 18_204, 18_204 });
+    try expectLeafLayoutKerns("(x)", &.{});
+    try expectLeafLayoutKerns("x,y", &.{10_922});
+    try expectLeafLayoutKerns("x:y", &.{ 18_204, 18_204 });
+    try expectLeafLayoutKerns("x\\times y", &.{ 14_563, 14_563 });
+    try expectLeafLayoutKerns("x\\in X", &.{ 18_204, 18_204 });
+    try expectLeafLayoutKerns("\\sum x", &.{10_922});
+    try expectLeafLayoutKerns("x\\!=y", &.{ -10_922, 18_204, 18_204 });
 }
 
 test "public leaf layout reports missing glyphs unsupported nodes and limits" {
@@ -630,7 +685,7 @@ test "public leaf layout covers numbers flat text and named operators" {
         .tree => |*value| value,
         .failure => return error.UnexpectedLayoutFailure,
     };
-    try std.testing.expectEqual(@as(usize, 9), tree.nodeCount());
+    try std.testing.expectEqual(@as(usize, 15), tree.nodeCount());
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expect(std.mem.indexOf(u8, output, "glyph scalar=U+0031") != null);

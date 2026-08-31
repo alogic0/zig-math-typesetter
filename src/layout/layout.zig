@@ -8,6 +8,7 @@ const diagnostic = @import("../diagnostic.zig");
 const normalize = @import("../normalize.zig");
 const boxes = @import("box.zig");
 const metrics_module = @import("metrics.zig");
+const atom_spacing = @import("spacing.zig");
 const unit = @import("unit.zig");
 
 pub const FailureCode = enum(u8) {
@@ -44,6 +45,7 @@ const InternalError = Error || error{LayoutFailure};
 const BuiltNode = struct {
     index: boxes.NodeIndex,
     dimensions: boxes.Dimensions,
+    atom_class: ?atom_spacing.AtomClass = null,
 };
 
 const Engine = struct {
@@ -59,21 +61,25 @@ const Engine = struct {
             return engine.fail(.invalid_document, .point(0), null);
         return switch (node.data) {
             .row => |range| engine.buildRow(node, range),
-            .text => |span| engine.buildSourceRun(node, span),
-            .operator_name => |span| engine.buildSourceRun(node, span),
+            .text => |span| engine.buildSourceAtom(node, span, .ordinary),
+            .operator_name => |span| engine.buildSourceAtom(node, span, .operator),
             .spacing => |spacing| engine.buildSpacing(node, spacing),
-            .symbol => |symbol| engine.buildScalar(
-                node,
-                command_registry.lookupSymbol(symbol).scalar,
-                node.span,
-            ),
-            .named_operator => |operator| engine.buildBytes(
+            .symbol => |symbol| symbol: {
+                const info = command_registry.lookupSymbol(symbol);
+                var built = try engine.buildScalar(node, info.scalar, node.span);
+                built.atom_class = symbolAtomClass(info.atom_class);
+                break :symbol built;
+            },
+            .named_operator => |operator| engine.buildBytesAtom(
                 node,
                 command_registry.lookupNamedOperator(operator).text,
                 node.span,
+                .operator,
             ),
             .relax => engine.buildKern(.zero),
-            .identifier, .number, .operator, .punctuation => engine.buildSourceRun(node, node.span),
+            .identifier, .number => engine.buildSourceAtom(node, node.span, .ordinary),
+            .operator => engine.buildClassifiedSourceAtom(node, node.span, classifyOperator),
+            .punctuation => engine.buildClassifiedSourceAtom(node, node.span, classifyPunctuation),
             .scripts,
             .fraction,
             .root,
@@ -105,19 +111,39 @@ const Engine = struct {
     ) InternalError!BuiltNode {
         const normalized_children = engine.normalized.children(range) orelse
             return engine.fail(.invalid_document, node.span, null);
+        var items: ArrayList(BuiltNode) = .empty;
+        defer items.deinit(engine.builder.allocator);
+        var atom_classes: ArrayList(?atom_spacing.AtomClass) = .empty;
+        defer atom_classes.deinit(engine.builder.allocator);
+        for (normalized_children) |child| {
+            const built = try engine.buildNode(child);
+            try items.append(engine.builder.allocator, built);
+            try atom_classes.append(engine.builder.allocator, built.atom_class);
+        }
+
+        atom_spacing.normalizeBinary(atom_classes.items);
+
         var child_indices: ArrayList(boxes.NodeIndex) = .empty;
         defer child_indices.deinit(engine.builder.allocator);
         var dimensions: boxes.Dimensions = .zero;
-        for (normalized_children) |child| {
-            const built = try engine.buildNode(child);
-            try child_indices.append(engine.builder.allocator, built.index);
-            dimensions.advance = try dimensions.advance.add(built.dimensions.advance);
-            dimensions.height = unit.MathUnit.max(dimensions.height, built.dimensions.height);
-            dimensions.depth = unit.MathUnit.max(dimensions.depth, built.dimensions.depth);
+        var previous_atom: ?atom_spacing.AtomClass = null;
+        for (items.items, atom_classes.items) |item, atom_class_value| {
+            if (atom_class_value) |atom_class| {
+                if (previous_atom) |previous| {
+                    const automatic = atom_spacing.between(previous, atom_class, isTightStyle(node.style));
+                    if (automatic != .none) {
+                        const kern = try engine.buildAutomaticSpacing(node.style, automatic);
+                        try appendBuilt(engine, &child_indices, &dimensions, kern);
+                    }
+                }
+                previous_atom = atom_class;
+            }
+            try appendBuilt(engine, &child_indices, &dimensions, item);
         }
         return .{
             .index = try engine.builder.addHorizontalList(child_indices.items, dimensions),
             .dimensions = dimensions,
+            .atom_class = .ordinary,
         };
     }
 
@@ -129,6 +155,28 @@ const Engine = struct {
         const bytes = engine.sourceSlice(span) orelse
             return engine.fail(.invalid_source_span, node.span, null);
         return engine.buildBytes(node, bytes, span);
+    }
+
+    fn buildSourceAtom(
+        engine: *Engine,
+        node: *const normalize.Node,
+        span: diagnostic.Span,
+        atom_class: atom_spacing.AtomClass,
+    ) InternalError!BuiltNode {
+        var built = try engine.buildSourceRun(node, span);
+        built.atom_class = atom_class;
+        return built;
+    }
+
+    fn buildClassifiedSourceAtom(
+        engine: *Engine,
+        node: *const normalize.Node,
+        span: diagnostic.Span,
+        comptime classify: fn ([]const u8) atom_spacing.AtomClass,
+    ) InternalError!BuiltNode {
+        const bytes = engine.sourceSlice(span) orelse
+            return engine.fail(.invalid_source_span, node.span, null);
+        return engine.buildBytesAtom(node, bytes, span, classify(bytes));
     }
 
     fn buildBytes(
@@ -167,6 +215,18 @@ const Engine = struct {
         };
     }
 
+    fn buildBytesAtom(
+        engine: *Engine,
+        node: *const normalize.Node,
+        bytes: []const u8,
+        source_span: diagnostic.Span,
+        atom_class: atom_spacing.AtomClass,
+    ) InternalError!BuiltNode {
+        var built = try engine.buildBytes(node, bytes, source_span);
+        built.atom_class = atom_class;
+        return built;
+    }
+
     fn buildScalar(
         engine: *Engine,
         node: *const normalize.Node,
@@ -201,6 +261,15 @@ const Engine = struct {
         const unscaled = try unit.MathUnit.fromRatio(spacing.units(), unit.MathUnit.per_em, 18);
         const amount = try engine.scaleUnit(unscaled, node.style);
         return engine.buildKern(amount);
+    }
+
+    fn buildAutomaticSpacing(
+        engine: *Engine,
+        style: normalize.Style,
+        automatic: atom_spacing.Space,
+    ) InternalError!BuiltNode {
+        const unscaled = try unit.MathUnit.fromRatio(automatic.units(), unit.MathUnit.per_em, 18);
+        return engine.buildKern(try engine.scaleUnit(unscaled, style));
     }
 
     fn buildKern(engine: *Engine, amount: unit.MathUnit) InternalError!BuiltNode {
@@ -275,6 +344,54 @@ fn stylePercent(constants: metrics_module.MathConstants, style: normalize.Style)
         .display, .text => 100,
         .script => constants.script_percent_scale_down,
         .script_script => constants.script_script_percent_scale_down,
+    };
+}
+
+fn isTightStyle(style: normalize.Style) bool {
+    return switch (style) {
+        .display, .text => false,
+        .script, .script_script => true,
+    };
+}
+
+fn appendBuilt(
+    engine: *Engine,
+    child_indices: *ArrayList(boxes.NodeIndex),
+    dimensions: *boxes.Dimensions,
+    built: BuiltNode,
+) InternalError!void {
+    try child_indices.append(engine.builder.allocator, built.index);
+    dimensions.advance = try dimensions.advance.add(built.dimensions.advance);
+    dimensions.height = unit.MathUnit.max(dimensions.height, built.dimensions.height);
+    dimensions.depth = unit.MathUnit.max(dimensions.depth, built.dimensions.depth);
+}
+
+fn symbolAtomClass(atom_class: command_registry.AtomClass) atom_spacing.AtomClass {
+    return switch (atom_class) {
+        .ordinary => .ordinary,
+        .binary => .binary,
+        .relation => .relation,
+        .large_operator => .operator,
+    };
+}
+
+fn classifyOperator(bytes: []const u8) atom_spacing.AtomClass {
+    if (bytes.len != 1) return .ordinary;
+    return switch (bytes[0]) {
+        '+', '-', '*' => .binary,
+        '=', '<', '>', '|' => .relation,
+        else => .ordinary,
+    };
+}
+
+fn classifyPunctuation(bytes: []const u8) atom_spacing.AtomClass {
+    if (bytes.len != 1) return .ordinary;
+    return switch (bytes[0]) {
+        '(' => .opening,
+        ')', '!', '?' => .closing,
+        ',', ';' => .punctuation,
+        ':' => .relation,
+        else => .ordinary,
     };
 }
 
