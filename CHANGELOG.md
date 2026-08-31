@@ -7,6 +7,9 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- OpenType MATH-driven visual layout for ruled display and text fractions,
+  zero-rule binomial stacks, square roots, and positioned scriptscript root
+  indices.
 - Metric-driven side-script and under/over operator-limit layout with style
   scaling, italic correction, collision clearance, and deterministic vertical
   positioning.

@@ -387,10 +387,15 @@ row atoms, normalizes unary uses of binary operators, inserts automatic spacing,
 and lays out side scripts and operator limits with the pinned OpenType MATH
 constants. Script placement applies normalized styles, italic correction,
 baseline-drop bounds, minimum vertical gaps, collision clearance, and fixed
-space after side scripts. The engine aggregates checked dimensions and wraps
-the visual root in a source-spanned accessibility boundary. Missing glyphs and
-unsupported normalized structures are distinct typed failures; allocator,
-metric, arithmetic, and layout-limit failures remain Zig errors.
+space after side scripts. Ruled fractions center their children around a
+metric-driven rule and axis; binomials use the separate stack shifts and gap.
+Roots combine a fixed radical delimiter part with a metric-driven overbar,
+clearance, extra ascender, and optional scriptscript index. Fixed radical and
+parenthesis parts remain ready for the later delimiter-variant selection slice.
+The engine aggregates checked dimensions and wraps the visual root in a
+source-spanned accessibility boundary. Missing glyphs and unsupported
+normalized structures are distinct typed failures; allocator, metric,
+arithmetic, and layout-limit failures remain Zig errors.
 
 ## Output backends
 

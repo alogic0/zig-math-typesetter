@@ -1,4 +1,4 @@
-//! Converts the supported normalized leaf subset into visual layout boxes.
+//! Converts supported normalized math expressions into visual layout boxes.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -83,8 +83,8 @@ const Engine = struct {
             .operator => engine.buildClassifiedSourceAtom(node, node.span, classifyOperator),
             .punctuation => engine.buildClassifiedSourceAtom(node, node.span, classifyPunctuation),
             .scripts => |scripts| engine.buildScripts(node, scripts),
-            .fraction,
-            .root,
+            .fraction => |fraction| engine.buildFraction(node, fraction),
+            .root => |root| engine.buildRoot(node, root),
             .parenthesized_modulo,
             .accent,
             .math_alphabet,
@@ -357,6 +357,296 @@ const Engine = struct {
             .index = try engine.builder.addVerticalList(indices[0..shifted_count], dimensions),
             .dimensions = dimensions,
             .atom_class = atom_class,
+        };
+    }
+
+    fn buildFraction(
+        engine: *Engine,
+        node: *const normalize.Node,
+        fraction: normalize.Fraction,
+    ) InternalError!BuiltNode {
+        const numerator = try engine.buildNode(fraction.numerator);
+        const denominator = try engine.buildNode(fraction.denominator);
+        const style = fractionLayoutStyle(fraction.kind, node.style);
+        const core = if (fraction.kind == .binomial)
+            try engine.buildFractionStack(style, numerator, denominator)
+        else
+            try engine.buildRuledFraction(style, numerator, denominator);
+        if (fraction.kind != .binomial) return core;
+
+        const left = try engine.buildFixedDelimiter(node, '(');
+        const right = try engine.buildFixedDelimiter(node, ')');
+        const children = [_]BuiltNode{ left, core, right };
+        const dimensions = try horizontalDimensions(&children);
+        return .{
+            .index = try engine.builder.addHorizontalList(
+                &.{ left.index, core.index, right.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .ordinary,
+        };
+    }
+
+    fn buildRuledFraction(
+        engine: *Engine,
+        style: normalize.Style,
+        numerator: BuiltNode,
+        denominator: BuiltNode,
+    ) InternalError!BuiltNode {
+        const display = style == .display;
+        const rule_thickness = try engine.mathConstant(.fraction_rule_thickness, style);
+        const half_rule = try rule_thickness.scale(1, 2);
+        const axis = try engine.mathConstant(.axis_height, style);
+        const numerator_gap = try engine.mathConstant(
+            if (display)
+                .fraction_numerator_display_style_gap_min
+            else
+                .fraction_numerator_gap_min,
+            style,
+        );
+        const denominator_gap = try engine.mathConstant(
+            if (display)
+                .fraction_denominator_display_style_gap_min
+            else
+                .fraction_denominator_gap_min,
+            style,
+        );
+
+        var numerator_shift = try engine.mathConstant(
+            if (display)
+                .fraction_numerator_display_style_shift_up
+            else
+                .fraction_numerator_shift_up,
+            style,
+        );
+        var numerator_clearance = try axis.add(half_rule);
+        numerator_clearance = try numerator_clearance.add(numerator_gap);
+        numerator_clearance = try numerator_clearance.add(numerator.dimensions.depth);
+        numerator_shift = maxUnit(numerator_shift, numerator_clearance);
+
+        var denominator_shift = try engine.mathConstant(
+            if (display)
+                .fraction_denominator_display_style_shift_down
+            else
+                .fraction_denominator_shift_down,
+            style,
+        );
+        var denominator_clearance = try denominator.dimensions.height.sub(axis);
+        denominator_clearance = try denominator_clearance.add(half_rule);
+        denominator_clearance = try denominator_clearance.add(denominator_gap);
+        denominator_shift = maxUnit(denominator_shift, denominator_clearance);
+
+        const advance = maxUnit(
+            numerator.dimensions.advance,
+            denominator.dimensions.advance,
+        );
+        const shifted_numerator = try engine.buildShifted(
+            numerator,
+            try centerOffset(advance, numerator.dimensions.advance),
+            numerator_shift,
+        );
+        const shifted_denominator = try engine.buildShifted(
+            denominator,
+            try centerOffset(advance, denominator.dimensions.advance),
+            try denominator_shift.negate(),
+        );
+        const rule: BuiltNode = .{
+            .index = try engine.builder.addRule(.{
+                .advance = advance,
+                .height = rule_thickness,
+                .depth = .zero,
+            }),
+            .dimensions = .{
+                .advance = advance,
+                .height = rule_thickness,
+                .depth = .zero,
+            },
+        };
+        const shifted_rule = try engine.buildShifted(
+            rule,
+            .zero,
+            try axis.sub(half_rule),
+        );
+        const children = [_]BuiltNode{
+            shifted_numerator,
+            shifted_rule,
+            shifted_denominator,
+        };
+        var dimensions = overlayDimensions(&children);
+        dimensions.advance = advance;
+        return .{
+            .index = try engine.builder.addVerticalList(
+                &.{
+                    shifted_numerator.index,
+                    shifted_rule.index,
+                    shifted_denominator.index,
+                },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .ordinary,
+        };
+    }
+
+    fn buildFractionStack(
+        engine: *Engine,
+        style: normalize.Style,
+        numerator: BuiltNode,
+        denominator: BuiltNode,
+    ) InternalError!BuiltNode {
+        const display = style == .display;
+        var numerator_shift = try engine.mathConstant(
+            if (display) .stack_top_display_style_shift_up else .stack_top_shift_up,
+            style,
+        );
+        var denominator_shift = try engine.mathConstant(
+            if (display) .stack_bottom_display_style_shift_down else .stack_bottom_shift_down,
+            style,
+        );
+        const minimum_gap = try engine.mathConstant(
+            if (display) .stack_display_style_gap_min else .stack_gap_min,
+            style,
+        );
+        var actual_gap = try numerator_shift.add(denominator_shift);
+        actual_gap = try actual_gap.sub(numerator.dimensions.depth);
+        actual_gap = try actual_gap.sub(denominator.dimensions.height);
+        if (actual_gap.raw < minimum_gap.raw) {
+            const missing = try minimum_gap.sub(actual_gap);
+            const lower_adjustment = try missing.scale(1, 2);
+            numerator_shift = try numerator_shift.add(try missing.sub(lower_adjustment));
+            denominator_shift = try denominator_shift.add(lower_adjustment);
+        }
+
+        const advance = maxUnit(
+            numerator.dimensions.advance,
+            denominator.dimensions.advance,
+        );
+        const shifted_numerator = try engine.buildShifted(
+            numerator,
+            try centerOffset(advance, numerator.dimensions.advance),
+            numerator_shift,
+        );
+        const shifted_denominator = try engine.buildShifted(
+            denominator,
+            try centerOffset(advance, denominator.dimensions.advance),
+            try denominator_shift.negate(),
+        );
+        const children = [_]BuiltNode{ shifted_numerator, shifted_denominator };
+        var dimensions = overlayDimensions(&children);
+        dimensions.advance = advance;
+        return .{
+            .index = try engine.builder.addVerticalList(
+                &.{ shifted_numerator.index, shifted_denominator.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .ordinary,
+        };
+    }
+
+    fn buildRoot(
+        engine: *Engine,
+        node: *const normalize.Node,
+        root: normalize.Root,
+    ) InternalError!BuiltNode {
+        const radicand = try engine.buildNode(root.radicand);
+        const index: ?BuiltNode = if (root.index) |index_node|
+            try engine.buildNode(index_node)
+        else
+            null;
+        const radical = try engine.buildFixedDelimiter(node, '√');
+        const gap = try engine.mathConstant(
+            if (node.style == .display)
+                .radical_display_style_vertical_gap
+            else
+                .radical_vertical_gap,
+            node.style,
+        );
+        const rule_thickness = try engine.mathConstant(.radical_rule_thickness, node.style);
+        const extra_ascender = try engine.mathConstant(.radical_extra_ascender, node.style);
+        const rule: BuiltNode = .{
+            .index = try engine.builder.addRule(.{
+                .advance = radicand.dimensions.advance,
+                .height = rule_thickness,
+                .depth = .zero,
+            }),
+            .dimensions = .{
+                .advance = radicand.dimensions.advance,
+                .height = rule_thickness,
+                .depth = .zero,
+            },
+        };
+        const rule_vertical = try radicand.dimensions.height.add(gap);
+        const shifted_rule = try engine.buildShifted(rule, .zero, rule_vertical);
+        const body_children = [_]BuiltNode{ radicand, shifted_rule };
+        var body_dimensions = overlayDimensions(&body_children);
+        body_dimensions.advance = radicand.dimensions.advance;
+        body_dimensions.height = try body_dimensions.height.add(extra_ascender);
+        const body: BuiltNode = .{
+            .index = try engine.builder.addVerticalList(
+                &.{ radicand.index, shifted_rule.index },
+                body_dimensions,
+            ),
+            .dimensions = body_dimensions,
+        };
+        const radical_vertical = try radical.dimensions.depth.sub(radicand.dimensions.depth);
+        const shifted_radical = try engine.buildShifted(radical, .zero, radical_vertical);
+        const radical_children = [_]BuiltNode{ shifted_radical, body };
+        const radical_dimensions = try horizontalDimensions(&radical_children);
+        const radical_body: BuiltNode = .{
+            .index = try engine.builder.addHorizontalList(
+                &.{ shifted_radical.index, body.index },
+                radical_dimensions,
+            ),
+            .dimensions = radical_dimensions,
+            .atom_class = .ordinary,
+        };
+        if (index == null) return radical_body;
+
+        const degree = index.?;
+        const total_height = try radical_dimensions.height.add(radical_dimensions.depth);
+        const degree_bottom = try total_height.scale(
+            engine.constants.radical_degree_bottom_raise_percent,
+            100,
+        );
+        const shifted_degree = try engine.buildShifted(
+            degree,
+            .zero,
+            try degree_bottom.add(degree.dimensions.depth),
+        );
+        const before = try engine.buildKern(
+            try engine.mathConstant(.radical_kern_before_degree, node.style),
+        );
+        const after = try engine.buildKern(
+            try engine.mathConstant(.radical_kern_after_degree, node.style),
+        );
+        const indexed_children = [_]BuiltNode{ before, shifted_degree, after, radical_body };
+        const indexed_dimensions = try horizontalDimensions(&indexed_children);
+        return .{
+            .index = try engine.builder.addHorizontalList(
+                &.{ before.index, shifted_degree.index, after.index, radical_body.index },
+                indexed_dimensions,
+            ),
+            .dimensions = indexed_dimensions,
+            .atom_class = .ordinary,
+        };
+    }
+
+    fn buildFixedDelimiter(
+        engine: *Engine,
+        node: *const normalize.Node,
+        scalar: u21,
+    ) InternalError!BuiltNode {
+        const glyph = try engine.buildScalar(node, scalar, node.span);
+        return .{
+            .index = try engine.builder.addDelimiter(
+                scalar,
+                &.{glyph.index},
+                false,
+                glyph.dimensions,
+            ),
+            .dimensions = glyph.dimensions,
         };
     }
 
@@ -643,6 +933,17 @@ fn horizontalDimensions(children: []const BuiltNode) unit.Error!boxes.Dimensions
         dimensions.depth = maxUnit(dimensions.depth, child.dimensions.depth);
     }
     return dimensions;
+}
+
+fn fractionLayoutStyle(
+    kind: command_registry.FractionKind,
+    inherited: normalize.Style,
+) normalize.Style {
+    return switch (kind) {
+        .display => .display,
+        .text => .text,
+        .standard, .binomial => inherited,
+    };
 }
 
 fn stylePercent(constants: metrics_module.MathConstants, style: normalize.Style) i32 {

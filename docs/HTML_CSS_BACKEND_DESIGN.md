@@ -4,24 +4,25 @@
 
 This document defines the contract for a staged KaTeX-style visual HTML/CSS
 backend. The metric bootstrap, layout foundation, normalized leaf/row layout,
-automatic atom spacing, scripts, and operator limits are implemented; the
-remaining structural algorithms and HTML serialization are future slices. This
-is not a compatibility claim or a commitment to reproduce KaTeX markup. The
-existing Presentation MathML backend remains the production default.
+automatic atom spacing, scripts, operator limits, fractions, binomials, and
+roots are implemented; the remaining structural algorithms and HTML
+serialization are future slices. This is not a compatibility claim or a
+commitment to reproduce KaTeX markup. The existing Presentation MathML backend
+remains the production default.
 
 Implemented groundwork includes the pinned STIX Two Math 2.13 generator and
 compiled metric set, checked fixed-point `MathUnit`, immutable metric lookup,
 bounded owned box trees, metric-backed leaf runs, automatic and explicit
 spacing, row aggregation, metric-driven script and limit placement,
-deterministic box debugging, native tests, and a freestanding-Wasm compile
-probe.
+metric-driven fractions and roots, deterministic box debugging, native tests,
+and a freestanding-Wasm compile probe.
 
 With the package's pinned Zig compiler, the `ReleaseSmall` freestanding probe
 was 50,433 bytes for metric lookup and box construction. The current probe,
 which also retains parsing, normalization, leaf/row layout, automatic atom
-spacing, scripts, and operator limits, is 107,062 bytes. This remains an early
-measurement rather than the eventual full-backend size, but leaves room under
-the 200 KiB pre-font target.
+spacing, scripts, operator limits, fractions, binomials, and roots, is 112,675
+bytes. This remains an early measurement rather than the eventual full-backend
+size, but leaves room under the 200 KiB pre-font target.
 
 The backend must consume the existing normalized semantic tree. Parser and
 normalization nodes must not gain HTML tags, CSS classes, font names, or pixel
@@ -198,6 +199,8 @@ Implementation proceeds from leaves to structures:
 3. Lay out scripts and operator limits with metric constants, italic
    correction, and collision clearance. **Implemented.**
 4. Lay out fractions, binomials, roots, over/under annotations, and rules.
+   Fractions, binomials, roots, and their rules are implemented; annotations
+   remain.
 5. Select fixed or assembled delimiters and stretchable accents.
 6. Lay out matrices, arrays, cases, aligned and split forms, gathered rows,
    multline rows, and column separators.
@@ -378,7 +381,7 @@ Each slice is committed independently and leaves all earlier gates passing:
    exhaustive allocation-failure tests.
 2. Generate and validate one pinned metric set; add leaf, row, atom-spacing,
    and explicit-spacing layout.
-3. Add scripts, limits, fractions, binomials, and roots.
+3. Add scripts, limits, fractions, binomials, and roots. **Implemented.**
 4. Add accents, annotations, fences, and delimiter assembly.
 5. Add tables, arrays, alignment and split forms, multline, and column
    separators.

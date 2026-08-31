@@ -86,8 +86,8 @@ pub const Document = struct {
 
 /// Optional pre-1.0 fixed-point visual layout API. It currently accepts rows,
 /// metric-backed leaves, automatic and explicit spacing, side scripts, and
-/// operator limits; other normalized structures return a typed
-/// `unsupported_node` failure.
+/// operator limits, fractions, binomials, and roots; other normalized
+/// structures return a typed `unsupported_node` failure.
 pub const layout = struct {
     pub const unit = internal_layout.unit;
     pub const metrics = internal_layout.metrics;
@@ -621,6 +621,8 @@ test "public leaf layout classifies atoms and preserves explicit adjustments" {
     try expectRootLayoutKerns("x^2+y", &.{ 14_563, 14_563 });
     try expectRootLayoutKerns("\\sum\\nolimits_i^n+x", &.{10_922});
     try expectRootLayoutKerns("\\mathop{G}\\nolimits_k+x", &.{10_922});
+    try expectRootLayoutKerns("\\frac{x}{2}+y", &.{ 14_563, 14_563 });
+    try expectRootLayoutKerns("\\sqrt{x}=y", &.{ 18_204, 18_204 });
 }
 
 test "public layout positions combined side scripts" {
@@ -756,7 +758,185 @@ test "public layout applies operator italic correction to scripts and limits" {
     }
 }
 
-test "public leaf layout reports missing glyphs unsupported nodes and limits" {
+test "public layout positions a ruled fraction" {
+    var parse_result = try parse(std.testing.allocator, "\\frac{x}{2}", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expectEqualStrings(
+        "(accessibility-boundary index=10 advance=22708 height=60036 depth=38338 span=0..11\n" ++
+            "  (horizontal-list index=9 advance=22708 height=60036 depth=38338\n" ++
+            "    (vertical-list index=8 advance=22708 height=60036 depth=38338\n" ++
+            "      (shifted index=4 advance=22340 height=60036 depth=0 horizontal=367 vertical=38338\n" ++
+            "        (horizontal-list index=1 advance=21973 height=21698 depth=0\n" ++
+            "          (glyph-run index=0 advance=21973 height=21698 depth=0\n" ++
+            "            (glyph scalar=U+0078 glyph-id=279 advance=21973 italic=0 skew=504)\n" ++
+            "          )\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "      (shifted index=7 advance=22708 height=19136 depth=0 horizontal=0 vertical=14680\n" ++
+            "        (rule index=6 advance=22708 height=4456 depth=0)\n" ++
+            "      )\n" ++
+            "      (shifted index=5 advance=22708 height=0 depth=38338 horizontal=0 vertical=-38338\n" ++
+            "        (horizontal-list index=3 advance=22708 height=29543 depth=0\n" ++
+            "          (glyph-run index=2 advance=22708 height=29543 depth=0\n" ++
+            "            (glyph scalar=U+0032 glyph-id=1139 advance=22708 italic=0 skew=-91)\n" ++
+            "          )\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "    )\n" ++
+            "  )\n" ++
+            ")",
+        output,
+    );
+}
+
+test "public layout positions an indexed root" {
+    var parse_result = try parse(std.testing.allocator, "\\sqrt[3]{x}", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expectEqualStrings(
+        "(accessibility-boundary index=16 advance=83573 height=77791 depth=0 span=0..11\n" ++
+            "  (horizontal-list index=15 advance=83573 height=77791 depth=0\n" ++
+            "    (horizontal-list index=14 advance=83573 height=77791 depth=0\n" ++
+            "      (kern index=12 advance=4259 height=0 depth=0 amount=4259)\n" ++
+            "      (shifted index=11 advance=17842 height=66465 depth=0 horizontal=0 vertical=43253\n" ++
+            "        (horizontal-list index=3 advance=17842 height=23212 depth=468\n" ++
+            "          (glyph-run index=2 advance=17842 height=23212 depth=468\n" ++
+            "            (glyph scalar=U+0033 glyph-id=1140 advance=17842 italic=0 skew=-251)\n" ++
+            "          )\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "      (kern index=13 advance=-21954 height=0 depth=0 amount=-21954)\n" ++
+            "      (horizontal-list index=10 advance=83426 height=77791 depth=0\n" ++
+            "        (shifted index=9 advance=52035 height=77791 depth=0 horizontal=0 vertical=17367\n" ++
+            "          (delimiter index=5 advance=52035 height=60424 depth=17367 scalar=U+221A assembled=false\n" ++
+            "            (glyph-run index=4 advance=52035 height=60424 depth=17367\n" ++
+            "              (glyph scalar=U+221A glyph-id=1657 advance=52035 italic=0 skew=0)\n" ++
+            "            )\n" ++
+            "          )\n" ++
+            "        )\n" ++
+            "        (vertical-list index=8 advance=31391 height=46135 depth=0\n" ++
+            "          (horizontal-list index=1 advance=31391 height=30998 depth=0\n" ++
+            "            (glyph-run index=0 advance=31391 height=30998 depth=0\n" ++
+            "              (glyph scalar=U+0078 glyph-id=279 advance=31391 italic=0 skew=720)\n" ++
+            "            )\n" ++
+            "          )\n" ++
+            "          (shifted index=7 advance=31391 height=41024 depth=0 horizontal=0 vertical=36568\n" ++
+            "            (rule index=6 advance=31391 height=4456 depth=0)\n" ++
+            "          )\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "    )\n" ++
+            "  )\n" ++
+            ")",
+        output,
+    );
+}
+
+test "public layout distinguishes fraction styles and binomial stacks" {
+    var display_parse = try parse(std.testing.allocator, "\\dfrac{x}{2}", .{});
+    defer display_parse.deinit();
+    const display_document = try expectDocument(display_parse);
+    var display_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &display_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer display_result.deinit();
+    const display_tree = switch (display_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+
+    var text_parse = try parse(std.testing.allocator, "\\tfrac{x}{2}", .{});
+    defer text_parse.deinit();
+    const text_document = try expectDocument(text_parse);
+    var text_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &text_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer text_result.deinit();
+    const text_tree = switch (text_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    try std.testing.expect(
+        display_tree.node(display_tree.root()).?.dimensions.height.raw >
+            text_tree.node(text_tree.root()).?.dimensions.height.raw,
+    );
+
+    var binomial_parse = try parse(std.testing.allocator, "\\binom{n}{k}", .{});
+    defer binomial_parse.deinit();
+    const binomial_document = try expectDocument(binomial_parse);
+    var binomial_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &binomial_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer binomial_result.deinit();
+    const binomial_tree = switch (binomial_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, binomial_tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+0028 assembled=false") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+0029 assembled=false") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "(rule ") == null);
+}
+
+test "public layout accepts empty fraction and root bodies" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "\\frac{}{}+\\sqrt{}+\\sqrt[]{}",
+        .{},
+    );
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit();
+    switch (result) {
+        .tree => {},
+        .failure => return error.UnexpectedLayoutFailure,
+    }
+}
+
+test "public layout reports missing glyphs unsupported nodes and limits" {
     var missing_parse = try parse(std.testing.allocator, "😀", .{});
     defer missing_parse.deinit();
     const missing_document = try expectDocument(missing_parse);
@@ -775,7 +955,7 @@ test "public leaf layout reports missing glyphs unsupported nodes and limits" {
     try std.testing.expectEqual(Span{ .start = 0, .end = 4 }, missing.span);
     try std.testing.expectEqual(@as(?u21, 0x1f600), missing.scalar);
 
-    var unsupported_parse = try parse(std.testing.allocator, "\\frac{x}{2}", .{});
+    var unsupported_parse = try parse(std.testing.allocator, "\\hat{x}", .{});
     defer unsupported_parse.deinit();
     const unsupported_document = try expectDocument(unsupported_parse);
     var unsupported_result = try layout.layoutAlloc(
@@ -895,7 +1075,7 @@ test "macro leaf layout uses expanded text and original source spans" {
     try std.testing.expectEqual(@as(?u21, 0x1f600), failure.scalar);
 }
 
-fn exerciseLeafLayoutAllocationFailures(allocator: Allocator, document: *const Document) !void {
+fn exerciseLayoutAllocationFailures(allocator: Allocator, document: *const Document) !void {
     var result = try layout.layoutAlloc(
         allocator,
         document,
@@ -909,13 +1089,13 @@ fn exerciseLeafLayoutAllocationFailures(allocator: Allocator, document: *const D
     }
 }
 
-test "public leaf layout cleans up every allocation failure" {
+test "public row layout cleans up every allocation failure" {
     var parse_result = try parse(std.testing.allocator, "x+1", .{});
     defer parse_result.deinit();
     const document = try expectDocument(parse_result);
     try std.testing.checkAllAllocationFailures(
         std.testing.allocator,
-        exerciseLeafLayoutAllocationFailures,
+        exerciseLayoutAllocationFailures,
         .{&document},
     );
 }
@@ -930,7 +1110,22 @@ test "public script layout cleans up every allocation failure" {
     const document = try expectDocument(parse_result);
     try std.testing.checkAllAllocationFailures(
         std.testing.allocator,
-        exerciseLeafLayoutAllocationFailures,
+        exerciseLayoutAllocationFailures,
+        .{&document},
+    );
+}
+
+test "public fraction and root layout cleans up every allocation failure" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "\\frac{\\sqrt[3]{x}}{\\binom{n}{k}}^2",
+        .{},
+    );
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseLayoutAllocationFailures,
         .{&document},
     );
 }

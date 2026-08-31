@@ -5,7 +5,8 @@
 The current main branch builds on the published 0.4.0 package. Milestones 0
 through 8 are complete. Work on the optional visual backend has started with a
 pinned font-metric generator, fixed-point layout-box foundation, and normalized
-leaf/row, atom-spacing, script, and operator-limit layout. The library includes
+leaf/row, atom-spacing, script, operator-limit, fraction, binomial, and root
+layout. The library includes
 bounded parsing, the documented 263-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
