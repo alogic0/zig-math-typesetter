@@ -603,9 +603,10 @@ boundary for a viewer change that depends on the new revision.
 
 Chromium is the current browser compatibility and visual-regression target.
 Firefox coverage is deferred and is not a development or release gate for this
-phase. The next hardening work should stay focused on Chromium end-to-end
-sanitizer and font-loading coverage, geometry checks across representative
-widths and zoom levels, print behavior, and overflow handling.
+phase. Chromium end-to-end Wasm, sanitizer, font-loading, basic geometry, and
+standalone-export coverage is implemented in Zig Markdown Viewer. The next
+hardening work should expand geometry checks across representative widths and
+zoom levels, print behavior, and overflow handling.
 
 ## Required project checks
 
