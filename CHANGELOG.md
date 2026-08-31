@@ -76,6 +76,11 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 - Display-limit custom operators through `\operatorname*{name}` and grouped
   expression promotion through `\mathop{body}`.
 
+### Fixed
+
+- `aligned`, `alignedat`, and `split` tables whose rows all begin with `&` no
+  longer render a wholly empty leading column or its visual padding.
+
 ## [0.4.0] - 2026-08-30
 
 ### Added

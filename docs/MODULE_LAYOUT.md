@@ -257,6 +257,10 @@ aligned-at, split, gathered, and multline forms; constructs semantic row and
 cell ranges; enforces independent matrix row and column limits; and reports
 stable unknown, unclosed, and mismatched environment diagnostics. The default
 core profile reports the environment commands as unknown.
+When every `aligned`, `alignedat`, or `split` row starts with `&`, normalization
+retains the empty semantic cells while both render backends omit the wholly
+empty leading column and its visual padding. Mixed empty and nonempty leading
+cells preserve the ordinary right/left alignment pair.
 
 The `\relax` action creates a semantic no-op that cannot take scripts. Common
 accent actions accept either a brace group or one primary atom, which supports

@@ -921,6 +921,7 @@ const Engine = struct {
         );
         const leading = try engine.mathConstant(.math_leading, node.style);
         const separator_thickness = try engine.mathConstant(.fraction_rule_thickness, node.style);
+        const first_column: usize = if (engine.normalized.hasEmptyLeadingAlignmentColumn(table)) 1 else 0;
         var built_rows: ArrayList(BuiltNode) = .empty;
         defer built_rows.deinit(engine.builder.allocator);
         for (row_indices, 0..) |_, row_number| {
@@ -928,8 +929,8 @@ const Engine = struct {
             defer children.deinit(engine.builder.allocator);
             const start = row_starts.items[row_number];
             const len = row_lengths.items[row_number];
-            for (cells.items[start .. start + len], 0..) |cell, column| {
-                if (column != 0) {
+            for (cells.items[start + first_column .. start + len], first_column..) |cell, column| {
+                if (column != first_column) {
                     try children.append(engine.builder.allocator, try engine.buildKern(half_em));
                     if (columns) |values| {
                         const metadata = engine.normalized.node(values[column - 1]) orelse

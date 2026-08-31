@@ -734,6 +734,23 @@ test "one-shot HTML keeps hostile text out of visual markup" {
     try std.testing.expect(std.mem.indexOf(u8, output, "id=\"") == null);
 }
 
+test "HTML omits padding for a wholly empty leading aligned column" {
+    var result = try renderHtmlAlloc(
+        std.testing.allocator,
+        "\\begin{aligned}&x\\\\&y\\end{aligned}",
+        .{ .profile = .ams },
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit(std.testing.allocator);
+    const output = switch (result) {
+        .output => |value| value,
+        .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+    };
+    try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, output, "zig-math-kern"));
+    try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, output, "<mrow></mrow>"));
+}
+
 test "HTML output limits fail before returning markup" {
     try std.testing.expectError(error.OutputLimitExceeded, renderHtmlAlloc(
         std.testing.allocator,

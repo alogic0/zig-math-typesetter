@@ -197,6 +197,22 @@ pub const Document = struct {
             else => null,
         };
     }
+
+    pub fn hasEmptyLeadingAlignmentColumn(document: Document, table: Table) bool {
+        switch (table.kind) {
+            .aligned, .aligned_at, .split => {},
+            else => return false,
+        }
+        const rows = document.children(table.rows) orelse return false;
+        if (rows.len == 0) return false;
+        for (rows) |row| {
+            const cells = document.tableCells(row) orelse return false;
+            if (cells.len < 2) return false;
+            const leading = document.rowChildren(cells[0]) orelse return false;
+            if (leading.len != 0) return false;
+        }
+        return true;
+    }
 };
 
 const Normalizer = struct {

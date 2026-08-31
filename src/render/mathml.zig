@@ -156,7 +156,7 @@ const Context = struct {
                 };
                 try context.renderTable(table, array.columns);
             },
-            .table_row => |row| try context.renderTableRow(row, null, null, 0, 1),
+            .table_row => |row| try context.renderTableRow(row, null, null, 0, 1, 0),
             .column_alignment => unreachable,
             .spacing => |spacing| try context.writer.print(
                 "<mspace width=\"{s}\"/>",
@@ -264,6 +264,7 @@ const Context = struct {
         }
         try context.writer.writeByte('>');
         const rows = context.document.children(table.rows) orelse unreachable;
+        const first_column: usize = if (context.document.hasEmptyLeadingAlignmentColumn(table)) 1 else 0;
         for (rows, 0..) |row, row_index| {
             const row_node = context.document.node(row) orelse unreachable;
             try context.renderTableRow(
@@ -275,6 +276,7 @@ const Context = struct {
                 array_columns,
                 row_index,
                 rows.len,
+                first_column,
             );
         }
         try context.writer.writeAll("</mtable>");
@@ -293,9 +295,11 @@ const Context = struct {
         array_columns: ?normalize.ChildRange,
         row_index: usize,
         row_count: usize,
+        first_column: usize,
     ) Writer.Error!void {
         try context.writer.writeAll("<mtr>");
-        for (context.document.children(row.cells) orelse unreachable, 0..) |cell, column| {
+        const cells = context.document.children(row.cells) orelse unreachable;
+        for (cells[first_column..], first_column..) |cell, column| {
             const alignment: ?ast.ColumnAlignment = if (table) |value| switch (value.kind) {
                 .aligned, .aligned_at, .split => if (column % 2 == 0) .right else .left,
                 .multline => if (row_count == 1)
@@ -1240,6 +1244,33 @@ test "renders AMS aligned cells with fixed alternating alignment" {
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "<mtr>"));
     try std.testing.expectEqual(
         @as(usize, 2),
+        std.mem.count(u8, output, "<mtd columnalign=\"right\">"),
+    );
+    try std.testing.expectEqual(
+        @as(usize, 2),
+        std.mem.count(u8, output, "<mtd columnalign=\"left\">"),
+    );
+}
+
+test "omits a wholly empty leading aligned column" {
+    const source = "\\begin{aligned}&x\\\\&\\operatorname{rank}_A\\end{aligned}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, output, "<mrow></mrow>"));
+    try std.testing.expectEqual(
+        @as(usize, 0),
         std.mem.count(u8, output, "<mtd columnalign=\"right\">"),
     );
     try std.testing.expectEqual(
