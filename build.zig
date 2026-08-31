@@ -21,6 +21,75 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run math typesetter tests");
     test_step.dependOn(&run_tests.step);
 
+    const font_generator_test_module = b.createModule(.{
+        .root_source_file = b.path("tools/generate_font_metrics.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    font_generator_test_module.addImport("metric_types", b.createModule(.{
+        .root_source_file = b.path("src/assets/metrics/types.zig"),
+        .target = target,
+        .optimize = optimize,
+    }));
+    font_generator_test_module.addImport("command_registry", b.createModule(.{
+        .root_source_file = b.path("src/command_registry.zig"),
+        .target = target,
+        .optimize = optimize,
+    }));
+    const font_generator_tests = b.addTest(.{ .root_module = font_generator_test_module });
+    const run_font_generator_tests = b.addRunArtifact(font_generator_tests);
+    test_step.dependOn(&run_font_generator_tests.step);
+
+    const metric_asset_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/assets/metrics/root.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const run_metric_asset_tests = b.addRunArtifact(metric_asset_tests);
+    test_step.dependOn(&run_metric_asset_tests.step);
+
+    const font_generator_module = b.createModule(.{
+        .root_source_file = b.path("tools/generate_font_metrics.zig"),
+        .target = b.graph.host,
+        .optimize = .ReleaseSafe,
+    });
+    font_generator_module.addImport("metric_types", b.createModule(.{
+        .root_source_file = b.path("src/assets/metrics/types.zig"),
+        .target = b.graph.host,
+        .optimize = .ReleaseSafe,
+    }));
+    font_generator_module.addImport("command_registry", b.createModule(.{
+        .root_source_file = b.path("src/command_registry.zig"),
+        .target = b.graph.host,
+        .optimize = .ReleaseSafe,
+    }));
+    const font_generator = b.addExecutable(.{
+        .name = "generate-font-metrics",
+        .root_module = font_generator_module,
+    });
+    const run_font_generator = b.addRunArtifact(font_generator);
+    const font_file = b.option(
+        []const u8,
+        "font-file",
+        "Path to the pinned STIXTwoMath-Regular.ttf",
+    );
+    const font_output = b.option(
+        []const u8,
+        "font-output",
+        "Generated Zig metric-table path",
+    ) orelse "src/assets/metrics/stix_two_math.zig";
+    if (font_file) |path| {
+        run_font_generator.addArg(path);
+        run_font_generator.addArg(font_output);
+    }
+    const generate_font_metrics = b.step(
+        "generate-font-metrics",
+        "Generate metrics (requires -Dfont-file=...)",
+    );
+    generate_font_metrics.dependOn(&run_font_generator.step);
+
     const conformance_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/conformance.zig"),
