@@ -428,6 +428,7 @@ const Normalizer = struct {
         const parsed_rows = normalizer.parsed_tree.children(parsed_table.rows).?;
         const content_style: Style = switch (parsed_table.kind) {
             .substack, .small_matrix => .script,
+            .aligned, .aligned_at, .split, .gathered, .multline => .display,
             else => tableCellStyle(style),
         };
         var rows: ArrayList(NodeIndex) = .empty;

@@ -1279,6 +1279,45 @@ test "omits a wholly empty leading aligned column" {
     );
 }
 
+test "aligned cells preserve display operator limits" {
+    const source =
+        "\\begin{aligned}&\\operatorname*{argmax}_{x\\in X}\\\\" ++
+        "&\\mathop{F}_n\\\\&\\mathop{G}\\nolimits_k\\end{aligned}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{
+        .display_mode = .display_math,
+        .profile = .ams,
+    };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<munder><mi mathvariant=\"normal\">argmax</mi>" ++
+            "<mrow><mi>x</mi><mo>∈</mo><mi>X</mi></mrow></munder>",
+    ) != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<munder><mrow><mi>F</mi></mrow><mi>n</mi></munder>",
+    ) != null);
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<msub><mrow><mi>G</mi></mrow><mi>k</mi></msub>",
+    ) != null);
+}
+
 test "renders gathered rows as centered table cells" {
     const source = "\\begin{gathered}x=1\\\\y=2\\end{gathered}";
     var parse_result = try parser.parseAllocWithProfile(
