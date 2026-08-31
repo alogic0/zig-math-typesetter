@@ -1113,12 +1113,12 @@ const Engine = struct {
             const candidate = (try construction.variant(index)).?;
             largest = candidate;
             if ((try engine.scaleUnit(candidate.size, node.style)).raw >= target.raw) {
-                return engine.buildVariantDelimiter(node, scalar, candidate.glyph, false);
+                return engine.buildVariantDelimiter(node, scalar, axis, candidate.glyph, false);
             }
         }
         if (construction.parts.len == 0) {
             if (largest) |candidate|
-                return engine.buildVariantDelimiter(node, scalar, candidate.glyph, false);
+                return engine.buildVariantDelimiter(node, scalar, axis, candidate.glyph, false);
             return engine.buildFixedDelimiter(node, scalar);
         }
 
@@ -1172,6 +1172,7 @@ const Engine = struct {
         }
         return .{
             .index = try engine.builder.addDelimiter(
+                if (axis == .vertical) .vertical else .horizontal,
                 scalar,
                 indices.items,
                 true,
@@ -1185,6 +1186,7 @@ const Engine = struct {
         engine: *Engine,
         node: *const normalize.Node,
         scalar: u21,
+        axis: metrics_module.Axis,
         glyph: metrics_module.GlyphMetrics,
         assembled: bool,
     ) InternalError!BuiltNode {
@@ -1192,6 +1194,7 @@ const Engine = struct {
         const part = try engine.buildGlyphMetrics(scaled);
         return .{
             .index = try engine.builder.addDelimiter(
+                if (axis == .vertical) .vertical else .horizontal,
                 scalar,
                 &.{part.index},
                 assembled,
@@ -1228,6 +1231,7 @@ const Engine = struct {
         const glyph = try engine.buildScalar(node, scalar, node.span);
         return .{
             .index = try engine.builder.addDelimiter(
+                .vertical,
                 scalar,
                 &.{glyph.index},
                 false,

@@ -35,13 +35,14 @@ Separate declaration buffers can be parsed through a restricted,
 allocator-owned `\newcommand` API without enabling definition commands inside
 expressions.
 The optional pre-1.0 `layout` namespace provides pinned STIX Two Math metrics,
-checked fixed-point units, and a bounded owned visual box tree. It lays out
-normalized rows containing identifiers, numbers, operators, punctuation,
-symbols, named operators, and flat text with TeX-like automatic atom spacing
-plus explicit spacing adjustments. Side scripts and under/over operator limits
-use the pinned OpenType MATH constants, as do ruled fractions, binomial stacks,
-square roots, and indexed roots. Other structured formulas and HTML output
-remain future visual-backend slices.
+checked fixed-point units, and a bounded owned visual box tree for the complete
+normalized command set: rows and spacing, scripts and limits, fractions and
+roots, stretchy accents and delimiters, annotations, AMS tables, and scoped
+presentation. `math.html` and `renderHtmlAlloc` serialize those boxes as fixed
+visual HTML paired with the existing safe MathML for accessibility. Hosts must
+bundle the matching stylesheet and apply the
+[HTML sanitizer contract](docs/HTML_SANITIZER.md). Packaged browser fonts and
+downstream backend selection remain a later slice.
 Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`,
 `\mathcal`, and `\mathfrak` alphabets render Latin letters and available digits
 through the MathML Core-compatible mathematical alphanumeric Unicode

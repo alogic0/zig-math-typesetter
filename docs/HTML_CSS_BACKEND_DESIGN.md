@@ -388,7 +388,7 @@ Each slice is committed independently and leaves all earlier gates passing:
    separators. **Implemented.**
 6. Add scoped alphabets, styles, sizes, colors, and flat text. **Implemented.**
 7. Add the fixed HTML serializer, static CSS, composite MathML accessibility,
-   sanitizer guidance, and native/Wasm conformance.
+   sanitizer guidance, and native/Wasm conformance. **Implemented.**
 8. Add packaged WOFF2 assets, browser visual regression, size baselines, and
    downstream viewer integration behind an explicit backend choice.
 

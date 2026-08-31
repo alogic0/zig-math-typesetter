@@ -96,9 +96,12 @@ pub const Shifted = struct {
 };
 
 pub const Delimiter = struct {
+    axis: Axis,
     scalar: u21,
     parts: ChildRange,
     assembled: bool,
+
+    pub const Axis = enum { vertical, horizontal };
 };
 
 pub const AccessibilityBoundary = struct {
@@ -144,6 +147,7 @@ pub const Tree = struct {
     child_items: []NodeIndex,
     glyph_items: []Glyph,
     root_index: NodeIndex,
+    max_output_bytes: u32,
 
     pub fn deinit(tree: *Tree) void {
         tree.allocator.free(tree.glyph_items);
@@ -172,6 +176,10 @@ pub const Tree = struct {
 
     pub fn nodeCount(tree: Tree) usize {
         return tree.node_items.len;
+    }
+
+    pub fn outputLimit(tree: Tree) u32 {
+        return tree.max_output_bytes;
     }
 };
 
@@ -263,6 +271,7 @@ pub const Builder = struct {
 
     pub fn addDelimiter(
         builder: *Builder,
+        axis: Delimiter.Axis,
         scalar: u21,
         parts: []const NodeIndex,
         assembled: bool,
@@ -275,6 +284,7 @@ pub const Builder = struct {
         const range = try builder.appendChildren(parts);
         errdefer builder.child_indices.shrinkRetainingCapacity(range.start);
         return builder.addNode(.{ .delimiter = .{
+            .axis = axis,
             .scalar = scalar,
             .parts = range,
             .assembled = assembled,
@@ -322,6 +332,7 @@ pub const Builder = struct {
             .child_items = children,
             .glyph_items = glyphs,
             .root_index = root_index,
+            .max_output_bytes = builder.limits.max_output_bytes,
         };
     }
 
@@ -490,6 +501,7 @@ test "each box resource limit has a typed failure" {
     const delimiter_first = try delimiter_builder.addKern(.zero);
     const delimiter_second = try delimiter_builder.addKern(.zero);
     try std.testing.expectError(error.DelimiterPartLimitExceeded, delimiter_builder.addDelimiter(
+        .vertical,
         '(',
         &.{ delimiter_first, delimiter_second },
         true,

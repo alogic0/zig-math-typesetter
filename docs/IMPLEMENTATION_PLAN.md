@@ -7,7 +7,8 @@ through 8 are complete. Work on the optional visual backend has started with a
 pinned font-metric generator, fixed-point layout-box foundation, and normalized
 leaf/row, atom-spacing, script, operator-limit, fraction, binomial, root,
 accent, annotation, bar, brace, stretchy-fence, AMS table, and scoped
-presentation layout. The library includes
+presentation layout, safe fixed-vocabulary HTML serialization, and composite
+MathML accessibility. The library includes
 bounded parsing, the documented 263-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged

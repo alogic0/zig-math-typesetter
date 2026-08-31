@@ -103,3 +103,18 @@ export fn mathScopedLayoutProbe() usize {
         .failure => 0,
     };
 }
+
+export fn mathHtmlRenderProbe() usize {
+    var result = math.renderHtmlAlloc(
+        std.heap.wasm_allocator,
+        "\\widehat{x+y}+\\frac{x}{y}+\\color{blue}{z}",
+        .{},
+        math.layout.metrics.stix_two_math,
+        .{},
+    ) catch return 0;
+    defer result.deinit(std.heap.wasm_allocator);
+    return switch (result) {
+        .output => |output| output.len,
+        .diagnostic, .layout_failure => 0,
+    };
+}

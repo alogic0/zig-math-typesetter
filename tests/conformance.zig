@@ -70,6 +70,47 @@ test "reviewed core corpus has stable structures in both styles" {
     }
 }
 
+test "accessible HTML corpus keeps a fixed visual vocabulary and safe MathML" {
+    const cases = [_][]const u8{
+        "x_1^2+\\frac{a}{b}+\\sqrt{x}",
+        "\\widehat{x+y}+\\left(\\frac{a}{b}\\right)",
+        "\\mathbf{x}+\\Huge{y}+\\color{purple}{z}",
+        "\\text{<script>&}",
+    };
+    for (cases) |source| {
+        var result = try math.renderHtmlAlloc(
+            std.testing.allocator,
+            source,
+            .{},
+            math.layout.metrics.stix_two_math,
+            .{},
+        );
+        defer result.deinit(std.testing.allocator);
+        const output = switch (result) {
+            .output => |value| value,
+            .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+        };
+        try std.testing.expect(std.mem.startsWith(
+            u8,
+            output,
+            "<span class=\"zig-math-composite\"><span class=\"zig-math-html ",
+        ));
+        try std.testing.expect(std.mem.endsWith(u8, output, "</math></span>"));
+        try std.testing.expect(std.mem.indexOf(u8, output, " aria-hidden=\"true\"") != null);
+        try std.testing.expect(std.mem.indexOf(u8, output, "<script>") == null);
+        try std.testing.expect(std.mem.indexOf(u8, output, "url(") == null);
+        try std.testing.expect(std.mem.indexOf(u8, output, "data-") == null);
+        try std.testing.expect(std.mem.indexOf(u8, output, "id=\"") == null);
+
+        const math_start = std.mem.indexOf(u8, output, "<math ") orelse
+            return error.MissingAccessibleMathMl;
+        const math_end_start = std.mem.indexOfPos(u8, output, math_start, "</math>") orelse
+            return error.MissingAccessibleMathMl;
+        const math_end = math_end_start + "</math>".len;
+        try expectSafeMathMl(output[math_start..math_end], .inline_math);
+    }
+}
+
 test "reviewed AMS table corpus is profile gated and structurally safe" {
     const cases = [_]struct {
         source: []const u8,

@@ -62,7 +62,8 @@ fn renderNode(
             try closeBranch(writer, depth);
         },
         .delimiter => |delimiter| {
-            try writer.print(" scalar=U+{X:0>4} assembled={any}", .{
+            try writer.print(" axis={s} scalar=U+{X:0>4} assembled={any}", .{
+                @tagName(delimiter.axis),
                 @as(u32, delimiter.scalar),
                 delimiter.assembled,
             });

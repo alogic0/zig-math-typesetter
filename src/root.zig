@@ -9,6 +9,7 @@ const internal_macros = @import("macro_expander.zig");
 const internal_normalize = @import("normalize.zig");
 const internal_parser = @import("parser.zig");
 const internal_layout = @import("layout/root.zig");
+const html_renderer = @import("render/html.zig");
 const mathml_renderer = @import("render/mathml.zig");
 
 pub const version = "0.4.0";
@@ -191,6 +192,20 @@ pub const RenderResult = union(enum) {
     }
 };
 
+pub const HtmlRenderResult = union(enum) {
+    output: []u8,
+    diagnostic: Diagnostic,
+    layout_failure: layout.Failure,
+
+    pub fn deinit(result: *HtmlRenderResult, allocator: Allocator) void {
+        switch (result.*) {
+            .output => |output| allocator.free(output),
+            .diagnostic, .layout_failure => {},
+        }
+        result.* = undefined;
+    }
+};
+
 /// Parses a separate, restricted declaration buffer containing only
 /// `\newcommand{\name}[N]{replacement}` declarations and trivia.
 pub fn parseMacroDeclarationsAlloc(
@@ -304,6 +319,94 @@ pub const mathml = struct {
         );
     }
 };
+
+pub const html = struct {
+    pub const Error = html_renderer.Error;
+    pub const stylesheet = @embedFile("assets/math.css");
+    pub const classes = &html_renderer.visual_classes;
+
+    /// Emits the visual subtree only. Controlled hosts may use this low-level
+    /// API when they provide an equivalent semantic representation.
+    pub fn renderVisual(
+        tree: *const layout.box.Tree,
+        display_mode: DisplayMode,
+        writer: *Writer,
+    ) Error!void {
+        return html_renderer.renderVisual(
+            tree,
+            display_mode == .display_math,
+            treeOutputLimit(tree),
+            writer,
+        );
+    }
+
+    /// Emits fixed visual HTML followed by safe MathML in one composite root.
+    pub fn render(
+        document: *const Document,
+        tree: *const layout.box.Tree,
+        writer: *Writer,
+    ) Error!void {
+        try writer.writeAll("<span class=\"zig-math-composite\">");
+        try html_renderer.renderVisual(
+            tree,
+            document.render_options.display_mode == .display_math,
+            treeOutputLimit(tree),
+            writer,
+        );
+        try mathml.render(document, writer);
+        try writer.writeAll("</span>");
+    }
+
+    pub fn renderAlloc(
+        allocator: Allocator,
+        document: *const Document,
+        tree: *const layout.box.Tree,
+    ) (Allocator.Error || error{ InvalidTree, OutputLimitExceeded })![]u8 {
+        var output: Writer.Allocating = .init(allocator);
+        defer output.deinit();
+        render(document, tree, &output.writer) catch |err| switch (err) {
+            error.WriteFailed => return error.OutOfMemory,
+            else => |other| return other,
+        };
+        if (output.written().len > treeOutputLimit(tree))
+            return error.OutputLimitExceeded;
+        return output.toOwnedSlice();
+    }
+
+    fn treeOutputLimit(tree: *const layout.box.Tree) usize {
+        return tree.outputLimit();
+    }
+};
+
+/// One-shot parse, fixed-point layout, and accessible composite HTML output.
+pub fn renderHtmlAlloc(
+    allocator: Allocator,
+    source: []const u8,
+    render_options: Options,
+    metric_set: layout.metrics.MetricSet,
+    layout_limits: layout.box.Limits,
+) (layout.LayoutError || error{ InvalidTree, OutputLimitExceeded })!HtmlRenderResult {
+    var parse_result = try parse(allocator, source, render_options);
+    defer parse_result.deinit();
+    return switch (parse_result) {
+        .diagnostic => |failure| .{ .diagnostic = failure },
+        .document => |*document| result: {
+            var layout_result = try layout.layoutAlloc(
+                allocator,
+                document,
+                metric_set,
+                layout_limits,
+            );
+            defer layout_result.deinit();
+            break :result switch (layout_result) {
+                .failure => |failure| .{ .layout_failure = failure },
+                .tree => |*tree| .{
+                    .output = try html.renderAlloc(allocator, document, tree),
+                },
+            };
+        },
+    };
+}
 
 /// One-shot parse, normalize, and allocating MathML render operation.
 pub fn renderMathMlAlloc(
@@ -527,6 +630,67 @@ test "public staged writer propagates failure" {
     var buffer: [12]u8 = undefined;
     var writer: Writer = .fixed(&buffer);
     try std.testing.expectError(error.WriteFailed, mathml.render(&document, &writer));
+}
+
+test "accessible HTML rendering is exact safe and deterministic" {
+    var parse_result = try parse(std.testing.allocator, "x", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try html.renderAlloc(std.testing.allocator, &document, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expectEqualStrings(
+        "<span class=\"zig-math-composite\">" ++
+            "<span class=\"zig-math-html zig-math-inline\" aria-hidden=\"true\">" ++
+            "<span class=\"zig-math-list zig-math-hlist\" style=\"width:0.478988em;height:0.472991em;vertical-align:0em\">" ++
+            "<span class=\"zig-math-glyph\" style=\"width:0.478988em;height:0.472991em;vertical-align:0em\">\u{F0117}</span>" ++
+            "</span></span><math class=\"zig-math\" display=\"inline\"><mrow><mi>x</mi></mrow></math></span>",
+        output,
+    );
+
+    var small_buffer: [20]u8 = undefined;
+    var writer: Writer = .fixed(&small_buffer);
+    try std.testing.expectError(error.WriteFailed, html.render(&document, tree, &writer));
+}
+
+test "one-shot HTML keeps hostile text out of visual markup" {
+    var result = try renderHtmlAlloc(
+        std.testing.allocator,
+        "\\text{<script>&}",
+        .{},
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit(std.testing.allocator);
+    const output = switch (result) {
+        .output => |value| value,
+        .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+    };
+    try std.testing.expect(std.mem.indexOf(u8, output, "aria-hidden=\"true\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "<script>") == null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "&lt;script&gt;&amp;") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "data-") == null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "id=\"") == null);
+}
+
+test "HTML output limits fail before returning markup" {
+    try std.testing.expectError(error.OutputLimitExceeded, renderHtmlAlloc(
+        std.testing.allocator,
+        "x",
+        .{},
+        layout.metrics.stix_two_math,
+        .{ .max_output_bytes = 64 },
+    ));
 }
 
 test "public leaf layout builds deterministic metric-backed rows" {
@@ -836,7 +1000,7 @@ test "public layout positions an indexed root" {
             "      (kern index=13 advance=-21954 height=0 depth=0 amount=-21954)\n" ++
             "      (horizontal-list index=10 advance=83426 height=77791 depth=0\n" ++
             "        (shifted index=9 advance=52035 height=77791 depth=0 horizontal=0 vertical=17367\n" ++
-            "          (delimiter index=5 advance=52035 height=60424 depth=17367 scalar=U+221A assembled=false\n" ++
+            "          (delimiter index=5 advance=52035 height=60424 depth=17367 axis=vertical scalar=U+221A assembled=false\n" ++
             "            (glyph-run index=4 advance=52035 height=60424 depth=17367\n" ++
             "              (glyph scalar=U+221A glyph-id=1657 advance=52035 italic=0 skew=0)\n" ++
             "            )\n" ++
@@ -1304,6 +1468,21 @@ fn exercisePublicAllocationFailures(allocator: Allocator) !void {
     defer result.deinit(allocator);
 }
 
+fn exerciseHtmlAllocationFailures(allocator: Allocator) !void {
+    var result = try renderHtmlAlloc(
+        allocator,
+        "x",
+        .{},
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit(allocator);
+    switch (result) {
+        .output => {},
+        .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+    }
+}
+
 fn exerciseMacroAllocationFailures(allocator: Allocator) !void {
     var result = try renderMathMlWithMacrosAlloc(allocator, "\\f\\hat\\xi", &.{.{
         .name = "f",
@@ -1317,6 +1496,14 @@ test "one-shot rendering cleans up every allocation failure" {
     try std.testing.checkAllAllocationFailures(
         std.testing.allocator,
         exercisePublicAllocationFailures,
+        .{},
+    );
+}
+
+test "one-shot HTML rendering cleans up every allocation failure" {
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseHtmlAllocationFailures,
         .{},
     );
 }
