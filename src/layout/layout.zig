@@ -57,7 +57,10 @@ const Engine = struct {
     metrics: metrics_module.MetricSet,
     constants: metrics_module.MathConstants,
     builder: *boxes.Builder,
-    alphabet: ?command_registry.MathAlphabet = null,
+    // MathML renders an unqualified <mi> in mathematical italic. Map visual
+    // identifiers to the same Unicode alphabet so the metric glyph and the
+    // browser glyph remain identical across backends.
+    alphabet: ?command_registry.MathAlphabet = .italic,
     size_percent: i32 = 100,
     failure: ?Failure = null,
 

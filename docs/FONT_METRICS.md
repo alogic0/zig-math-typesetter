@@ -44,7 +44,7 @@ HTML text readable without losing exact stretched glyph selection.
 The adjacent `OFL.txt` contains the required font license and notices; the
 derivative uses a new primary font name rather than the reserved upstream name.
 
-- Asset ID: `stix-two-math-2.13-html-v4`
+- Asset ID: `stix-two-math-2.13-html-v5`
 - WOFF2 size: 539,912 bytes
 - WOFF2 SHA-256: `a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760`
 - CSS SHA-256: `03dffa2950c2e42c5c972ee83234664ccd56e28efca60a8321430a02e357ae35`

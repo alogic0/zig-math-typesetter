@@ -335,7 +335,7 @@ pub const mathml = struct {
 
 pub const html = struct {
     pub const Error = html_renderer.Error;
-    pub const asset_id = "stix-two-math-2.13-html-v4";
+    pub const asset_id = "stix-two-math-2.13-html-v5";
     pub const font_asset_path = "fonts/ZigMathSTIX.woff2";
     pub const font_asset_sha256 = "a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760";
     pub const stylesheet_sha256 = "03dffa2950c2e42c5c972ee83234664ccd56e28efca60a8321430a02e357ae35";
@@ -703,9 +703,9 @@ test "accessible HTML rendering is exact safe and deterministic" {
     try std.testing.expectEqualStrings(
         "<span class=\"zig-math-composite\">" ++
             "<span class=\"zig-math-html zig-math-inline\" aria-hidden=\"true\">" ++
-            "<span class=\"zig-math-list zig-math-hlist\" style=\"width:0.478988em;height:0.472991em;vertical-align:0em\">" ++
+            "<span class=\"zig-math-list zig-math-hlist\" style=\"width:0.55899em;height:0.488983em;vertical-align:-0.009994em\">" ++
             "<span class=\"zig-math-position\" style=\"top:0em\">" ++
-            "<span class=\"zig-math-glyph\" style=\"font-size:1em;width:0.478988em;height:0.472991em;vertical-align:0em\">x</span>" ++
+            "<span class=\"zig-math-glyph\" style=\"font-size:1em;width:0.55899em;height:0.488983em;vertical-align:-0.009994em\">𝑥</span>" ++
             "</span></span></span><math class=\"zig-math\" display=\"inline\"><mrow><mi>x</mi></mrow></math></span>",
         output,
     );
@@ -746,9 +746,9 @@ test "HTML uses Unicode text for mapped glyphs and private text for exact varian
         .output => |value| value,
         .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
     };
-    try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">x</span>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">𝑥</span>") != null);
     try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">&lt;</span>") != null);
-    try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">α</span>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">𝛼</span>") != null);
 
     var variant = try renderHtmlAlloc(
         std.testing.allocator,
@@ -873,10 +873,10 @@ test "public leaf layout builds deterministic metric-backed rows" {
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expectEqualStrings(
-        "(accessibility-boundary index=8 advance=187829 height=41877 depth=2621 span=0..11\n" ++
-            "  (horizontal-list index=7 advance=187829 height=41877 depth=2621\n" ++
-            "    (glyph-run index=0 advance=31391 height=30998 depth=0\n" ++
-            "      (glyph scalar=U+0078 glyph-id=279 advance=31391 italic=0 skew=720)\n" ++
+        "(accessibility-boundary index=8 advance=194645 height=41877 depth=2621 span=0..11\n" ++
+            "  (horizontal-list index=7 advance=194645 height=41877 depth=2621\n" ++
+            "    (glyph-run index=0 advance=36634 height=31391 depth=655\n" ++
+            "      (glyph scalar=U+1D465 glyph-id=3354 advance=36634 italic=655 skew=4325)\n" ++
             "    )\n" ++
             "    (kern index=5 advance=14563 height=0 depth=0 amount=14563)\n" ++
             "    (glyph-run index=1 advance=47185 height=36569 depth=2621\n" ++
@@ -887,8 +887,8 @@ test "public leaf layout builds deterministic metric-backed rows" {
             "      (glyph scalar=U+0031 glyph-id=1138 advance=32440 italic=0 skew=-458)\n" ++
             "    )\n" ++
             "    (kern index=3 advance=10922 height=0 depth=0 amount=10922)\n" ++
-            "    (glyph-run index=4 advance=36765 height=31326 depth=917\n" ++
-            "      (glyph scalar=U+03B1 glyph-id=885 advance=36765 italic=0 skew=983)\n" ++
+            "    (glyph-run index=4 advance=38338 height=31391 depth=917\n" ++
+            "      (glyph scalar=U+1D6FC glyph-id=4015 advance=38338 italic=0 skew=2490)\n" ++
             "    )\n" ++
             "  )\n" ++
             ")",
@@ -970,19 +970,19 @@ test "public layout positions combined side scripts" {
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expectEqualStrings(
-        "(accessibility-boundary index=9 advance=56720 height=55041 depth=14470 span=0..5\n" ++
-            "  (horizontal-list index=8 advance=56720 height=55041 depth=14470\n" ++
-            "    (horizontal-list index=7 advance=56720 height=55041 depth=14470\n" ++
-            "      (glyph-run index=0 advance=31391 height=30998 depth=0\n" ++
-            "        (glyph scalar=U+0078 glyph-id=279 advance=31391 italic=0 skew=720)\n" ++
+        "(accessibility-boundary index=9 advance=62618 height=55041 depth=14470 span=0..5\n" ++
+            "  (horizontal-list index=8 advance=62618 height=55041 depth=14470\n" ++
+            "    (horizontal-list index=7 advance=62618 height=55041 depth=14470\n" ++
+            "      (glyph-run index=0 advance=36634 height=31391 depth=655\n" ++
+            "        (glyph scalar=U+1D465 glyph-id=3354 advance=36634 italic=655 skew=4325)\n" ++
             "      )\n" ++
-            "      (vertical-list index=5 advance=22708 height=55041 depth=14470\n" ++
+            "      (vertical-list index=5 advance=23363 height=55041 depth=14470\n" ++
             "        (shifted index=3 advance=22708 height=15073 depth=14470 horizontal=0 vertical=-14470\n" ++
             "          (glyph-run index=1 advance=22708 height=29543 depth=0\n" ++
             "            (glyph scalar=U+0032 glyph-id=1139 advance=22708 italic=0 skew=-91)\n" ++
             "          )\n" ++
             "        )\n" ++
-            "        (shifted index=4 advance=22708 height=55041 depth=0 horizontal=0 vertical=25498\n" ++
+            "        (shifted index=4 advance=23363 height=55041 depth=0 horizontal=655 vertical=25498\n" ++
             "          (glyph-run index=2 advance=22708 height=29543 depth=595\n" ++
             "            (glyph scalar=U+0033 glyph-id=1140 advance=22708 italic=0 skew=-320)\n" ++
             "          )\n" ++
@@ -1016,22 +1016,22 @@ test "public layout centers display operator limits" {
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expectEqualStrings(
-        "(accessibility-boundary index=8 advance=61341 height=82344 depth=55972 span=0..8\n" ++
-            "  (horizontal-list index=7 advance=61341 height=82344 depth=55972\n" ++
-            "    (vertical-list index=6 advance=61341 height=82344 depth=55972\n" ++
+        "(accessibility-boundary index=8 advance=61341 height=82527 depth=56017 span=0..8\n" ++
+            "  (horizontal-list index=7 advance=61341 height=82527 depth=56017\n" ++
+            "    (vertical-list index=6 advance=61341 height=82527 depth=56017\n" ++
             "      (shifted index=3 advance=61341 height=51249 depth=16252 horizontal=0 vertical=0\n" ++
             "        (glyph-run index=0 advance=61341 height=51249 depth=16252\n" ++
             "          (glyph scalar=U+2211 glyph-id=1646 advance=61341 italic=0 skew=0)\n" ++
             "        )\n" ++
             "      )\n" ++
-            "      (shifted index=4 advance=37207 height=0 depth=55972 horizontal=24134 vertical=-55972\n" ++
-            "        (glyph-run index=1 advance=13073 height=30873 depth=0\n" ++
-            "          (glyph scalar=U+0069 glyph-id=263 advance=13073 italic=0 skew=137)\n" ++
+            "      (shifted index=4 advance=36955 height=0 depth=56017 horizontal=24386 vertical=-55605\n" ++
+            "        (glyph-run index=1 advance=12569 height=30506 depth=412\n" ++
+            "          (glyph scalar=U+1D456 glyph-id=3334 advance=12569 italic=917 skew=3807)\n" ++
             "        )\n" ++
             "      )\n" ++
-            "      (shifted index=5 advance=43882 height=82344 depth=0 horizontal=17459 vertical=60096\n" ++
-            "        (glyph-run index=2 advance=26423 height=22248 depth=0\n" ++
-            "          (glyph scalar=U+006E glyph-id=269 advance=26423 italic=0 skew=91)\n" ++
+            "      (shifted index=5 advance=43629 height=82527 depth=0 horizontal=17711 vertical=60554\n" ++
+            "        (glyph-run index=2 advance=25918 height=21973 depth=458\n" ++
+            "          (glyph scalar=U+1D45B glyph-id=3341 advance=25918 italic=0 skew=2660)\n" ++
             "        )\n" ++
             "      )\n" ++
             "    )\n" ++
@@ -1103,20 +1103,20 @@ test "public layout positions a ruled fraction" {
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expectEqualStrings(
-        "(accessibility-boundary index=10 advance=22708 height=60036 depth=38338 span=0..11\n" ++
-            "  (horizontal-list index=9 advance=22708 height=60036 depth=38338\n" ++
-            "    (vertical-list index=8 advance=22708 height=60036 depth=38338\n" ++
-            "      (shifted index=4 advance=22340 height=60036 depth=0 horizontal=367 vertical=38338\n" ++
-            "        (horizontal-list index=1 advance=21973 height=21698 depth=0\n" ++
-            "          (glyph-run index=0 advance=21973 height=21698 depth=0\n" ++
-            "            (glyph scalar=U+0078 glyph-id=279 advance=21973 italic=0 skew=504)\n" ++
+        "(accessibility-boundary index=10 advance=25643 height=60311 depth=38338 span=0..11\n" ++
+            "  (horizontal-list index=9 advance=25643 height=60311 depth=38338\n" ++
+            "    (vertical-list index=8 advance=25643 height=60311 depth=38338\n" ++
+            "      (shifted index=4 advance=25643 height=60311 depth=0 horizontal=0 vertical=38338\n" ++
+            "        (horizontal-list index=1 advance=25643 height=21973 depth=458\n" ++
+            "          (glyph-run index=0 advance=25643 height=21973 depth=458\n" ++
+            "            (glyph scalar=U+1D465 glyph-id=3354 advance=25643 italic=458 skew=3027)\n" ++
             "          )\n" ++
             "        )\n" ++
             "      )\n" ++
-            "      (shifted index=7 advance=22708 height=19136 depth=0 horizontal=0 vertical=14680\n" ++
-            "        (rule index=6 advance=22708 height=4456 depth=0)\n" ++
+            "      (shifted index=7 advance=25643 height=19136 depth=0 horizontal=0 vertical=14680\n" ++
+            "        (rule index=6 advance=25643 height=4456 depth=0)\n" ++
             "      )\n" ++
-            "      (shifted index=5 advance=22708 height=0 depth=38338 horizontal=0 vertical=-38338\n" ++
+            "      (shifted index=5 advance=24175 height=0 depth=38338 horizontal=1467 vertical=-38338\n" ++
             "        (horizontal-list index=3 advance=22708 height=29543 depth=0\n" ++
             "          (glyph-run index=2 advance=22708 height=29543 depth=0\n" ++
             "            (glyph scalar=U+0032 glyph-id=1139 advance=22708 italic=0 skew=-91)\n" ++
@@ -1148,9 +1148,9 @@ test "public layout positions an indexed root" {
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expectEqualStrings(
-        "(accessibility-boundary index=16 advance=83573 height=77791 depth=0 span=0..11\n" ++
-            "  (horizontal-list index=15 advance=83573 height=77791 depth=0\n" ++
-            "    (horizontal-list index=14 advance=83573 height=77791 depth=0\n" ++
+        "(accessibility-boundary index=16 advance=88816 height=77136 depth=655 span=0..11\n" ++
+            "  (horizontal-list index=15 advance=88816 height=77136 depth=655\n" ++
+            "    (horizontal-list index=14 advance=88816 height=77136 depth=655\n" ++
             "      (kern index=12 advance=4259 height=0 depth=0 amount=4259)\n" ++
             "      (shifted index=11 advance=17842 height=66465 depth=0 horizontal=0 vertical=43253\n" ++
             "        (horizontal-list index=3 advance=17842 height=23212 depth=468\n" ++
@@ -1160,22 +1160,22 @@ test "public layout positions an indexed root" {
             "        )\n" ++
             "      )\n" ++
             "      (kern index=13 advance=-21954 height=0 depth=0 amount=-21954)\n" ++
-            "      (horizontal-list index=10 advance=83426 height=77791 depth=0\n" ++
-            "        (shifted index=9 advance=52035 height=77791 depth=0 horizontal=0 vertical=17367\n" ++
+            "      (horizontal-list index=10 advance=88669 height=77136 depth=655\n" ++
+            "        (shifted index=9 advance=52035 height=77136 depth=655 horizontal=0 vertical=16712\n" ++
             "          (delimiter index=5 advance=52035 height=60424 depth=17367 axis=vertical scalar=U+221A assembled=false\n" ++
             "            (glyph-run index=4 advance=52035 height=60424 depth=17367\n" ++
             "              (glyph scalar=U+221A glyph-id=1657 advance=52035 italic=0 skew=0)\n" ++
             "            )\n" ++
             "          )\n" ++
             "        )\n" ++
-            "        (vertical-list index=8 advance=31391 height=46135 depth=0\n" ++
-            "          (horizontal-list index=1 advance=31391 height=30998 depth=0\n" ++
-            "            (glyph-run index=0 advance=31391 height=30998 depth=0\n" ++
-            "              (glyph scalar=U+0078 glyph-id=279 advance=31391 italic=0 skew=720)\n" ++
+            "        (vertical-list index=8 advance=36634 height=46528 depth=655\n" ++
+            "          (horizontal-list index=1 advance=36634 height=31391 depth=655\n" ++
+            "            (glyph-run index=0 advance=36634 height=31391 depth=655\n" ++
+            "              (glyph scalar=U+1D465 glyph-id=3354 advance=36634 italic=655 skew=4325)\n" ++
             "            )\n" ++
             "          )\n" ++
-            "          (shifted index=7 advance=31391 height=41024 depth=0 horizontal=0 vertical=36568\n" ++
-            "            (rule index=6 advance=31391 height=4456 depth=0)\n" ++
+            "          (shifted index=7 advance=36634 height=41417 depth=0 horizontal=0 vertical=36961\n" ++
+            "            (rule index=6 advance=36634 height=4456 depth=0)\n" ++
             "          )\n" ++
             "        )\n" ++
             "      )\n" ++
