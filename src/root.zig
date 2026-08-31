@@ -84,10 +84,10 @@ pub const Document = struct {
     }
 };
 
-/// Optional pre-1.0 fixed-point visual layout API. It currently accepts rows
-/// containing metric-backed leaves, automatic atom spacing, and explicit
-/// spacing; other normalized structures return a typed `unsupported_node`
-/// failure.
+/// Optional pre-1.0 fixed-point visual layout API. It currently accepts rows,
+/// metric-backed leaves, automatic and explicit spacing, side scripts, and
+/// operator limits; other normalized structures return a typed
+/// `unsupported_node` failure.
 pub const layout = struct {
     pub const unit = internal_layout.unit;
     pub const metrics = internal_layout.metrics;
@@ -569,7 +569,7 @@ test "public leaf layout builds deterministic metric-backed rows" {
     );
 }
 
-fn expectLeafLayoutKerns(source: []const u8, expected: []const i32) !void {
+fn expectRootLayoutKerns(source: []const u8, expected: []const i32) !void {
     var parse_result = try parse(std.testing.allocator, source, .{});
     defer parse_result.deinit();
     const document = try expectDocument(parse_result);
@@ -607,17 +607,153 @@ fn expectLeafLayoutKerns(source: []const u8, expected: []const i32) !void {
 }
 
 test "public leaf layout classifies atoms and preserves explicit adjustments" {
-    try expectLeafLayoutKerns("-x", &.{});
-    try expectLeafLayoutKerns("x-y", &.{ 14_563, 14_563 });
-    try expectLeafLayoutKerns("x/y", &.{});
-    try expectLeafLayoutKerns("x=1", &.{ 18_204, 18_204 });
-    try expectLeafLayoutKerns("(x)", &.{});
-    try expectLeafLayoutKerns("x,y", &.{10_922});
-    try expectLeafLayoutKerns("x:y", &.{ 18_204, 18_204 });
-    try expectLeafLayoutKerns("x\\times y", &.{ 14_563, 14_563 });
-    try expectLeafLayoutKerns("x\\in X", &.{ 18_204, 18_204 });
-    try expectLeafLayoutKerns("\\sum x", &.{10_922});
-    try expectLeafLayoutKerns("x\\!=y", &.{ -10_922, 18_204, 18_204 });
+    try expectRootLayoutKerns("-x", &.{});
+    try expectRootLayoutKerns("x-y", &.{ 14_563, 14_563 });
+    try expectRootLayoutKerns("x/y", &.{});
+    try expectRootLayoutKerns("x=1", &.{ 18_204, 18_204 });
+    try expectRootLayoutKerns("(x)", &.{});
+    try expectRootLayoutKerns("x,y", &.{10_922});
+    try expectRootLayoutKerns("x:y", &.{ 18_204, 18_204 });
+    try expectRootLayoutKerns("x\\times y", &.{ 14_563, 14_563 });
+    try expectRootLayoutKerns("x\\in X", &.{ 18_204, 18_204 });
+    try expectRootLayoutKerns("\\sum x", &.{10_922});
+    try expectRootLayoutKerns("x\\!=y", &.{ -10_922, 18_204, 18_204 });
+    try expectRootLayoutKerns("x^2+y", &.{ 14_563, 14_563 });
+    try expectRootLayoutKerns("\\sum\\nolimits_i^n+x", &.{10_922});
+    try expectRootLayoutKerns("\\mathop{G}\\nolimits_k+x", &.{10_922});
+}
+
+test "public layout positions combined side scripts" {
+    var parse_result = try parse(std.testing.allocator, "x_2^3", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expectEqualStrings(
+        "(accessibility-boundary index=9 advance=56720 height=55041 depth=14470 span=0..5\n" ++
+            "  (horizontal-list index=8 advance=56720 height=55041 depth=14470\n" ++
+            "    (horizontal-list index=7 advance=56720 height=55041 depth=14470\n" ++
+            "      (glyph-run index=0 advance=31391 height=30998 depth=0\n" ++
+            "        (glyph scalar=U+0078 glyph-id=279 advance=31391 italic=0 skew=720)\n" ++
+            "      )\n" ++
+            "      (vertical-list index=5 advance=22708 height=55041 depth=14470\n" ++
+            "        (shifted index=3 advance=22708 height=15073 depth=14470 horizontal=0 vertical=-14470\n" ++
+            "          (glyph-run index=1 advance=22708 height=29543 depth=0\n" ++
+            "            (glyph scalar=U+0032 glyph-id=1139 advance=22708 italic=0 skew=-91)\n" ++
+            "          )\n" ++
+            "        )\n" ++
+            "        (shifted index=4 advance=22708 height=55041 depth=0 horizontal=0 vertical=25498\n" ++
+            "          (glyph-run index=2 advance=22708 height=29543 depth=595\n" ++
+            "            (glyph scalar=U+0033 glyph-id=1140 advance=22708 italic=0 skew=-320)\n" ++
+            "          )\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "      (kern index=6 advance=2621 height=0 depth=0 amount=2621)\n" ++
+            "    )\n" ++
+            "  )\n" ++
+            ")",
+        output,
+    );
+}
+
+test "public layout centers display operator limits" {
+    var parse_result = try parse(std.testing.allocator, "\\sum_i^n", .{
+        .display_mode = .display_math,
+    });
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expectEqualStrings(
+        "(accessibility-boundary index=8 advance=61341 height=82344 depth=55972 span=0..8\n" ++
+            "  (horizontal-list index=7 advance=61341 height=82344 depth=55972\n" ++
+            "    (vertical-list index=6 advance=61341 height=82344 depth=55972\n" ++
+            "      (shifted index=3 advance=61341 height=51249 depth=16252 horizontal=0 vertical=0\n" ++
+            "        (glyph-run index=0 advance=61341 height=51249 depth=16252\n" ++
+            "          (glyph scalar=U+2211 glyph-id=1646 advance=61341 italic=0 skew=0)\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "      (shifted index=4 advance=37207 height=0 depth=55972 horizontal=24134 vertical=-55972\n" ++
+            "        (glyph-run index=1 advance=13073 height=30873 depth=0\n" ++
+            "          (glyph scalar=U+0069 glyph-id=263 advance=13073 italic=0 skew=137)\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "      (shifted index=5 advance=43882 height=82344 depth=0 horizontal=17459 vertical=60096\n" ++
+            "        (glyph-run index=2 advance=26423 height=22248 depth=0\n" ++
+            "          (glyph scalar=U+006E glyph-id=269 advance=26423 italic=0 skew=91)\n" ++
+            "        )\n" ++
+            "      )\n" ++
+            "    )\n" ++
+            "  )\n" ++
+            ")",
+        output,
+    );
+}
+
+test "public layout applies operator italic correction to scripts and limits" {
+    const cases = [_]struct {
+        source: []const u8,
+        expected_fragments: []const []const u8,
+    }{
+        .{
+            .source = "\\int_0^1",
+            .expected_fragments = &.{
+                "horizontal=0 vertical=-",
+                "horizontal=15073 vertical=",
+            },
+        },
+        .{
+            .source = "\\int\\limits_0^1",
+            .expected_fragments = &.{
+                "horizontal=7536 vertical=0",
+                "horizontal=11059 vertical=-",
+                "horizontal=26131 vertical=",
+            },
+        },
+    };
+    for (cases) |case| {
+        var parse_result = try parse(std.testing.allocator, case.source, .{});
+        defer parse_result.deinit();
+        const document = try expectDocument(parse_result);
+        var layout_result = try layout.layoutAlloc(
+            std.testing.allocator,
+            &document,
+            layout.metrics.stix_two_math,
+            .{},
+        );
+        defer layout_result.deinit();
+        const tree = switch (layout_result) {
+            .tree => |*value| value,
+            .failure => return error.UnexpectedLayoutFailure,
+        };
+        const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+        defer std.testing.allocator.free(output);
+        for (case.expected_fragments) |fragment| {
+            try std.testing.expect(std.mem.indexOf(u8, output, fragment) != null);
+        }
+    }
 }
 
 test "public leaf layout reports missing glyphs unsupported nodes and limits" {
@@ -775,6 +911,21 @@ fn exerciseLeafLayoutAllocationFailures(allocator: Allocator, document: *const D
 
 test "public leaf layout cleans up every allocation failure" {
     var parse_result = try parse(std.testing.allocator, "x+1", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseLeafLayoutAllocationFailures,
+        .{&document},
+    );
+}
+
+test "public script layout cleans up every allocation failure" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "x_2^3+\\int\\limits_0^1",
+        .{},
+    );
     defer parse_result.deinit();
     const document = try expectDocument(parse_result);
     try std.testing.checkAllAllocationFailures(

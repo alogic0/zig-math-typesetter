@@ -38,8 +38,9 @@ The optional pre-1.0 `layout` namespace provides pinned STIX Two Math metrics,
 checked fixed-point units, and a bounded owned visual box tree. It lays out
 normalized rows containing identifiers, numbers, operators, punctuation,
 symbols, named operators, and flat text with TeX-like automatic atom spacing
-plus explicit spacing adjustments. Structured formulas and HTML output remain
-future visual-backend slices.
+plus explicit spacing adjustments. Side scripts and under/over operator limits
+use the pinned OpenType MATH constants. Fractions, roots, other structured
+formulas, and HTML output remain future visual-backend slices.
 Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`,
 `\mathcal`, and `\mathfrak` alphabets render Latin letters and available digits
 through the MathML Core-compatible mathematical alphanumeric Unicode
@@ -120,9 +121,8 @@ defer visual.deinit();
 
 The result contains either an owned layout tree or a source-spanned layout
 failure. Allocation, fixed-point, metric, and layout-limit errors remain Zig
-errors. The current visual subset is limited to normalized leaves and rows,
-including automatic atom classification, binary-operator demotion, and
-inter-atom spacing.
+errors. The current visual subset covers normalized leaves, rows, automatic
+atom classification and spacing, side scripts, and operator limits.
 
 ## Macros
 

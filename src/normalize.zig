@@ -40,6 +40,7 @@ pub const Scripts = struct {
     subscript: ?NodeIndex,
     superscript: ?NodeIndex,
     placement: ScriptPlacement,
+    promoted_operator: bool,
 };
 
 pub const Fraction = struct {
@@ -515,6 +516,7 @@ const Normalizer = struct {
                     .limits => .limits,
                     .no_limits => .side,
                 } else normalizer.scriptPlacement(parsed_base, base_style),
+                .promoted_operator = normalizer.isPromotedOperator(parsed_base),
             } },
         });
     }
@@ -592,6 +594,23 @@ const Normalizer = struct {
         return switch (normalizer.parsed_tree.node(parsed_index).?.data) {
             .limit_modified => |modified| modified.modifier,
             else => null,
+        };
+    }
+
+    fn isPromotedOperator(normalizer: Normalizer, parsed_index: ast.NodeIndex) bool {
+        const node = normalizer.parsed_tree.node(parsed_index).?;
+        return switch (node.data) {
+            .math_operator => true,
+            .math_style => |styled| normalizer.isPromotedOperator(styled.body),
+            .math_size => |sized| normalizer.isPromotedOperator(sized.body),
+            .math_color => |colored| normalizer.isPromotedOperator(colored.body),
+            .limit_modified => |modified| normalizer.isPromotedOperator(modified.base),
+            .group => |body| normalizer.isPromotedOperator(body),
+            .row => |range| row: {
+                const children = normalizer.parsed_tree.children(range).?;
+                break :row children.len == 1 and normalizer.isPromotedOperator(children[0]);
+            },
+            else => false,
         };
     }
 
@@ -799,12 +818,14 @@ test "custom math operators use display limits and accept overrides" {
             else => return error.ExpectedScripts,
         };
         try std.testing.expectEqual(ScriptPlacement.limits, scripts.placement);
+        try std.testing.expect(scripts.promoted_operator);
     }
     const overridden = switch (display.node(display_children[4]).?.data) {
         .scripts => |value| value,
         else => return error.ExpectedScripts,
     };
     try std.testing.expectEqual(ScriptPlacement.side, overridden.placement);
+    try std.testing.expect(overridden.promoted_operator);
 
     var inline_document = try normalizeAlloc(std.testing.allocator, &parsed, .{});
     defer inline_document.deinit();
@@ -815,6 +836,7 @@ test "custom math operators use display limits and accept overrides" {
             else => return error.ExpectedScripts,
         };
         try std.testing.expectEqual(ScriptPlacement.side, scripts.placement);
+        try std.testing.expect(scripts.promoted_operator);
     }
 }
 

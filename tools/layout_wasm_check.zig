@@ -29,7 +29,11 @@ export fn mathLayoutBoxProbe() usize {
 }
 
 export fn mathSemanticLayoutProbe() usize {
-    var parsed = math.parse(std.heap.wasm_allocator, "x+1\\,\\alpha", .{}) catch return 0;
+    var parsed = math.parse(
+        std.heap.wasm_allocator,
+        "x_2^3+\\int\\limits_0^1",
+        .{},
+    ) catch return 0;
     defer parsed.deinit();
     const document = switch (parsed) {
         .document => |*value| value,

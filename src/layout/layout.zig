@@ -46,6 +46,7 @@ const BuiltNode = struct {
     index: boxes.NodeIndex,
     dimensions: boxes.Dimensions,
     atom_class: ?atom_spacing.AtomClass = null,
+    italic_correction: unit.MathUnit = .zero,
 };
 
 const Engine = struct {
@@ -61,8 +62,8 @@ const Engine = struct {
             return engine.fail(.invalid_document, .point(0), null);
         return switch (node.data) {
             .row => |range| engine.buildRow(node, range),
-            .text => |span| engine.buildSourceAtom(node, span, .ordinary),
-            .operator_name => |span| engine.buildSourceAtom(node, span, .operator),
+            .text => |span| engine.buildUprightSourceAtom(node, span, .ordinary),
+            .operator_name => |span| engine.buildUprightSourceAtom(node, span, .operator),
             .spacing => |spacing| engine.buildSpacing(node, spacing),
             .symbol => |symbol| symbol: {
                 const info = command_registry.lookupSymbol(symbol);
@@ -77,10 +78,11 @@ const Engine = struct {
                 .operator,
             ),
             .relax => engine.buildKern(.zero),
-            .identifier, .number => engine.buildSourceAtom(node, node.span, .ordinary),
+            .identifier => engine.buildSourceAtom(node, node.span, .ordinary),
+            .number => engine.buildUprightSourceAtom(node, node.span, .ordinary),
             .operator => engine.buildClassifiedSourceAtom(node, node.span, classifyOperator),
             .punctuation => engine.buildClassifiedSourceAtom(node, node.span, classifyPunctuation),
-            .scripts,
+            .scripts => |scripts| engine.buildScripts(node, scripts),
             .fraction,
             .root,
             .parenthesized_modulo,
@@ -127,6 +129,7 @@ const Engine = struct {
         defer child_indices.deinit(engine.builder.allocator);
         var dimensions: boxes.Dimensions = .zero;
         var previous_atom: ?atom_spacing.AtomClass = null;
+        var italic_correction: unit.MathUnit = .zero;
         for (items.items, atom_classes.items) |item, atom_class_value| {
             if (atom_class_value) |atom_class| {
                 if (previous_atom) |previous| {
@@ -137,6 +140,7 @@ const Engine = struct {
                     }
                 }
                 previous_atom = atom_class;
+                italic_correction = item.italic_correction;
             }
             try appendBuilt(engine, &child_indices, &dimensions, item);
         }
@@ -144,7 +148,242 @@ const Engine = struct {
             .index = try engine.builder.addHorizontalList(child_indices.items, dimensions),
             .dimensions = dimensions,
             .atom_class = .ordinary,
+            .italic_correction = italic_correction,
         };
+    }
+
+    fn buildScripts(
+        engine: *Engine,
+        node: *const normalize.Node,
+        scripts: normalize.Scripts,
+    ) InternalError!BuiltNode {
+        if (scripts.subscript == null and scripts.superscript == null)
+            return engine.fail(.invalid_document, node.span, null);
+        const base = try engine.buildNode(scripts.base);
+        const subscript: ?BuiltNode = if (scripts.subscript) |index|
+            try engine.buildNode(index)
+        else
+            null;
+        const superscript: ?BuiltNode = if (scripts.superscript) |index|
+            try engine.buildNode(index)
+        else
+            null;
+        const atom_class: atom_spacing.AtomClass = if (scripts.promoted_operator)
+            .operator
+        else
+            base.atom_class orelse .ordinary;
+        return switch (scripts.placement) {
+            .side => engine.buildSideScripts(
+                node.style,
+                base,
+                subscript,
+                superscript,
+                atom_class,
+            ),
+            .limits => engine.buildLimits(
+                node.style,
+                base,
+                subscript,
+                superscript,
+                atom_class,
+            ),
+        };
+    }
+
+    fn buildSideScripts(
+        engine: *Engine,
+        style: normalize.Style,
+        base: BuiltNode,
+        subscript: ?BuiltNode,
+        superscript: ?BuiltNode,
+        atom_class: atom_spacing.AtomClass,
+    ) InternalError!BuiltNode {
+        var superscript_shift = unit.MathUnit.zero;
+        if (superscript) |sup| {
+            superscript_shift = maxUnit(
+                try engine.mathConstant(.superscript_shift_up, style),
+                try base.dimensions.height.sub(
+                    try engine.mathConstant(.superscript_baseline_drop_max, style),
+                ),
+            );
+            superscript_shift = maxUnit(
+                superscript_shift,
+                try sup.dimensions.depth.add(
+                    try engine.mathConstant(.superscript_bottom_min, style),
+                ),
+            );
+        }
+
+        var subscript_shift = unit.MathUnit.zero;
+        if (subscript) |sub| {
+            subscript_shift = maxUnit(
+                try engine.mathConstant(.subscript_shift_down, style),
+                try base.dimensions.depth.add(
+                    try engine.mathConstant(.subscript_baseline_drop_min, style),
+                ),
+            );
+            subscript_shift = maxUnit(
+                subscript_shift,
+                try sub.dimensions.height.sub(
+                    try engine.mathConstant(.subscript_top_max, style),
+                ),
+            );
+        }
+
+        if (subscript != null and superscript != null) {
+            const sub = subscript.?;
+            const sup = superscript.?;
+            superscript_shift = maxUnit(
+                superscript_shift,
+                try sup.dimensions.depth.add(
+                    try engine.mathConstant(.superscript_bottom_max_with_subscript, style),
+                ),
+            );
+            var gap = try superscript_shift.add(subscript_shift);
+            gap = try gap.sub(sup.dimensions.depth);
+            gap = try gap.sub(sub.dimensions.height);
+            const minimum_gap = try engine.mathConstant(.sub_superscript_gap_min, style);
+            if (gap.raw < minimum_gap.raw) {
+                subscript_shift = try subscript_shift.add(try minimum_gap.sub(gap));
+            }
+        }
+
+        var shifted_scripts: [2]BuiltNode = undefined;
+        var shifted_count: usize = 0;
+        if (subscript) |sub| {
+            shifted_scripts[shifted_count] = try engine.buildShifted(
+                sub,
+                .zero,
+                try subscript_shift.negate(),
+            );
+            shifted_count += 1;
+        }
+        if (superscript) |sup| {
+            shifted_scripts[shifted_count] = try engine.buildShifted(
+                sup,
+                maxUnit(base.italic_correction, .zero),
+                superscript_shift,
+            );
+            shifted_count += 1;
+        }
+        const shifted_slice = shifted_scripts[0..shifted_count];
+        const stack_dimensions = overlayDimensions(shifted_slice);
+        var stack_indices: [2]boxes.NodeIndex = undefined;
+        for (shifted_slice, 0..) |shifted, index| stack_indices[index] = shifted.index;
+        const stack: BuiltNode = .{
+            .index = try engine.builder.addVerticalList(
+                stack_indices[0..shifted_count],
+                stack_dimensions,
+            ),
+            .dimensions = stack_dimensions,
+        };
+        const after = try engine.buildKern(
+            try engine.mathConstant(.space_after_script, style),
+        );
+        const children = [_]BuiltNode{ base, stack, after };
+        const dimensions = try horizontalDimensions(&children);
+        return .{
+            .index = try engine.builder.addHorizontalList(
+                &.{ base.index, stack.index, after.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = atom_class,
+        };
+    }
+
+    fn buildLimits(
+        engine: *Engine,
+        style: normalize.Style,
+        base: BuiltNode,
+        subscript: ?BuiltNode,
+        superscript: ?BuiltNode,
+        atom_class: atom_spacing.AtomClass,
+    ) InternalError!BuiltNode {
+        const italic_absolute = try absoluteUnit(base.italic_correction);
+        var advance = base.dimensions.advance;
+        if (subscript) |sub| advance = maxUnit(advance, sub.dimensions.advance);
+        if (superscript) |sup| advance = maxUnit(advance, sup.dimensions.advance);
+        advance = try advance.add(italic_absolute);
+        const italic_half = try base.italic_correction.scale(1, 2);
+
+        var shifted: [3]BuiltNode = undefined;
+        var shifted_count: usize = 0;
+        shifted[shifted_count] = try engine.buildShifted(
+            base,
+            try centerOffset(advance, base.dimensions.advance),
+            .zero,
+        );
+        shifted_count += 1;
+        if (subscript) |sub| {
+            var horizontal = try centerOffset(advance, sub.dimensions.advance);
+            horizontal = try horizontal.sub(italic_half);
+            var shift_down = try base.dimensions.depth.add(sub.dimensions.height);
+            shift_down = try shift_down.add(
+                try engine.mathConstant(.lower_limit_gap_min, style),
+            );
+            shift_down = maxUnit(
+                shift_down,
+                try engine.mathConstant(.lower_limit_baseline_drop_min, style),
+            );
+            shifted[shifted_count] = try engine.buildShifted(
+                sub,
+                horizontal,
+                try shift_down.negate(),
+            );
+            shifted_count += 1;
+        }
+        if (superscript) |sup| {
+            var horizontal = try centerOffset(advance, sup.dimensions.advance);
+            horizontal = try horizontal.add(italic_half);
+            var shift_up = try base.dimensions.height.add(sup.dimensions.depth);
+            shift_up = try shift_up.add(
+                try engine.mathConstant(.upper_limit_gap_min, style),
+            );
+            shift_up = maxUnit(
+                shift_up,
+                try engine.mathConstant(.upper_limit_baseline_rise_min, style),
+            );
+            shifted[shifted_count] = try engine.buildShifted(sup, horizontal, shift_up);
+            shifted_count += 1;
+        }
+
+        const shifted_slice = shifted[0..shifted_count];
+        var dimensions = overlayDimensions(shifted_slice);
+        dimensions.advance = advance;
+        var indices: [3]boxes.NodeIndex = undefined;
+        for (shifted_slice, 0..) |item, index| indices[index] = item.index;
+        return .{
+            .index = try engine.builder.addVerticalList(indices[0..shifted_count], dimensions),
+            .dimensions = dimensions,
+            .atom_class = atom_class,
+        };
+    }
+
+    fn buildShifted(
+        engine: *Engine,
+        body: BuiltNode,
+        horizontal: unit.MathUnit,
+        vertical: unit.MathUnit,
+    ) InternalError!BuiltNode {
+        const dimensions = try shiftedDimensions(body.dimensions, horizontal, vertical);
+        return .{
+            .index = try engine.builder.addShifted(
+                body.index,
+                horizontal,
+                vertical,
+                dimensions,
+            ),
+            .dimensions = dimensions,
+        };
+    }
+
+    fn mathConstant(
+        engine: *Engine,
+        name: metrics_module.Constant,
+        style: normalize.Style,
+    ) InternalError!unit.MathUnit {
+        return engine.scaleUnit(engine.constants.get(name), style);
     }
 
     fn buildSourceRun(
@@ -168,6 +407,17 @@ const Engine = struct {
         return built;
     }
 
+    fn buildUprightSourceAtom(
+        engine: *Engine,
+        node: *const normalize.Node,
+        span: diagnostic.Span,
+        atom_class: atom_spacing.AtomClass,
+    ) InternalError!BuiltNode {
+        var built = try engine.buildSourceAtom(node, span, atom_class);
+        built.italic_correction = .zero;
+        return built;
+    }
+
     fn buildClassifiedSourceAtom(
         engine: *Engine,
         node: *const normalize.Node,
@@ -176,7 +426,9 @@ const Engine = struct {
     ) InternalError!BuiltNode {
         const bytes = engine.sourceSlice(span) orelse
             return engine.fail(.invalid_source_span, node.span, null);
-        return engine.buildBytesAtom(node, bytes, span, classify(bytes));
+        var built = try engine.buildBytesAtom(node, bytes, span, classify(bytes));
+        built.italic_correction = .zero;
+        return built;
     }
 
     fn buildBytes(
@@ -192,6 +444,7 @@ const Engine = struct {
         var glyphs: ArrayList(boxes.Glyph) = .empty;
         defer glyphs.deinit(engine.builder.allocator);
         var dimensions: boxes.Dimensions = .zero;
+        var italic_correction: unit.MathUnit = .zero;
         var byte_offset: u32 = 0;
         var iterator = std.unicode.Utf8View.initUnchecked(bytes).iterator();
         while (iterator.nextCodepointSlice()) |codepoint| {
@@ -206,12 +459,14 @@ const Engine = struct {
             dimensions.advance = try dimensions.advance.add(scaled.advance);
             dimensions.height = unit.MathUnit.max(dimensions.height, scaled.height);
             dimensions.depth = unit.MathUnit.max(dimensions.depth, scaled.depth);
+            italic_correction = scaled.italic_correction;
             byte_offset = std.math.add(u32, byte_offset, @intCast(codepoint.len)) catch
                 return engine.fail(.invalid_source_span, source_span, null);
         }
         return .{
             .index = try engine.builder.addGlyphRun(glyphs.items, dimensions),
             .dimensions = dimensions,
+            .italic_correction = italic_correction,
         };
     }
 
@@ -224,6 +479,7 @@ const Engine = struct {
     ) InternalError!BuiltNode {
         var built = try engine.buildBytes(node, bytes, source_span);
         built.atom_class = atom_class;
+        built.italic_correction = .zero;
         return built;
     }
 
@@ -250,6 +506,7 @@ const Engine = struct {
                 .height = scaled.height,
                 .depth = scaled.depth,
             },
+            .italic_correction = scaled.italic_correction,
         };
     }
 
@@ -338,6 +595,55 @@ const Engine = struct {
         return error.LayoutFailure;
     }
 };
+
+fn maxUnit(left: unit.MathUnit, right: unit.MathUnit) unit.MathUnit {
+    return unit.MathUnit.max(left, right);
+}
+
+fn absoluteUnit(value: unit.MathUnit) unit.Error!unit.MathUnit {
+    return if (value.raw < 0) value.negate() else value;
+}
+
+fn centerOffset(
+    container_advance: unit.MathUnit,
+    body_advance: unit.MathUnit,
+) unit.Error!unit.MathUnit {
+    return (try container_advance.sub(body_advance)).scale(1, 2);
+}
+
+fn shiftedDimensions(
+    body: boxes.Dimensions,
+    horizontal: unit.MathUnit,
+    vertical: unit.MathUnit,
+) unit.Error!boxes.Dimensions {
+    const top = try body.height.add(vertical);
+    const bottom = try vertical.sub(body.depth);
+    return .{
+        .advance = try body.advance.add(maxUnit(horizontal, .zero)),
+        .height = maxUnit(top, .zero),
+        .depth = maxUnit(try bottom.negate(), .zero),
+    };
+}
+
+fn overlayDimensions(children: []const BuiltNode) boxes.Dimensions {
+    var dimensions: boxes.Dimensions = .zero;
+    for (children) |child| {
+        dimensions.advance = maxUnit(dimensions.advance, child.dimensions.advance);
+        dimensions.height = maxUnit(dimensions.height, child.dimensions.height);
+        dimensions.depth = maxUnit(dimensions.depth, child.dimensions.depth);
+    }
+    return dimensions;
+}
+
+fn horizontalDimensions(children: []const BuiltNode) unit.Error!boxes.Dimensions {
+    var dimensions: boxes.Dimensions = .zero;
+    for (children) |child| {
+        dimensions.advance = try dimensions.advance.add(child.dimensions.advance);
+        dimensions.height = maxUnit(dimensions.height, child.dimensions.height);
+        dimensions.depth = maxUnit(dimensions.depth, child.dimensions.depth);
+    }
+    return dimensions;
+}
 
 fn stylePercent(constants: metrics_module.MathConstants, style: normalize.Style) i32 {
     return switch (style) {

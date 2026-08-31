@@ -7,6 +7,9 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Metric-driven side-script and under/over operator-limit layout with style
+  scaling, italic correction, collision clearance, and deterministic vertical
+  positioning.
 - TeX-like visual atom classification, context-sensitive binary-operator
   demotion, and style-aware thin, medium, and thick inter-atom spacing.
 - Metric-backed visual layout for normalized leaf rows, including identifiers,

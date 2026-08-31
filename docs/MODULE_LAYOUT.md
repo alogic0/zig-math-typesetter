@@ -384,10 +384,13 @@ breaking atom adjacency.
 numbers, operators, punctuation, flat text, registered symbols, named
 operators, and explicit spacing into metric-backed runs and kerns. It classifies
 row atoms, normalizes unary uses of binary operators, inserts automatic spacing,
-scales metrics from normalized math style, aggregates checked row dimensions,
-and wraps the visual root in a source-spanned accessibility boundary. Missing
-glyphs and unsupported normalized structures are distinct typed failures;
-allocator, metric, arithmetic, and layout-limit failures remain Zig errors.
+and lays out side scripts and operator limits with the pinned OpenType MATH
+constants. Script placement applies normalized styles, italic correction,
+baseline-drop bounds, minimum vertical gaps, collision clearance, and fixed
+space after side scripts. The engine aggregates checked dimensions and wraps
+the visual root in a source-spanned accessibility boundary. Missing glyphs and
+unsupported normalized structures are distinct typed failures; allocator,
+metric, arithmetic, and layout-limit failures remain Zig errors.
 
 ## Output backends
 
