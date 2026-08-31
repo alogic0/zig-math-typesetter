@@ -18,7 +18,7 @@ metric-driven fractions and roots, deterministic box debugging, native tests,
 and a freestanding-Wasm compile probe.
 
 With the package's pinned Zig compiler, the reviewed `ReleaseSmall`
-freestanding layout and HTML probe is 167,430 bytes. The separately served
+freestanding layout and HTML probe is 168,521 bytes. The separately served
 WOFF2 asset is 539,912 bytes and is intentionally not embedded in Wasm. Both
 values have checked-in baselines or integrity tests.
 
@@ -235,7 +235,7 @@ Layout requires per-box numeric values. Inline style is therefore limited to a
 small parser-independent property set:
 
 ```text
-height margin-left margin-right top vertical-align width
+font-size height left margin-left margin-right top vertical-align width
 ```
 
 Values are serializer-generated canonical signed `em` dimensions, `0`, or
@@ -247,6 +247,9 @@ prefix or regular-expression fragment.
 The static stylesheet owns positioning modes, display roles, font-family
 selection, rule rendering, overflow behavior, and visually hidden accessible
 content. The renderer never embeds stylesheet text in each expression.
+Glyph font sizes and box positions are fixed-point output derived from the
+normalized style and recorded box baselines. They cannot contain source text
+or browser-measured values.
 
 ## Accessibility output
 

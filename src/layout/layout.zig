@@ -1149,7 +1149,10 @@ const Engine = struct {
             const copies = if (part.extender) repetitions else 1;
             for (0..copies) |_| {
                 const scaled = try engine.scaleGlyph(part.glyph, node.style);
-                try parts.append(engine.builder.allocator, try engine.buildGlyphMetrics(scaled));
+                try parts.append(
+                    engine.builder.allocator,
+                    try engine.buildGlyphMetrics(scaled, node.style),
+                );
             }
         }
         var dimensions: boxes.Dimensions = .zero;
@@ -1192,7 +1195,7 @@ const Engine = struct {
         assembled: bool,
     ) InternalError!BuiltNode {
         const scaled = try engine.scaleGlyph(glyph, node.style);
-        const part = try engine.buildGlyphMetrics(scaled);
+        const part = try engine.buildGlyphMetrics(scaled, node.style);
         return .{
             .index = try engine.builder.addDelimiter(
                 if (axis == .vertical) .vertical else .horizontal,
@@ -1208,6 +1211,7 @@ const Engine = struct {
     fn buildGlyphMetrics(
         engine: *Engine,
         glyph: metrics_module.GlyphMetrics,
+        style: normalize.Style,
     ) InternalError!BuiltNode {
         const dimensions: boxes.Dimensions = .{
             .advance = glyph.advance,
@@ -1216,7 +1220,7 @@ const Engine = struct {
         };
         return .{
             .index = try engine.builder.addGlyphRun(
-                &.{boxes.Glyph.fromMetrics(glyph)},
+                &.{try engine.boxGlyph(glyph, style)},
                 dimensions,
             ),
             .dimensions = dimensions,
@@ -1438,7 +1442,7 @@ const Engine = struct {
             const glyph_metrics = (try engine.metrics.glyph(scalar)) orelse
                 return engine.fail(.missing_glyph, scalar_span, scalar);
             const scaled = try engine.scaleGlyph(glyph_metrics, node.style);
-            try glyphs.append(engine.builder.allocator, boxes.Glyph.fromMetrics(scaled));
+            try glyphs.append(engine.builder.allocator, try engine.boxGlyph(scaled, node.style));
             dimensions.advance = try dimensions.advance.add(scaled.advance);
             dimensions.height = unit.MathUnit.max(dimensions.height, scaled.height);
             dimensions.depth = unit.MathUnit.max(dimensions.depth, scaled.depth);
@@ -1478,7 +1482,7 @@ const Engine = struct {
         const scaled = try engine.scaleGlyph(glyph_metrics, node.style);
         return .{
             .index = try engine.builder.addGlyphRun(
-                &.{boxes.Glyph.fromMetrics(scaled)},
+                &.{try engine.boxGlyph(scaled, node.style)},
                 .{
                     .advance = scaled.advance,
                     .height = scaled.height,
@@ -1538,6 +1542,16 @@ const Engine = struct {
             .italic_correction = try engine.scaleUnit(glyph.italic_correction, style),
             .skew = try engine.scaleUnit(glyph.skew, style),
         };
+    }
+
+    fn boxGlyph(
+        engine: *Engine,
+        glyph: metrics_module.GlyphMetrics,
+        style: normalize.Style,
+    ) InternalError!boxes.Glyph {
+        var result = boxes.Glyph.fromMetrics(glyph);
+        result.font_size = try engine.scaleUnit(.one_em, style);
+        return result;
     }
 
     fn scaleUnit(

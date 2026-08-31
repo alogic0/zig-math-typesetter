@@ -5,6 +5,12 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ## [Unreleased]
 
+### Fixed
+
+- The visual HTML backend now paints implicit script styles and explicit math
+  sizes at their metric scale and positions child boxes from recorded
+  baselines, preventing collapsed fractions, roots, limits, and table rows.
+
 ### Added
 
 - OpenType MATH-driven visual layout for ruled display and text fractions,

@@ -464,6 +464,11 @@ then pairs the visual subtree with the existing MathML output for
 accessibility. The versioned stylesheet and browser font remain separate host
 assets, so MathML-only consumers do not retain them.
 
+Glyph runs carry the fixed font scale used to compute their metrics. Horizontal
+and overlay containers serialize explicit position wrappers from each child's
+height and depth, preventing CSS flex/grid baseline synthesis from collapsing
+scripts, fractions, roots, limits, and table rows.
+
 Its implemented contract is
 [HTML/CSS Backend Design](HTML_CSS_BACKEND_DESIGN.md).
 

@@ -77,6 +77,7 @@ pub const Glyph = struct {
     advance: MathUnit,
     italic_correction: MathUnit,
     skew: MathUnit,
+    font_size: MathUnit = .one_em,
 
     pub fn fromMetrics(value: metrics.GlyphMetrics) Glyph {
         return .{

@@ -34,6 +34,7 @@ fi
 
 if [ -n "${chromium}" ]; then
     "${chromium}" --headless --disable-gpu --no-sandbox \
+        --virtual-time-budget=10000 --run-all-compositor-stages-before-draw \
         --window-size=1280,1800 --screenshot="${work_dir}/chromium.png" \
         "file://${work_dir}/fixture.html" >/dev/null 2>&1
     name=chromium

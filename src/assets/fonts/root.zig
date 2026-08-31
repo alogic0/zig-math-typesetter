@@ -2,7 +2,7 @@
 
 const std = @import("std");
 
-pub const asset_id = "stix-two-math-2.13-html-v1";
+pub const asset_id = "stix-two-math-2.13-html-v2";
 pub const source_sha256 = "2e0331951fd61efb60e4247db7e1b6b7f516f224987d6290c1d45437809a0977";
 pub const woff2_sha256 = "a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760";
 pub const woff2_size = 539_912;

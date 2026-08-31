@@ -19,6 +19,8 @@ The only inline style properties are:
 
 - `width`
 - `height`
+- `font-size`
+- `left`
 - `vertical-align`
 - `margin-left`
 - `top`
@@ -31,6 +33,10 @@ only through fixed class tokens and never through source-controlled styles.
 
 Visual glyph text consists only of Unicode Plane 15 private-use scalars. The
 scalar is derived from the validated font glyph ID, not from expression text.
+The generated `font-size` matches the fixed style and size scale already used
+for that glyph's layout metrics. Generated position wrappers place child boxes
+from their recorded height, depth, and fixed shifts rather than browser font
+baseline heuristics.
 The visual subtree is hidden from assistive technology; copying and speech use
 the adjacent MathML subtree.
 

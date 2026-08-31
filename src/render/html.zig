@@ -7,23 +7,24 @@ const boxes = @import("../layout/box.zig");
 const unit = @import("../layout/unit.zig");
 
 pub const visual_classes = [_][]const u8{
-    "zig-math-html",               "zig-math-inline",               "zig-math-display",
-    "zig-math-list",               "zig-math-hlist",                "zig-math-vlist",
-    "zig-math-glyph",              "zig-math-kern",                 "zig-math-rule",
-    "zig-math-overlap",            "zig-math-shift",                "zig-math-delimiter",
-    "zig-math-delimiter-vertical", "zig-math-delimiter-horizontal", "zig-math-assembled",
-    "zig-math-scope",              "zig-math-text",                 "zig-math-alpha-roman",
-    "zig-math-alpha-bold",         "zig-math-alpha-italic",         "zig-math-alpha-sans_serif",
-    "zig-math-alpha-monospace",    "zig-math-alpha-double_struck",  "zig-math-alpha-script",
-    "zig-math-alpha-fraktur",      "zig-math-style-display",        "zig-math-style-text",
-    "zig-math-style-script",       "zig-math-style-script_script",  "zig-math-size-tiny",
-    "zig-math-size-script",        "zig-math-size-footnote",        "zig-math-size-small",
-    "zig-math-size-normal",        "zig-math-size-large",           "zig-math-size-large_2",
-    "zig-math-size-large_3",       "zig-math-size-huge",            "zig-math-size-huge_2",
-    "zig-math-color-black",        "zig-math-color-white",          "zig-math-color-red",
-    "zig-math-color-green",        "zig-math-color-blue",           "zig-math-color-cyan",
-    "zig-math-color-magenta",      "zig-math-color-yellow",         "zig-math-color-gray",
-    "zig-math-color-orange",       "zig-math-color-purple",         "zig-math-color-brown",
+    "zig-math-html",             "zig-math-inline",             "zig-math-display",
+    "zig-math-list",             "zig-math-hlist",              "zig-math-vlist",
+    "zig-math-glyph",            "zig-math-kern",               "zig-math-rule",
+    "zig-math-overlap",          "zig-math-shift",              "zig-math-position",
+    "zig-math-delimiter",        "zig-math-delimiter-vertical", "zig-math-delimiter-horizontal",
+    "zig-math-assembled",        "zig-math-scope",              "zig-math-text",
+    "zig-math-alpha-roman",      "zig-math-alpha-bold",         "zig-math-alpha-italic",
+    "zig-math-alpha-sans_serif", "zig-math-alpha-monospace",    "zig-math-alpha-double_struck",
+    "zig-math-alpha-script",     "zig-math-alpha-fraktur",      "zig-math-style-display",
+    "zig-math-style-text",       "zig-math-style-script",       "zig-math-style-script_script",
+    "zig-math-size-tiny",        "zig-math-size-script",        "zig-math-size-footnote",
+    "zig-math-size-small",       "zig-math-size-normal",        "zig-math-size-large",
+    "zig-math-size-large_2",     "zig-math-size-large_3",       "zig-math-size-huge",
+    "zig-math-size-huge_2",      "zig-math-color-black",        "zig-math-color-white",
+    "zig-math-color-red",        "zig-math-color-green",        "zig-math-color-blue",
+    "zig-math-color-cyan",       "zig-math-color-magenta",      "zig-math-color-yellow",
+    "zig-math-color-gray",       "zig-math-color-orange",       "zig-math-color-purple",
+    "zig-math-color-brown",
 };
 
 pub const Error = Writer.Error || error{ InvalidTree, OutputLimitExceeded };
@@ -50,8 +51,23 @@ const Context = struct {
         const node = context.tree.node(index) orelse return error.InvalidTree;
         switch (node.data) {
             .glyph_run => |range| {
-                try context.openBox("zig-math-glyph", node.dimensions);
-                for (context.tree.glyphs(range) orelse return error.InvalidTree) |glyph| {
+                const glyphs = context.tree.glyphs(range) orelse return error.InvalidTree;
+                if (glyphs.len == 0) return error.InvalidTree;
+                const font_size = glyphs[0].font_size;
+                if (font_size.raw <= 0) return error.InvalidTree;
+                for (glyphs[1..]) |glyph| if (glyph.font_size.raw != font_size.raw)
+                    return error.InvalidTree;
+                try context.writeAll("<span class=\"zig-math-glyph\" style=\"font-size:");
+                try context.writeDimension(font_size);
+                try context.writeAll(";width:");
+                try context.writeDimension(node.dimensions.advance);
+                try context.writeAll(";height:");
+                try context.writeDimension(node.dimensions.height.add(node.dimensions.depth) catch
+                    return error.InvalidTree);
+                try context.writeAll(";vertical-align:");
+                try context.writeDimension(node.dimensions.depth.negate() catch return error.InvalidTree);
+                try context.writeAll("\">");
+                for (glyphs) |glyph| {
                     const private_scalar: u21 = 0xF0000 + @as(u21, glyph.glyph_id);
                     var encoded: [4]u8 = undefined;
                     const len = std.unicode.utf8Encode(private_scalar, &encoded) catch
@@ -60,20 +76,23 @@ const Context = struct {
                 }
                 try context.writeAll("</span>");
             },
-            .horizontal_list => |range| try context.renderList(
+            .horizontal_list => |range| try context.renderPositionedList(
                 range,
                 "zig-math-list zig-math-hlist",
                 node.dimensions,
+                false,
             ),
-            .vertical_list => |range| try context.renderList(
+            .vertical_list => |range| try context.renderPositionedList(
                 range,
                 "zig-math-list zig-math-vlist",
                 node.dimensions,
+                true,
             ),
-            .overlap => |range| try context.renderList(
+            .overlap => |range| try context.renderPositionedList(
                 range,
                 "zig-math-list zig-math-overlap",
                 node.dimensions,
+                true,
             ),
             .kern => |amount| {
                 try context.writeAll("<span class=\"zig-math-kern\" style=\"width:");
@@ -85,13 +104,14 @@ const Context = struct {
                 try context.writeAll("</span>");
             },
             .shifted => |shifted| {
-                try context.writeAll("<span class=\"zig-math-shift\" style=\"margin-left:");
-                try context.writeDimension(shifted.horizontal);
-                try context.writeAll(";top:");
-                try context.writeDimension(shifted.vertical.negate() catch return error.InvalidTree);
-                try context.writeAll("\">");
+                const body = context.tree.node(shifted.body) orelse return error.InvalidTree;
+                var top = node.dimensions.height.sub(shifted.vertical) catch
+                    return error.InvalidTree;
+                top = top.sub(body.dimensions.height) catch return error.InvalidTree;
+                try context.openBox("zig-math-shift", node.dimensions);
+                try context.openPosition(shifted.horizontal, top, true);
                 try context.renderNode(shifted.body);
-                try context.writeAll("</span>");
+                try context.writeAll("</span></span>");
             },
             .delimiter => |delimiter| {
                 try context.writeAll("<span class=\"zig-math-delimiter");
@@ -122,15 +142,40 @@ const Context = struct {
         }
     }
 
-    fn renderList(
+    fn renderPositionedList(
         context: *Context,
         range: boxes.ChildRange,
         class: []const u8,
         dimensions: boxes.Dimensions,
+        overlay: bool,
     ) Error!void {
         try context.openBox(class, dimensions);
-        try context.renderChildren(range);
+        for (context.tree.children(range) orelse return error.InvalidTree) |child| {
+            const child_node = context.tree.node(child) orelse return error.InvalidTree;
+            const top = dimensions.height.sub(child_node.dimensions.height) catch
+                return error.InvalidTree;
+            try context.openPosition(.zero, top, overlay);
+            try context.renderNode(child);
+            try context.writeAll("</span>");
+        }
         try context.writeAll("</span>");
+    }
+
+    fn openPosition(
+        context: *Context,
+        left: unit.MathUnit,
+        top: unit.MathUnit,
+        include_left: bool,
+    ) Error!void {
+        try context.writeAll("<span class=\"zig-math-position\" style=\"");
+        if (include_left) {
+            try context.writeAll("left:");
+            try context.writeDimension(left);
+            try context.writeByte(';');
+        }
+        try context.writeAll("top:");
+        try context.writeDimension(top);
+        try context.writeAll("\">");
     }
 
     fn renderChildren(context: *Context, range: boxes.ChildRange) Error!void {

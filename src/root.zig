@@ -335,10 +335,10 @@ pub const mathml = struct {
 
 pub const html = struct {
     pub const Error = html_renderer.Error;
-    pub const asset_id = "stix-two-math-2.13-html-v1";
+    pub const asset_id = "stix-two-math-2.13-html-v2";
     pub const font_asset_path = "fonts/ZigMathSTIX.woff2";
     pub const font_asset_sha256 = "a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760";
-    pub const stylesheet_sha256 = "544935a13086a04099dcb722414512922b4a5ba1121f9530cee2c195dc828485";
+    pub const stylesheet_sha256 = "268dfd03ae5645373b4c562ccd33f82ac9b696be6a44a97c3cd34bd4e081df78";
     pub const stylesheet = @embedFile("assets/math.css");
     pub const classes = &html_renderer.visual_classes;
 
@@ -704,14 +704,33 @@ test "accessible HTML rendering is exact safe and deterministic" {
         "<span class=\"zig-math-composite\">" ++
             "<span class=\"zig-math-html zig-math-inline\" aria-hidden=\"true\">" ++
             "<span class=\"zig-math-list zig-math-hlist\" style=\"width:0.478988em;height:0.472991em;vertical-align:0em\">" ++
-            "<span class=\"zig-math-glyph\" style=\"width:0.478988em;height:0.472991em;vertical-align:0em\">\u{F0117}</span>" ++
-            "</span></span><math class=\"zig-math\" display=\"inline\"><mrow><mi>x</mi></mrow></math></span>",
+            "<span class=\"zig-math-position\" style=\"top:0em\">" ++
+            "<span class=\"zig-math-glyph\" style=\"font-size:1em;width:0.478988em;height:0.472991em;vertical-align:0em\">\u{F0117}</span>" ++
+            "</span></span></span><math class=\"zig-math\" display=\"inline\"><mrow><mi>x</mi></mrow></math></span>",
         output,
     );
 
     var small_buffer: [20]u8 = undefined;
     var writer: Writer = .fixed(&small_buffer);
     try std.testing.expectError(error.WriteFailed, html.render(&document, tree, &writer));
+}
+
+test "HTML paints implicit scripts and explicit sizes at their layout scale" {
+    var result = try renderHtmlAlloc(
+        std.testing.allocator,
+        "x_2^3+\\Huge{Z}",
+        .{},
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit(std.testing.allocator);
+    const output = switch (result) {
+        .output => |value| value,
+        .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+    };
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "font-size:0.699996em"));
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, output, "font-size:2.48999em"));
+    try std.testing.expect(std.mem.indexOf(u8, output, "class=\"zig-math-position\"") != null);
 }
 
 test "one-shot HTML keeps hostile text out of visual markup" {
