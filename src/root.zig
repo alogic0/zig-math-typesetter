@@ -8,6 +8,7 @@ const internal_macro_declarations = @import("macro_declarations.zig");
 const internal_macros = @import("macro_expander.zig");
 const internal_normalize = @import("normalize.zig");
 const internal_parser = @import("parser.zig");
+const internal_layout = @import("layout/root.zig");
 const mathml_renderer = @import("render/mathml.zig");
 
 pub const version = "0.4.0";
@@ -15,7 +16,6 @@ pub const version = "0.4.0";
 pub const diagnostic = @import("diagnostic.zig");
 pub const limits = @import("limits.zig");
 pub const options = @import("options.zig");
-pub const layout = @import("layout/root.zig");
 
 pub const Span = diagnostic.Span;
 pub const DiagnosticCode = diagnostic.Code;
@@ -48,8 +48,10 @@ pub const Document = struct {
     render_options: Options,
     original_source: ?[]u8 = null,
     original_allocator: ?Allocator = null,
+    expanded_origins: ?[]Span = null,
 
     pub fn deinit(document: *Document) void {
+        if (document.expanded_origins) |origins| document.original_allocator.?.free(origins);
         if (document.original_source) |original| document.original_allocator.?.free(original);
         document.normalized.deinit();
         document.parsed.deinit();
@@ -62,6 +64,58 @@ pub const Document = struct {
 
     pub fn optionsValue(document: Document) Options {
         return document.render_options;
+    }
+
+    fn mapInternalSpan(document: Document, span: Span) Span {
+        const origins = document.expanded_origins orelse return span;
+        if (origins.len == 0 or span.start >= origins.len) {
+            return Span.point(@intCast(document.source().len));
+        }
+        const start: usize = @intCast(span.start);
+        if (span.isEmpty()) return origins[start];
+        const requested_end: usize = @intCast(span.end);
+        const end = @min(requested_end, origins.len);
+        var mapped = origins[start];
+        for (origins[start + 1 .. end]) |origin| {
+            mapped.start = @min(mapped.start, origin.start);
+            mapped.end = @max(mapped.end, origin.end);
+        }
+        return mapped;
+    }
+};
+
+/// Optional pre-1.0 fixed-point visual layout API. It currently accepts rows
+/// containing metric-backed leaves and explicit spacing; other normalized
+/// structures return a typed `unsupported_node` failure.
+pub const layout = struct {
+    pub const unit = internal_layout.unit;
+    pub const metrics = internal_layout.metrics;
+    pub const box = internal_layout.box;
+    pub const debug = internal_layout.debug;
+    pub const FailureCode = internal_layout.engine.FailureCode;
+    pub const Failure = internal_layout.engine.Failure;
+    pub const LayoutResult = internal_layout.engine.Result;
+    pub const LayoutError = internal_layout.engine.Error;
+
+    pub fn layoutAlloc(
+        allocator: Allocator,
+        document: *const Document,
+        metric_set: metrics.MetricSet,
+        layout_limits: box.Limits,
+    ) LayoutError!LayoutResult {
+        var result = try internal_layout.engine.layoutAlloc(
+            allocator,
+            document.parsed.source(),
+            &document.normalized,
+            metric_set,
+            layout_limits,
+            .{ .start = 0, .end = @intCast(document.source().len) },
+        );
+        switch (result) {
+            .failure => |*failure| failure.span = document.mapInternalSpan(failure.span),
+            .tree => {},
+        }
+        return result;
     }
 };
 
@@ -203,7 +257,7 @@ fn parseWithSession(
     defer expansion_result.deinit();
     return switch (expansion_result) {
         .diagnostic => |failure| .{ .diagnostic = failure },
-        .output => |expanded| parsed_result: {
+        .output => |*expanded| parsed_result: {
             var effective_options = parse_options;
             effective_options.macro_policy = .enabled;
             effective_options.limits.max_source_bytes = parse_options.limits.max_expanded_bytes;
@@ -214,8 +268,9 @@ fn parseWithSession(
                 .document => |document_value| {
                     var document = document_value;
                     errdefer document.deinit();
-                    document.original_source = try allocator.dupe(u8, source);
                     document.original_allocator = allocator;
+                    document.original_source = try allocator.dupe(u8, source);
+                    document.expanded_origins = expanded.takeOrigins();
                     document.render_options = parse_options;
                     document.render_options.macro_policy = .enabled;
                     break :parsed_result .{ .document = document };
@@ -469,6 +524,209 @@ test "public staged writer propagates failure" {
     var buffer: [12]u8 = undefined;
     var writer: Writer = .fixed(&buffer);
     try std.testing.expectError(error.WriteFailed, mathml.render(&document, &writer));
+}
+
+test "public leaf layout builds deterministic metric-backed rows" {
+    var parse_result = try parse(std.testing.allocator, "x+1\\,\\alpha", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expectEqualStrings(
+        "(accessibility-boundary index=6 advance=158703 height=41877 depth=2621 span=0..11\n" ++
+            "  (horizontal-list index=5 advance=158703 height=41877 depth=2621\n" ++
+            "    (glyph-run index=0 advance=31391 height=30998 depth=0\n" ++
+            "      (glyph scalar=U+0078 glyph-id=279 advance=31391 italic=0 skew=720)\n" ++
+            "    )\n" ++
+            "    (glyph-run index=1 advance=47185 height=36569 depth=2621\n" ++
+            "      (glyph scalar=U+002B glyph-id=1196 advance=47185 italic=0 skew=0)\n" ++
+            "    )\n" ++
+            "    (glyph-run index=2 advance=32440 height=41877 depth=0\n" ++
+            "      (glyph scalar=U+0031 glyph-id=1138 advance=32440 italic=0 skew=-458)\n" ++
+            "    )\n" ++
+            "    (kern index=3 advance=10922 height=0 depth=0 amount=10922)\n" ++
+            "    (glyph-run index=4 advance=36765 height=31326 depth=917\n" ++
+            "      (glyph scalar=U+03B1 glyph-id=885 advance=36765 italic=0 skew=983)\n" ++
+            "    )\n" ++
+            "  )\n" ++
+            ")",
+        output,
+    );
+}
+
+test "public leaf layout reports missing glyphs unsupported nodes and limits" {
+    var missing_parse = try parse(std.testing.allocator, "😀", .{});
+    defer missing_parse.deinit();
+    const missing_document = try expectDocument(missing_parse);
+    var missing_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &missing_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer missing_result.deinit();
+    const missing = switch (missing_result) {
+        .failure => |failure| failure,
+        .tree => return error.ExpectedLayoutFailure,
+    };
+    try std.testing.expectEqual(layout.FailureCode.missing_glyph, missing.code);
+    try std.testing.expectEqual(Span{ .start = 0, .end = 4 }, missing.span);
+    try std.testing.expectEqual(@as(?u21, 0x1f600), missing.scalar);
+
+    var unsupported_parse = try parse(std.testing.allocator, "\\frac{x}{2}", .{});
+    defer unsupported_parse.deinit();
+    const unsupported_document = try expectDocument(unsupported_parse);
+    var unsupported_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &unsupported_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer unsupported_result.deinit();
+    const unsupported = switch (unsupported_result) {
+        .failure => |failure| failure,
+        .tree => return error.ExpectedLayoutFailure,
+    };
+    try std.testing.expectEqual(layout.FailureCode.unsupported_node, unsupported.code);
+
+    var limited_parse = try parse(std.testing.allocator, "x+1", .{});
+    defer limited_parse.deinit();
+    const limited_document = try expectDocument(limited_parse);
+    try std.testing.expectError(error.BoxLimitExceeded, layout.layoutAlloc(
+        std.testing.allocator,
+        &limited_document,
+        layout.metrics.stix_two_math,
+        .{ .max_boxes = 1 },
+    ));
+}
+
+test "public leaf layout covers numbers flat text and named operators" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "12+\\text{hi there}+\\operatorname{rank}+\\sin",
+        .{},
+    );
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    try std.testing.expectEqual(@as(usize, 9), tree.nodeCount());
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(u8, output, "glyph scalar=U+0031") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "glyph scalar=U+0032") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "glyph scalar=U+0020") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "glyph scalar=U+006B") != null);
+}
+
+test "public leaf layout represents an empty row" {
+    var parse_result = try parse(std.testing.allocator, "", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var layout_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer layout_result.deinit();
+    const tree = switch (layout_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    try std.testing.expectEqual(@as(usize, 2), tree.nodeCount());
+    try std.testing.expectEqual(layout.box.Dimensions.zero, tree.node(tree.root()).?.dimensions);
+}
+
+test "macro leaf layout uses expanded text and original source spans" {
+    var success_parse = try parseWithMacros(std.testing.allocator, "\\expr", &.{.{
+        .name = "expr",
+        .replacement = "x+1",
+    }}, .{});
+    defer success_parse.deinit();
+    const success_document = try expectDocument(success_parse);
+    var success_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &success_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer success_result.deinit();
+    const tree = switch (success_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const boundary = switch (tree.node(tree.root()).?.data) {
+        .accessibility_boundary => |value| value,
+        else => return error.ExpectedAccessibilityBoundary,
+    };
+    try std.testing.expectEqual(Span{ .start = 0, .end = 5 }, boundary.span);
+
+    var missing_parse = try parseWithMacros(std.testing.allocator, "\\face", &.{.{
+        .name = "face",
+        .replacement = "😀",
+    }}, .{});
+    defer missing_parse.deinit();
+    const missing_document = try expectDocument(missing_parse);
+    var missing_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &missing_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer missing_result.deinit();
+    const failure = switch (missing_result) {
+        .failure => |value| value,
+        .tree => return error.ExpectedLayoutFailure,
+    };
+    try std.testing.expectEqual(layout.FailureCode.missing_glyph, failure.code);
+    try std.testing.expectEqual(Span{ .start = 0, .end = 5 }, failure.span);
+    try std.testing.expectEqual(@as(?u21, 0x1f600), failure.scalar);
+}
+
+fn exerciseLeafLayoutAllocationFailures(allocator: Allocator, document: *const Document) !void {
+    var result = try layout.layoutAlloc(
+        allocator,
+        document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit();
+    switch (result) {
+        .tree => {},
+        .failure => return error.UnexpectedLayoutFailure,
+    }
+}
+
+test "public leaf layout cleans up every allocation failure" {
+    var parse_result = try parse(std.testing.allocator, "x+1", .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseLeafLayoutAllocationFailures,
+        .{&document},
+    );
 }
 
 fn exercisePublicAllocationFailures(allocator: Allocator) !void {

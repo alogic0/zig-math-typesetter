@@ -35,9 +35,10 @@ Separate declaration buffers can be parsed through a restricted,
 allocator-owned `\newcommand` API without enabling definition commands inside
 expressions.
 The optional pre-1.0 `layout` namespace provides pinned STIX Two Math metrics,
-checked fixed-point units, and a bounded owned visual box tree. It is groundwork
-for the planned HTML/CSS backend and does not yet lay out normalized expressions
-or emit HTML.
+checked fixed-point units, and a bounded owned visual box tree. It lays out
+normalized rows containing identifiers, numbers, operators, punctuation,
+symbols, named operators, flat text, and explicit spacing. Structured formulas
+and HTML output remain future visual-backend slices.
 Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`,
 `\mathcal`, and `\mathfrak` alphabets render Latin letters and available digits
 through the MathML Core-compatible mathematical alphanumeric Unicode
@@ -96,6 +97,29 @@ Use `math.parse` followed by `math.mathml.render` or
 `math.mathml.renderAlloc` when one owned document must be rendered repeatedly.
 Successful documents and allocating output have explicit `deinit` ownership;
 source diagnostics remain distinct from allocator and writer errors.
+
+### Experimental visual layout
+
+```zig
+var parsed = try math.parse(allocator, "x+1\\,\\alpha", .{});
+defer parsed.deinit();
+const document = switch (parsed) {
+    .document => |*value| value,
+    .diagnostic => |failure| return report(failure),
+};
+
+var visual = try math.layout.layoutAlloc(
+    allocator,
+    document,
+    math.layout.metrics.stix_two_math,
+    .{},
+);
+defer visual.deinit();
+```
+
+The result contains either an owned layout tree or a source-spanned layout
+failure. Allocation, fixed-point, metric, and layout-limit errors remain Zig
+errors. The current visual subset is limited to normalized leaves and rows.
 
 ## Macros
 

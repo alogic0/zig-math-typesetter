@@ -7,6 +7,9 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Metric-backed visual layout for normalized leaf rows, including identifiers,
+  numbers, operators, punctuation, symbols, named operators, flat text, and
+  explicit spacing, with exact missing-glyph spans and deterministic box tests.
 - A checked fixed-point math unit, immutable STIX metric provider, bounded
   owned layout-box tree, deterministic layout debugger, and freestanding-Wasm
   compile probe for the optional visual backend.

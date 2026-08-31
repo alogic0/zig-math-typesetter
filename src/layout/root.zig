@@ -6,6 +6,7 @@ pub const unit = @import("unit.zig");
 pub const metrics = @import("metrics.zig");
 pub const box = @import("box.zig");
 pub const debug = @import("debug.zig");
+pub const engine = @import("layout.zig");
 
 fn buildRepresentativeTree(allocator: std.mem.Allocator) !box.Tree {
     const x_metrics = (try metrics.stix_two_math.glyph('x')).?;

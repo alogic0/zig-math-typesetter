@@ -115,6 +115,12 @@ pub const Expanded = struct {
         return expanded.source_bytes;
     }
 
+    pub fn takeOrigins(expanded: *Expanded) []Span {
+        const origins = expanded.origins;
+        expanded.origins = &.{};
+        return origins;
+    }
+
     pub fn mapDiagnostic(expanded: Expanded, failure: Diagnostic, original_len: usize) Diagnostic {
         if (expanded.origins.len == 0 or failure.span.start >= expanded.origins.len) {
             const point: u32 = @intCast(original_len);

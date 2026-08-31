@@ -3,20 +3,23 @@
 ## Status
 
 This document defines the contract for a staged KaTeX-style visual HTML/CSS
-backend. The metric bootstrap and layout foundation are implemented; semantic
-layout algorithms and HTML serialization remain future slices. This is not a
-compatibility claim or a commitment to reproduce KaTeX markup. The existing
+backend. The metric bootstrap, layout foundation, and normalized leaf/row
+layout are implemented; structural algorithms and HTML serialization remain
+future slices. This is not a compatibility claim or a commitment to reproduce
+KaTeX markup. The existing
 Presentation MathML backend remains the production default.
 
 Implemented groundwork includes the pinned STIX Two Math 2.13 generator and
 compiled metric set, checked fixed-point `MathUnit`, immutable metric lookup,
-bounded owned box trees, deterministic box debugging, native tests, and a
+bounded owned box trees, metric-backed leaf runs, explicit spacing and row
+aggregation, deterministic box debugging, native tests, and a
 freestanding-Wasm compile probe.
 
 With the package's pinned Zig compiler, the `ReleaseSmall` freestanding probe
-that retains metric lookup and box construction is 50,433 bytes. This is an
-early core measurement rather than the eventual full-backend size, but leaves
-substantial room under the 200 KiB pre-font target.
+was 50,433 bytes for metric lookup and box construction. The current probe,
+which also retains parsing, normalization, and leaf/row layout, is 97,636
+bytes. This remains an early measurement rather than the eventual full-backend
+size, but leaves room under the 200 KiB pre-font target.
 
 The backend must consume the existing normalized semantic tree. Parser and
 normalization nodes must not gain HTML tags, CSS classes, font names, or pixel
@@ -187,7 +190,7 @@ produce no partial HTML.
 Implementation proceeds from leaves to structures:
 
 1. Map semantic identifiers, numbers, operators, punctuation, text, and fixed
-   spacing to metric-backed glyph or kern boxes.
+   spacing to metric-backed glyph or kern boxes. **Implemented.**
 2. Classify adjacent atoms and insert compiled TeX-like inter-atom spacing.
 3. Lay out scripts and operator limits with metric constants, italic
    correction, and collision clearance.

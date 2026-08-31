@@ -4,7 +4,8 @@
 
 The current main branch builds on the published 0.4.0 package. Milestones 0
 through 8 are complete. Work on the optional visual backend has started with a
-pinned font-metric generator and fixed-point layout-box foundation. The library includes
+pinned font-metric generator, fixed-point layout-box foundation, and normalized
+leaf/row layout. The library includes
 bounded parsing, the documented 263-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
@@ -130,7 +131,8 @@ compatibility promises.
 
 `Document` owns a duplicate of the source plus all tree storage. Macro-expanded
 documents own both the caller's original source and the internal expanded
-source used by tree spans. `Document.source` always returns the original input.
+source used by tree spans, plus the expansion-origin map needed by later staged
+diagnostics. `Document.source` always returns the original input.
 `Document.deinit` releases all owned memory. The output variant returned by
 `renderMathMlAlloc` belongs to the caller and is released by
 `RenderResult.deinit` with the same allocator.

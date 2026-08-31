@@ -27,3 +27,23 @@ export fn mathLayoutBoxProbe() usize {
     defer tree.deinit();
     return tree.nodeCount();
 }
+
+export fn mathSemanticLayoutProbe() usize {
+    var parsed = math.parse(std.heap.wasm_allocator, "x+1\\,\\alpha", .{}) catch return 0;
+    defer parsed.deinit();
+    const document = switch (parsed) {
+        .document => |*value| value,
+        .diagnostic => return 0,
+    };
+    var result = math.layout.layoutAlloc(
+        std.heap.wasm_allocator,
+        document,
+        math.layout.metrics.stix_two_math,
+        .{},
+    ) catch return 0;
+    defer result.deinit();
+    return switch (result) {
+        .tree => |tree| tree.nodeCount(),
+        .failure => 0,
+    };
+}

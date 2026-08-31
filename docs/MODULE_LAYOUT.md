@@ -56,7 +56,8 @@ Implemented public operations:
 - parse an owned document;
 - parse an owned restricted macro declaration buffer;
 - render a parsed document to a writer;
-- render MathML into an owned slice; and
+- render MathML into an owned slice;
+- lay out the supported normalized visual subset into an owned box tree; and
 - format stable diagnostics.
 
 `Document` owns the parsed and normalized trees plus the copied source. `parse`
@@ -65,11 +66,16 @@ returns either that document or a source diagnostic. `mathml.render` and
 `renderMathMlAlloc` is the one-shot convenience operation and returns either
 owned output or a diagnostic. Allocator and writer failures remain Zig errors.
 
+Macro-expanded documents also retain a byte-origin table. Visual-layout
+failures are mapped back to the caller's original macro invocation, while
+glyph lookup reads the internal expanded source used by normalized spans.
+
 The package root remains orchestration only; parsing, normalization, and output
 behavior stay in their internal modules.
 
 The optional `layout` namespace exposes the pre-1.0 fixed-point metric and box
-foundation. It does not yet expose normalized-tree layout or HTML rendering.
+foundation plus normalized leaf/row layout. It does not yet expose structural
+formula layout or HTML rendering.
 
 ### `src/internal.zig`
 
@@ -368,6 +374,14 @@ allocation and limit failures clean up transactional appends.
 `debug.zig` emits a deterministic integer-unit tree for layout tests. Font
 parsing remains in `tools/`; runtime modules import only the reviewed generated
 data under `src/assets/metrics/`. See [Font Metric Assets](FONT_METRICS.md).
+
+`layout.zig` traverses normalized rows and maps source-backed identifiers,
+numbers, operators, punctuation, flat text, registered symbols, named
+operators, and explicit spacing into metric-backed runs and kerns. It scales
+metrics from normalized math style, aggregates checked row dimensions, and
+wraps the visual root in a source-spanned accessibility boundary. Missing
+glyphs and unsupported normalized structures are distinct typed failures;
+allocator, metric, arithmetic, and layout-limit failures remain Zig errors.
 
 ## Output backends
 

@@ -305,7 +305,6 @@ pub const Builder = struct {
         children: []const NodeIndex,
         dimensions: Dimensions,
     ) BuildError!NodeIndex {
-        if (children.len == 0) return error.EmptyPrimitive;
         try dimensions.validate();
         const depth = try builder.parentDepth(children);
         const range = try builder.appendChildren(children);
