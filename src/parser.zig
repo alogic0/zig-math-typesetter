@@ -289,7 +289,7 @@ const Parser = struct {
 
                 const delimiter = parser.current();
                 if (delimiter.kind == .alignment) {
-                    if (table_kind == .gathered) {
+                    if (table_kind == .gathered or table_kind == .multline) {
                         return parser.fail(.unexpected_token, delimiter.span);
                     }
                     parser.cursor += 1;
@@ -1164,6 +1164,7 @@ fn tableKindForEnvironment(name: []const u8) ?ast.TableKind {
     if (std.mem.eql(u8, name, "aligned")) return .aligned;
     if (std.mem.eql(u8, name, "alignedat")) return .aligned_at;
     if (std.mem.eql(u8, name, "gathered")) return .gathered;
+    if (std.mem.eql(u8, name, "multline")) return .multline;
     if (std.mem.eql(u8, name, "smallmatrix")) return .small_matrix;
     return null;
 }
@@ -2595,6 +2596,36 @@ test "AMS profile parses gathered as bounded one-column rows" {
     var aligned_cell = try parseAllocWithProfile(
         std.testing.allocator,
         "\\begin{gathered}x&=1\\end{gathered}",
+        .{},
+        .ams,
+    );
+    defer aligned_cell.deinit();
+    try expectDiagnostic(aligned_cell, .unexpected_token, .{ .start = 17, .end = 18 });
+}
+
+test "AMS profile parses multline as bounded one-column rows" {
+    var result = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{multline}a+b\\\\c+d\\\\e+f\\end{multline}",
+        .{},
+        .ams,
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const table = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .table => |value| value,
+        else => return error.ExpectedTable,
+    };
+    try std.testing.expectEqual(ast.TableKind.multline, table.kind);
+    try std.testing.expectEqual(@as(usize, 3), tree.children(table.rows).?.len);
+    for (tree.children(table.rows).?) |row| {
+        try std.testing.expectEqual(@as(usize, 1), tree.tableCells(row).?.len);
+    }
+
+    var aligned_cell = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{multline}a&b\\end{multline}",
         .{},
         .ams,
     );

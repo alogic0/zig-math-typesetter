@@ -7,6 +7,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- A bounded one-column `multline` environment with fixed first-, middle-, and
+  last-row alignment.
 - Scoped `\textcolor` and `\color` with twelve compiled named colors.
 - Ten scoped size switches from `\tiny` through `\Huge` with fixed compiled
   MathML values.

@@ -237,7 +237,7 @@ dedicated increment lands.
 
 With the `ams` profile, `\begin` and `\end` delimit bounded table environments.
 The parser recognizes validated `array` column specifications, the documented
-matrix variants, cases, aligned, aligned-at, and gathered forms; constructs
+matrix variants, cases, aligned, aligned-at, gathered, and multline forms; constructs
 semantic row and cell ranges; enforces independent matrix row and column
 limits; and reports stable unknown, unclosed, and mismatched environment
 diagnostics. The default core profile reports the environment commands as

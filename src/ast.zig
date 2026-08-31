@@ -126,6 +126,7 @@ pub const TableKind = enum {
     aligned,
     aligned_at,
     gathered,
+    multline,
     substack,
     small_matrix,
 };

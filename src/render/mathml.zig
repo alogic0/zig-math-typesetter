@@ -156,7 +156,7 @@ const Context = struct {
                 };
                 try context.renderTable(table, array.columns);
             },
-            .table_row => |row| try context.renderTableRow(row, null, null),
+            .table_row => |row| try context.renderTableRow(row, null, null, 0, 1),
             .column_alignment => unreachable,
             .spacing => |spacing| try context.writer.print(
                 "<mspace width=\"{s}\"/>",
@@ -226,6 +226,7 @@ const Context = struct {
             .aligned => .{ .left = null, .right = null },
             .aligned_at => .{ .left = null, .right = null },
             .gathered => .{ .left = null, .right = null },
+            .multline => .{ .left = null, .right = null },
             .substack => .{ .left = null, .right = null },
             .small_matrix => .{ .left = null, .right = null },
         };
@@ -237,7 +238,8 @@ const Context = struct {
             try context.writer.writeAll("</mo>");
         }
         try context.writer.writeAll("<mtable>");
-        for (context.document.children(table.rows) orelse unreachable) |row| {
+        const rows = context.document.children(table.rows) orelse unreachable;
+        for (rows, 0..) |row, row_index| {
             const row_node = context.document.node(row) orelse unreachable;
             try context.renderTableRow(
                 switch (row_node.data) {
@@ -246,6 +248,8 @@ const Context = struct {
                 },
                 table,
                 array_columns,
+                row_index,
+                rows.len,
             );
         }
         try context.writer.writeAll("</mtable>");
@@ -262,11 +266,21 @@ const Context = struct {
         row: normalize.TableRow,
         table: ?normalize.Table,
         array_columns: ?normalize.ChildRange,
+        row_index: usize,
+        row_count: usize,
     ) Writer.Error!void {
         try context.writer.writeAll("<mtr>");
         for (context.document.children(row.cells) orelse unreachable, 0..) |cell, column| {
             const alignment: ?ast.ColumnAlignment = if (table) |value| switch (value.kind) {
                 .aligned, .aligned_at => if (column % 2 == 0) .right else .left,
+                .multline => if (row_count == 1)
+                    .center
+                else if (row_index == 0)
+                    .left
+                else if (row_index + 1 == row_count)
+                    .right
+                else
+                    .center,
                 .array => array_alignment: {
                     const columns = context.document.children(array_columns.?) orelse unreachable;
                     break :array_alignment switch (context.document.node(columns[column]).?.data) {
@@ -1201,6 +1215,32 @@ test "renders gathered rows as centered table cells" {
         "<math class=\"zig-math\" display=\"inline\"><mrow><mtable>" ++
             "<mtr><mtd><mrow><mi>x</mi><mo>=</mo><mn>1</mn></mrow></mtd></mtr>" ++
             "<mtr><mtd><mrow><mi>y</mi><mo>=</mo><mn>2</mn></mrow></mtd></mtr>" ++
+            "</mtable></mrow></math>",
+        output,
+    );
+}
+
+test "renders multline with fixed first middle and last row alignment" {
+    const source = "\\begin{multline}a+b\\\\c+d\\\\e+f\\end{multline}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow><mtable>" ++
+            "<mtr><mtd columnalign=\"left\"><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow></mtd></mtr>" ++
+            "<mtr><mtd><mrow><mi>c</mi><mo>+</mo><mi>d</mi></mrow></mtd></mtr>" ++
+            "<mtr><mtd columnalign=\"right\"><mrow><mi>e</mi><mo>+</mo><mi>f</mi></mrow></mtd></mtr>" ++
             "</mtable></mrow></math>",
         output,
     );

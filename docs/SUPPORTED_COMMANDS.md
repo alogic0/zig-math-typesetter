@@ -515,6 +515,11 @@ normalizes every cell in script style. Delimiters can be added explicitly with
 undelimited table. Rows are separated by `\\`; alignment markers are rejected
 because the environment has exactly one column.
 
+`multline` also accepts exactly one expression per row and rejects alignment
+markers. For two or more rows, it applies fixed left alignment to the first
+row, fixed right alignment to the last row, and MathML's centered default to
+intermediate rows. A single row remains centered.
+
 ## Deferred commands
 
 Unlisted accents, definition commands such as `\def` and
