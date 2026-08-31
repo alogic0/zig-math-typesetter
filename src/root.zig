@@ -937,7 +937,7 @@ test "public layout accepts empty fraction and root bodies" {
     }
 }
 
-test "public layout reports missing glyphs unsupported nodes and limits" {
+test "public layout reports missing glyphs and limits" {
     var missing_parse = try parse(std.testing.allocator, "😀", .{});
     defer missing_parse.deinit();
     const missing_document = try expectDocument(missing_parse);
@@ -955,22 +955,6 @@ test "public layout reports missing glyphs unsupported nodes and limits" {
     try std.testing.expectEqual(layout.FailureCode.missing_glyph, missing.code);
     try std.testing.expectEqual(Span{ .start = 0, .end = 4 }, missing.span);
     try std.testing.expectEqual(@as(?u21, 0x1f600), missing.scalar);
-
-    var unsupported_parse = try parse(std.testing.allocator, "\\mathrm{x}", .{});
-    defer unsupported_parse.deinit();
-    const unsupported_document = try expectDocument(unsupported_parse);
-    var unsupported_result = try layout.layoutAlloc(
-        std.testing.allocator,
-        &unsupported_document,
-        layout.metrics.stix_two_math,
-        .{},
-    );
-    defer unsupported_result.deinit();
-    const unsupported = switch (unsupported_result) {
-        .failure => |failure| failure,
-        .tree => return error.ExpectedLayoutFailure,
-    };
-    try std.testing.expectEqual(layout.FailureCode.unsupported_node, unsupported.code);
 
     var limited_parse = try parse(std.testing.allocator, "x+1", .{});
     defer limited_parse.deinit();
@@ -1069,7 +1053,7 @@ test "public leaf layout covers numbers flat text and named operators" {
         .tree => |*value| value,
         .failure => return error.UnexpectedLayoutFailure,
     };
-    try std.testing.expectEqual(@as(usize, 15), tree.nodeCount());
+    try std.testing.expectEqual(@as(usize, 16), tree.nodeCount());
     const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
     defer std.testing.allocator.free(output);
     try std.testing.expect(std.mem.indexOf(u8, output, "glyph scalar=U+0031") != null);
@@ -1157,6 +1141,72 @@ fn exerciseLayoutAllocationFailures(allocator: Allocator, document: *const Docum
     }
 }
 
+test "public layout covers scoped alphabets styles sizes colors text and modulo" {
+    const source =
+        "\\mathrm{x}+\\mathbf{xA1}+\\mathbb{R}+\\mathfrak{g}+" ++
+        "\\displaystyle{x}+\\scriptstyle{x}+\\tiny{x}+\\Huge{x}+" ++
+        "\\color{red}{x}+\\text{plain text}+\\pmod{n}";
+    var parse_result = try parse(std.testing.allocator, source, .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit();
+    const tree = switch (result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(u8, output, "alphabet=bold") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "glyph scalar=U+1D431") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "math-style=script") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "math-size=tiny") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "math-size=huge_2") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "color=red") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "text=true") != null);
+}
+
+test "explicit layout sizes scale geometry" {
+    var tiny_parse = try parse(std.testing.allocator, "\\tiny{x}", .{});
+    defer tiny_parse.deinit();
+    const tiny_document = try expectDocument(tiny_parse);
+    var tiny_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &tiny_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer tiny_result.deinit();
+    const tiny_tree = switch (tiny_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+
+    var huge_parse = try parse(std.testing.allocator, "\\Huge{x}", .{});
+    defer huge_parse.deinit();
+    const huge_document = try expectDocument(huge_parse);
+    var huge_result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &huge_document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer huge_result.deinit();
+    const huge_tree = switch (huge_result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    try std.testing.expect(
+        huge_tree.node(huge_tree.root()).?.dimensions.advance.raw >
+            tiny_tree.node(tiny_tree.root()).?.dimensions.advance.raw,
+    );
+}
+
 test "public row layout cleans up every allocation failure" {
     var parse_result = try parse(std.testing.allocator, "x+1", .{});
     defer parse_result.deinit();
@@ -1220,6 +1270,21 @@ test "public table layout cleans up every allocation failure" {
         "\\begin{array}{l|cr}a&b&c\\\\xx&y&z\\end{array}+" ++
             "\\begin{multline}a+b\\\\c+d\\\\e+f\\end{multline}",
         .{ .profile = .ams },
+    );
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseLayoutAllocationFailures,
+        .{&document},
+    );
+}
+
+test "public scoped presentation layout cleans up every allocation failure" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "\\mathbf{xA1}",
+        .{},
     );
     defer parse_result.deinit();
     const document = try expectDocument(parse_result);

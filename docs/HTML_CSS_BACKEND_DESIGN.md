@@ -199,12 +199,13 @@ Implementation proceeds from leaves to structures:
 3. Lay out scripts and operator limits with metric constants, italic
    correction, and collision clearance. **Implemented.**
 4. Lay out fractions, binomials, roots, over/under annotations, and rules.
-   Fractions, binomials, roots, and their rules are implemented; annotations
-   remain.
+   **Implemented.**
 5. Select fixed or assembled delimiters and stretchable accents.
+   **Implemented.**
 6. Lay out matrices, arrays, cases, aligned and split forms, gathered rows,
-   multline rows, and column separators.
+   multline rows, and column separators. **Implemented.**
 7. Apply scoped style, size, alphabet, and named-color semantics.
+   **Implemented.**
 
 Each algorithm receives normalized semantics plus immutable metrics and returns
 boxes. It does not emit HTML and cannot query browser measurements.
@@ -385,7 +386,7 @@ Each slice is committed independently and leaves all earlier gates passing:
 4. Add accents, annotations, fences, and delimiter assembly. **Implemented.**
 5. Add tables, arrays, alignment and split forms, multline, and column
    separators. **Implemented.**
-6. Add scoped alphabets, styles, sizes, colors, and flat text.
+6. Add scoped alphabets, styles, sizes, colors, and flat text. **Implemented.**
 7. Add the fixed HTML serializer, static CSS, composite MathML accessibility,
    sanitizer guidance, and native/Wasm conformance.
 8. Add packaged WOFF2 assets, browser visual regression, size baselines, and

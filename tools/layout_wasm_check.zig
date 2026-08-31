@@ -78,3 +78,28 @@ export fn mathTableLayoutProbe() usize {
         .failure => 0,
     };
 }
+
+export fn mathScopedLayoutProbe() usize {
+    var parsed = math.parse(
+        std.heap.wasm_allocator,
+        "\\mathbf{xA1}+\\scriptstyle{y_2}+\\Huge{z}+" ++
+            "\\color{purple}{q}+\\text{plain text}+\\pmod{n}",
+        .{},
+    ) catch return 0;
+    defer parsed.deinit();
+    const document = switch (parsed) {
+        .document => |*value| value,
+        .diagnostic => return 0,
+    };
+    var result = math.layout.layoutAlloc(
+        std.heap.wasm_allocator,
+        document,
+        math.layout.metrics.stix_two_math,
+        .{},
+    ) catch return 0;
+    defer result.deinit();
+    return switch (result) {
+        .tree => |tree| tree.nodeCount(),
+        .failure => 0,
+    };
+}

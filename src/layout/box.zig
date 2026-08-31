@@ -4,6 +4,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const ArrayList = std.ArrayList;
 const Span = @import("../diagnostic.zig").Span;
+const command_registry = @import("../command_registry.zig");
 const metrics = @import("metrics.zig");
 const MathUnit = @import("unit.zig").MathUnit;
 
@@ -105,6 +106,19 @@ pub const AccessibilityBoundary = struct {
     span: Span,
 };
 
+pub const StyleScope = struct {
+    body: NodeIndex,
+    kind: Kind,
+
+    pub const Kind = union(enum) {
+        alphabet: command_registry.MathAlphabet,
+        math_style: command_registry.MathStyle,
+        math_size: command_registry.MathSize,
+        color: command_registry.MathColor,
+        text,
+    };
+};
+
 pub const Data = union(enum) {
     glyph_run: GlyphRange,
     horizontal_list: ChildRange,
@@ -114,6 +128,7 @@ pub const Data = union(enum) {
     overlap: ChildRange,
     shifted: Shifted,
     delimiter: Delimiter,
+    style_scope: StyleScope,
     accessibility_boundary: AccessibilityBoundary,
 };
 
@@ -279,6 +294,19 @@ pub const Builder = struct {
             .body = body,
             .span = span,
         } }, dimensions, depth);
+    }
+
+    pub fn addStyleScope(
+        builder: *Builder,
+        body: NodeIndex,
+        kind: StyleScope.Kind,
+    ) BuildError!NodeIndex {
+        const body_node = try builder.existingNode(body);
+        const depth = try builder.parentDepth(&.{body});
+        return builder.addNode(.{ .style_scope = .{
+            .body = body,
+            .kind = kind,
+        } }, body_node.dimensions, depth);
     }
 
     pub fn finish(builder: *Builder, root_index: NodeIndex) BuildError!Tree {

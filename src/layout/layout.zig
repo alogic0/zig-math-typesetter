@@ -6,6 +6,7 @@ const ArrayList = std.ArrayList;
 const command_registry = @import("../command_registry.zig");
 const ast = @import("../ast.zig");
 const diagnostic = @import("../diagnostic.zig");
+const math_alphabet = @import("../math_alphabet.zig");
 const normalize = @import("../normalize.zig");
 const boxes = @import("box.zig");
 const metrics_module = @import("metrics.zig");
@@ -56,6 +57,8 @@ const Engine = struct {
     metrics: metrics_module.MetricSet,
     constants: metrics_module.MathConstants,
     builder: *boxes.Builder,
+    alphabet: ?command_registry.MathAlphabet = null,
+    size_percent: i32 = 100,
     failure: ?Failure = null,
 
     fn buildNode(engine: *Engine, normalized_index: normalize.NodeIndex) InternalError!BuiltNode {
@@ -63,12 +66,16 @@ const Engine = struct {
             return engine.fail(.invalid_document, .point(0), null);
         return switch (node.data) {
             .row => |range| engine.buildRow(node, range),
-            .text => |span| engine.buildUprightSourceAtom(node, span, .ordinary),
-            .operator_name => |span| engine.buildUprightSourceAtom(node, span, .operator),
+            .text => |span| engine.buildText(node, span),
+            .operator_name => |span| engine.buildUprightSourceAtom(node, span, .operator, false),
             .spacing => |spacing| engine.buildSpacing(node, spacing),
             .symbol => |symbol| symbol: {
                 const info = command_registry.lookupSymbol(symbol);
-                var built = try engine.buildScalar(node, info.scalar, node.span);
+                const scalar = if (info.role == .identifier)
+                    engine.mapAlphabetScalar(info.scalar)
+                else
+                    info.scalar;
+                var built = try engine.buildScalar(node, scalar, node.span);
                 built.atom_class = symbolAtomClass(info.atom_class);
                 break :symbol built;
             },
@@ -77,16 +84,21 @@ const Engine = struct {
                 command_registry.lookupNamedOperator(operator).text,
                 node.span,
                 .operator,
+                false,
             ),
             .relax => engine.buildKern(.zero),
-            .identifier => engine.buildSourceAtom(node, node.span, .ordinary),
-            .number => engine.buildUprightSourceAtom(node, node.span, .ordinary),
+            .identifier => engine.buildSourceAtom(node, node.span, .ordinary, true),
+            .number => engine.buildUprightSourceAtom(node, node.span, .ordinary, true),
             .operator => engine.buildClassifiedSourceAtom(node, node.span, classifyOperator),
             .punctuation => engine.buildClassifiedSourceAtom(node, node.span, classifyPunctuation),
             .scripts => |scripts| engine.buildScripts(node, scripts),
             .fraction => |fraction| engine.buildFraction(node, fraction),
             .root => |root| engine.buildRoot(node, root),
             .accent => |accent| engine.buildAccent(node, accent),
+            .math_alphabet => |alphabet| engine.buildAlphabet(node, alphabet),
+            .math_style => |styled| engine.buildMathStyle(node, styled),
+            .math_size => |sized| engine.buildMathSize(node, sized),
+            .math_color => |colored| engine.buildMathColor(node, colored),
             .overline => |body| engine.buildBar(node, body, .over),
             .underline => |body| engine.buildBar(node, body, .under),
             .overbrace => |body| engine.buildBrace(node, body, .over),
@@ -96,11 +108,7 @@ const Engine = struct {
             .fence => |fence| engine.buildFence(node, fence),
             .table => |table| engine.buildTable(node, table, null),
             .array => |array| engine.buildArray(node, array),
-            .parenthesized_modulo,
-            .math_alphabet,
-            .math_style,
-            .math_size,
-            .math_color,
+            .parenthesized_modulo => |body| engine.buildParenthesizedModulo(node, body),
             .table_row,
             .column_alignment,
             => engine.fail(.unsupported_node, node.span, null),
@@ -1255,14 +1263,108 @@ const Engine = struct {
         return engine.scaleUnit(engine.constants.get(name), style);
     }
 
-    fn buildSourceRun(
+    fn buildText(
         engine: *Engine,
         node: *const normalize.Node,
         span: diagnostic.Span,
     ) InternalError!BuiltNode {
+        const body = try engine.buildUprightSourceAtom(node, span, .ordinary, false);
+        return engine.wrapStyleScope(body, .text);
+    }
+
+    fn buildAlphabet(
+        engine: *Engine,
+        node: *const normalize.Node,
+        alphabet: normalize.Alphabet,
+    ) InternalError!BuiltNode {
+        const previous = engine.alphabet;
+        engine.alphabet = alphabet.kind;
+        defer engine.alphabet = previous;
+        const body = try engine.buildNode(alphabet.body);
+        _ = node;
+        return engine.wrapStyleScope(body, .{ .alphabet = alphabet.kind });
+    }
+
+    fn buildMathStyle(
+        engine: *Engine,
+        node: *const normalize.Node,
+        styled: normalize.Styled,
+    ) InternalError!BuiltNode {
+        const body = try engine.buildNode(styled.body);
+        _ = node;
+        return engine.wrapStyleScope(body, .{ .math_style = styled.kind });
+    }
+
+    fn buildMathSize(
+        engine: *Engine,
+        node: *const normalize.Node,
+        sized: normalize.Sized,
+    ) InternalError!BuiltNode {
+        const previous = engine.size_percent;
+        engine.size_percent = sizePercent(sized.kind);
+        defer engine.size_percent = previous;
+        const body = try engine.buildNode(sized.body);
+        _ = node;
+        return engine.wrapStyleScope(body, .{ .math_size = sized.kind });
+    }
+
+    fn buildMathColor(
+        engine: *Engine,
+        node: *const normalize.Node,
+        colored: normalize.Colored,
+    ) InternalError!BuiltNode {
+        const body = try engine.buildNode(colored.body);
+        _ = node;
+        return engine.wrapStyleScope(body, .{ .color = colored.kind });
+    }
+
+    fn wrapStyleScope(
+        engine: *Engine,
+        body: BuiltNode,
+        kind: boxes.StyleScope.Kind,
+    ) InternalError!BuiltNode {
+        return .{
+            .index = try engine.builder.addStyleScope(body.index, kind),
+            .dimensions = body.dimensions,
+            .atom_class = body.atom_class,
+            .italic_correction = body.italic_correction,
+        };
+    }
+
+    fn buildParenthesizedModulo(
+        engine: *Engine,
+        node: *const normalize.Node,
+        body_index: normalize.NodeIndex,
+    ) InternalError!BuiltNode {
+        const left = try engine.buildFixedDelimiter(node, '(');
+        const name = try engine.buildBytesAtom(node, "mod", node.span, .operator, false);
+        const gap = try engine.buildKern(try engine.scaleUnit(
+            try unit.MathUnit.fromRatio(1, unit.MathUnit.per_em, 3),
+            node.style,
+        ));
+        const body = try engine.buildNode(body_index);
+        const right = try engine.buildFixedDelimiter(node, ')');
+        const children = [_]BuiltNode{ left, name, gap, body, right };
+        const dimensions = try horizontalDimensions(&children);
+        return .{
+            .index = try engine.builder.addHorizontalList(
+                &.{ left.index, name.index, gap.index, body.index, right.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .inner,
+        };
+    }
+
+    fn buildSourceRun(
+        engine: *Engine,
+        node: *const normalize.Node,
+        span: diagnostic.Span,
+        apply_alphabet: bool,
+    ) InternalError!BuiltNode {
         const bytes = engine.sourceSlice(span) orelse
             return engine.fail(.invalid_source_span, node.span, null);
-        return engine.buildBytes(node, bytes, span);
+        return engine.buildBytes(node, bytes, span, apply_alphabet);
     }
 
     fn buildSourceAtom(
@@ -1270,8 +1372,9 @@ const Engine = struct {
         node: *const normalize.Node,
         span: diagnostic.Span,
         atom_class: atom_spacing.AtomClass,
+        apply_alphabet: bool,
     ) InternalError!BuiltNode {
-        var built = try engine.buildSourceRun(node, span);
+        var built = try engine.buildSourceRun(node, span, apply_alphabet);
         built.atom_class = atom_class;
         return built;
     }
@@ -1281,8 +1384,9 @@ const Engine = struct {
         node: *const normalize.Node,
         span: diagnostic.Span,
         atom_class: atom_spacing.AtomClass,
+        apply_alphabet: bool,
     ) InternalError!BuiltNode {
-        var built = try engine.buildSourceAtom(node, span, atom_class);
+        var built = try engine.buildSourceAtom(node, span, atom_class, apply_alphabet);
         built.italic_correction = .zero;
         return built;
     }
@@ -1295,7 +1399,7 @@ const Engine = struct {
     ) InternalError!BuiltNode {
         const bytes = engine.sourceSlice(span) orelse
             return engine.fail(.invalid_source_span, node.span, null);
-        var built = try engine.buildBytesAtom(node, bytes, span, classify(bytes));
+        var built = try engine.buildBytesAtom(node, bytes, span, classify(bytes), false);
         built.italic_correction = .zero;
         return built;
     }
@@ -1305,6 +1409,7 @@ const Engine = struct {
         node: *const normalize.Node,
         bytes: []const u8,
         source_span: diagnostic.Span,
+        apply_alphabet: bool,
     ) InternalError!BuiltNode {
         if (!std.unicode.utf8ValidateSlice(bytes))
             return engine.fail(.invalid_utf8, source_span, null);
@@ -1317,8 +1422,12 @@ const Engine = struct {
         var byte_offset: u32 = 0;
         var iterator = std.unicode.Utf8View.initUnchecked(bytes).iterator();
         while (iterator.nextCodepointSlice()) |codepoint| {
-            const scalar = std.unicode.utf8Decode(codepoint) catch
+            const source_scalar = std.unicode.utf8Decode(codepoint) catch
                 return engine.fail(.invalid_utf8, source_span, null);
+            const scalar = if (apply_alphabet)
+                engine.mapAlphabetScalar(source_scalar)
+            else
+                source_scalar;
             const scalar_span = engine.scalarSpan(source_span, byte_offset, codepoint.len) orelse
                 return engine.fail(.invalid_source_span, source_span, null);
             const glyph_metrics = (try engine.metrics.glyph(scalar)) orelse
@@ -1345,8 +1454,9 @@ const Engine = struct {
         bytes: []const u8,
         source_span: diagnostic.Span,
         atom_class: atom_spacing.AtomClass,
+        apply_alphabet: bool,
     ) InternalError!BuiltNode {
-        var built = try engine.buildBytes(node, bytes, source_span);
+        var built = try engine.buildBytes(node, bytes, source_span, apply_alphabet);
         built.atom_class = atom_class;
         built.italic_correction = .zero;
         return built;
@@ -1431,7 +1541,14 @@ const Engine = struct {
         style: normalize.Style,
     ) InternalError!unit.MathUnit {
         const percent = stylePercent(engine.constants, style);
-        return value.scale(percent, 100);
+        return (try value.scale(percent, 100)).scale(engine.size_percent, 100);
+    }
+
+    fn mapAlphabetScalar(engine: *Engine, scalar: u21) u21 {
+        return if (engine.alphabet) |alphabet|
+            math_alphabet.mapScalar(alphabet, scalar)
+        else
+            scalar;
     }
 
     fn sourceSlice(engine: *Engine, span: diagnostic.Span) ?[]const u8 {
@@ -1536,6 +1653,21 @@ fn stylePercent(constants: metrics_module.MathConstants, style: normalize.Style)
         .display, .text => 100,
         .script => constants.script_percent_scale_down,
         .script_script => constants.script_script_percent_scale_down,
+    };
+}
+
+fn sizePercent(size: command_registry.MathSize) i32 {
+    return switch (size) {
+        .tiny => 50,
+        .script => 70,
+        .footnote => 80,
+        .small => 85,
+        .normal => 100,
+        .large => 120,
+        .large_2 => 144,
+        .large_3 => 173,
+        .huge => 207,
+        .huge_2 => 249,
     };
 }
 

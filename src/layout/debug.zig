@@ -68,6 +68,18 @@ fn renderNode(
             });
             try renderChildren(tree, delimiter.parts, depth, writer);
         },
+        .style_scope => |scope| {
+            switch (scope.kind) {
+                .alphabet => |value| try writer.print(" alphabet={s}", .{@tagName(value)}),
+                .math_style => |value| try writer.print(" math-style={s}", .{@tagName(value)}),
+                .math_size => |value| try writer.print(" math-size={s}", .{@tagName(value)}),
+                .color => |value| try writer.print(" color={s}", .{@tagName(value)}),
+                .text => try writer.writeAll(" text=true"),
+            }
+            try writer.writeByte('\n');
+            try renderNode(tree, scope.body, depth + 1, writer);
+            try closeBranch(writer, depth);
+        },
         .accessibility_boundary => |boundary| {
             try writer.print(" span={}..{}\n", .{ boundary.span.start, boundary.span.end });
             try renderNode(tree, boundary.body, depth + 1, writer);
@@ -109,6 +121,7 @@ fn dataName(data: boxes.Data) []const u8 {
         .overlap => "overlap",
         .shifted => "shifted",
         .delimiter => "delimiter",
+        .style_scope => "style-scope",
         .accessibility_boundary => "accessibility-boundary",
     };
 }
