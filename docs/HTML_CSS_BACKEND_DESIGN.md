@@ -2,13 +2,13 @@
 
 ## Status
 
-This document defines the contract for a staged KaTeX-style visual HTML/CSS
-backend. The metric bootstrap, layout foundation, normalized leaf/row layout,
-automatic atom spacing, scripts, operator limits, fractions, binomials, and
-roots are implemented; the remaining structural algorithms and HTML
-serialization are future slices. This is not a compatibility claim or a
-commitment to reproduce KaTeX markup. The existing Presentation MathML backend
-remains the production default.
+This document defines the implemented contract for a staged KaTeX-style visual
+HTML/CSS backend. All eight planned slices are complete, including the pinned
+metrics and browser font, fixed-point layout algorithms, safe composite HTML
+serialization, browser regression fixture, Wasm size baseline, and downstream
+viewer integration behind an explicit document-local choice. This is not a
+compatibility claim or a commitment to reproduce KaTeX markup. Presentation
+MathML remains the viewer's production default.
 
 Implemented groundwork includes the pinned STIX Two Math 2.13 generator and
 compiled metric set, checked fixed-point `MathUnit`, immutable metric lookup,
@@ -17,12 +17,10 @@ spacing, row aggregation, metric-driven script and limit placement,
 metric-driven fractions and roots, deterministic box debugging, native tests,
 and a freestanding-Wasm compile probe.
 
-With the package's pinned Zig compiler, the `ReleaseSmall` freestanding probe
-was 50,433 bytes for metric lookup and box construction. The current probe,
-which also retains parsing, normalization, leaf/row layout, automatic atom
-spacing, scripts, operator limits, fractions, binomials, and roots, is 112,675
-bytes. This remains an early measurement rather than the eventual full-backend
-size, but leaves room under the 200 KiB pre-font target.
+With the package's pinned Zig compiler, the reviewed `ReleaseSmall`
+freestanding layout and HTML probe is 167,430 bytes. The separately served
+WOFF2 asset is 539,912 bytes and is intentionally not embedded in Wasm. Both
+values have checked-in baselines or integrity tests.
 
 The backend must consume the existing normalized semantic tree. Parser and
 normalization nodes must not gain HTML tags, CSS classes, font names, or pixel
@@ -391,6 +389,7 @@ Each slice is committed independently and leaves all earlier gates passing:
    sanitizer guidance, and native/Wasm conformance. **Implemented.**
 8. Add packaged WOFF2 assets, browser visual regression, size baselines, and
    downstream viewer integration behind an explicit backend choice.
+   **Implemented.**
 
 ## Entry criteria for implementation
 

@@ -454,16 +454,14 @@ allocation-failure, and freestanding-Wasm tests cover the backend.
 
 ### `src/render/html.zig`
 
-Reserved for the future KaTeX-style HTML/CSS serializer and semantic layout
-algorithms. The metric and box prerequisites now exist, while CSS, visual
-serialization, and normalized-tree layout remain outside the production
-MathML path.
+Implements the fixed-vocabulary KaTeX-style HTML serializer for bounded visual
+box trees. It emits only reviewed `span` classes and canonical `em` dimensions,
+then pairs the visual subtree with the existing MathML output for
+accessibility. The versioned stylesheet and browser font remain separate host
+assets, so MathML-only consumers do not retain them.
 
-Its approved pre-implementation contract is
+Its implemented contract is
 [HTML/CSS Backend Design](HTML_CSS_BACKEND_DESIGN.md).
-
-Do not add HTML-specific fields to the semantic tree before this backend has a
-concrete design.
 
 ## Tests
 

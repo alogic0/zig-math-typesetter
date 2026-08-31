@@ -123,9 +123,27 @@ defer visual.deinit();
 
 The result contains either an owned layout tree or a source-spanned layout
 failure. Allocation, fixed-point, metric, and layout-limit errors remain Zig
-errors. The current visual subset covers normalized leaves, rows, automatic
-atom classification and spacing, side scripts, operator limits, fractions,
-binomials, and roots.
+errors. The visual backend covers the complete normalized presentation subset,
+including scripts and limits, fractions and roots, stretchy constructions,
+AMS tables, and scoped presentation.
+
+`math.renderHtmlAlloc` produces fixed-vocabulary visual HTML paired with safe
+MathML. Serve `math.html.stylesheet` and the packaged
+`src/assets/fonts/ZigMathSTIX.woff2` at `math.html.font_asset_path`. Asset IDs
+and SHA-256 constants are exposed under `math.html`; the font license is stored
+beside the asset. A `MacroSession` provides the corresponding macro-aware
+`renderHtmlAlloc` method.
+
+Review the browser corpus and the ReleaseSmall layout-Wasm budget with:
+
+```sh
+ZIG_MATH_CHROMIUM=/path/to/chromium ./tools/browser_visual_regression.sh check
+./build.sh -Doptimize=ReleaseSmall check-layout-wasm-size
+```
+
+Use the visual baseline's pinned Chromium 140.0.7339.16 (Playwright build 1187)
+for reproducible screenshots. Baseline changes require visual review before
+running the script with `update`.
 
 ## Macros
 

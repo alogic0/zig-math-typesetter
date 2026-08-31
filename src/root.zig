@@ -164,6 +164,19 @@ pub const MacroSession = struct {
         defer parse_result.deinit();
         return renderParsedAlloc(allocator, &parse_result);
     }
+
+    pub fn renderHtmlAlloc(
+        session: *const MacroSession,
+        allocator: Allocator,
+        source: []const u8,
+        render_options: Options,
+        metric_set: layout.metrics.MetricSet,
+        layout_limits: layout.box.Limits,
+    ) (layout.LayoutError || error{ InvalidTree, OutputLimitExceeded })!HtmlRenderResult {
+        var parse_result = try session.parse(allocator, source, render_options);
+        defer parse_result.deinit();
+        return renderParsedHtmlAlloc(allocator, &parse_result, metric_set, layout_limits);
+    }
 };
 
 pub const ParseResult = union(enum) {
@@ -322,6 +335,10 @@ pub const mathml = struct {
 
 pub const html = struct {
     pub const Error = html_renderer.Error;
+    pub const asset_id = "stix-two-math-2.13-html-v1";
+    pub const font_asset_path = "fonts/ZigMathSTIX.woff2";
+    pub const font_asset_sha256 = "a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760";
+    pub const stylesheet_sha256 = "544935a13086a04099dcb722414512922b4a5ba1121f9530cee2c195dc828485";
     pub const stylesheet = @embedFile("assets/math.css");
     pub const classes = &html_renderer.visual_classes;
 
@@ -388,7 +405,16 @@ pub fn renderHtmlAlloc(
 ) (layout.LayoutError || error{ InvalidTree, OutputLimitExceeded })!HtmlRenderResult {
     var parse_result = try parse(allocator, source, render_options);
     defer parse_result.deinit();
-    return switch (parse_result) {
+    return renderParsedHtmlAlloc(allocator, &parse_result, metric_set, layout_limits);
+}
+
+fn renderParsedHtmlAlloc(
+    allocator: Allocator,
+    parse_result: *ParseResult,
+    metric_set: layout.metrics.MetricSet,
+    layout_limits: layout.box.Limits,
+) (layout.LayoutError || error{ InvalidTree, OutputLimitExceeded })!HtmlRenderResult {
+    return switch (parse_result.*) {
         .diagnostic => |failure| .{ .diagnostic = failure },
         .document => |*document| result: {
             var layout_result = try layout.layoutAlloc(
@@ -557,6 +583,31 @@ test "public declaration API creates a reusable macro session" {
         output,
         "<mi>x</mi><mi>f</mi><mo>(</mo><mi>y</mi>",
     ) != null);
+}
+
+test "macro session renders accessible HTML" {
+    const definitions = [_]MacroDefinition{.{
+        .name = "\\sq",
+        .replacement = "#1^2",
+        .argument_count = 1,
+    }};
+    var session = try MacroSession.init(std.testing.allocator, &definitions, .{});
+    defer session.deinit();
+    var result = try session.renderHtmlAlloc(
+        std.testing.allocator,
+        "\\sq{x}",
+        .{},
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit(std.testing.allocator);
+    const output = switch (result) {
+        .output => |value| value,
+        .diagnostic => return error.UnexpectedDiagnostic,
+        .layout_failure => return error.UnexpectedLayoutFailure,
+    };
+    try std.testing.expect(std.mem.indexOf(u8, output, "class=\"zig-math-html ") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "<msup>") != null);
 }
 
 test "macro sessions persist definitions but isolate expression counters" {

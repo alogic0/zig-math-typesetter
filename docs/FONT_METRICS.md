@@ -31,3 +31,34 @@ Generation fails on a malformed or unsupported table, arithmetic overflow, or
 missing ASCII/registered-command/accent coverage. Generated glyph records are
 ordered by Unicode scalar and contain only reviewed math-oriented ranges rather
 than the font outlines.
+
+## Packaged browser font
+
+The optional HTML backend packages a modified WOFF2 derivative at
+`src/assets/fonts/ZigMathSTIX.woff2`. It retains every upstream glyph and adds
+a deterministic Plane 15 private-use cmap entry `U+F0000 + glyph_id` for each
+glyph. The visual serializer uses those entries so OpenType MATH variants and
+assembly parts without upstream Unicode mappings remain addressable in HTML.
+The adjacent `OFL.txt` contains the required font license and notices; the
+derivative uses a new primary font name rather than the reserved upstream name.
+
+- Asset ID: `stix-two-math-2.13-html-v1`
+- WOFF2 size: 539,912 bytes
+- WOFF2 SHA-256: `a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760`
+- CSS SHA-256: `544935a13086a04099dcb722414512922b4a5ba1121f9530cee2c195dc828485`
+- Generator: `tools/generate_browser_font.py`
+- Generator dependencies: Python 3, fontTools 4.59.1, Brotli 1.1.0
+
+Rebuild and verify the derivative from the same pinned TTF with:
+
+```sh
+python3 tools/generate_browser_font.py \
+  /path/to/STIXTwoMath-Regular.ttf \
+  src/assets/fonts/ZigMathSTIX.woff2
+sha256sum src/assets/fonts/ZigMathSTIX.woff2
+```
+
+The font is a separately served browser asset; it is not embedded in the core
+or Wasm module. `math.html.asset_id`, `font_asset_path`,
+`font_asset_sha256`, and `stylesheet_sha256` let hosts verify that the metrics,
+serializer, CSS, and font belong to the same compatibility set.

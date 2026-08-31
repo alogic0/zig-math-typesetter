@@ -1,10 +1,11 @@
+@font-face{font-family:ZigMathSTIX;src:url("./fonts/ZigMathSTIX.woff2") format("woff2");font-style:normal;font-weight:400;font-display:block}
 .zig-math-composite{display:inline-block;position:relative;max-width:100%}
 .zig-math-html{font-family:ZigMathSTIX,serif;line-height:1;white-space:nowrap}
-.zig-math-display{display:block;text-align:center;overflow-x:auto;overflow-y:hidden}
+.zig-math-display{display:block;overflow:visible;text-align:center}
 .zig-math-list,.zig-math-glyph,.zig-math-kern,.zig-math-rule,.zig-math-shift,.zig-math-delimiter,.zig-math-scope{box-sizing:border-box;display:inline-block}
-.zig-math-hlist{white-space:nowrap}
-.zig-math-vlist,.zig-math-overlap{position:relative}
-.zig-math-vlist>.zig-math-shift,.zig-math-overlap>.zig-math-shift{position:absolute;left:0}
+.zig-math-hlist{align-items:baseline;display:inline-flex;white-space:nowrap}
+.zig-math-vlist,.zig-math-overlap{align-items:baseline;display:inline-grid;position:relative}
+.zig-math-vlist>.zig-math-shift,.zig-math-overlap>.zig-math-shift{grid-area:1/1}
 .zig-math-rule{background:currentColor}
 .zig-math-shift{position:relative}
 .zig-math-delimiter-horizontal{white-space:nowrap}
