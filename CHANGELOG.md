@@ -7,6 +7,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- A bounded AMS `split` environment with exactly one fixed right/left alignment
+  pair per row.
 - A concrete HTML/CSS backend design covering fixed-point layout, font metrics,
   safe markup, accessibility, assets, size targets, and visual regression.
 - Bounded interior `|` separators in `array` column specifications with

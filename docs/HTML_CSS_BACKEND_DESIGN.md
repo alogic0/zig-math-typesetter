@@ -182,8 +182,8 @@ Implementation proceeds from leaves to structures:
    correction, and collision clearance.
 4. Lay out fractions, binomials, roots, over/under annotations, and rules.
 5. Select fixed or assembled delimiters and stretchable accents.
-6. Lay out matrices, arrays, cases, aligned forms, gathered rows, multline rows,
-   and column separators.
+6. Lay out matrices, arrays, cases, aligned and split forms, gathered rows,
+   multline rows, and column separators.
 7. Apply scoped style, size, alphabet, and named-color semantics.
 
 Each algorithm receives normalized semantics plus immutable metrics and returns
@@ -363,7 +363,8 @@ Each slice is committed independently and leaves all earlier gates passing:
    and explicit-spacing layout.
 3. Add scripts, limits, fractions, binomials, and roots.
 4. Add accents, annotations, fences, and delimiter assembly.
-5. Add tables, arrays, alignment forms, multline, and column separators.
+5. Add tables, arrays, alignment and split forms, multline, and column
+   separators.
 6. Add scoped alphabets, styles, sizes, colors, and flat text.
 7. Add the fixed HTML serializer, static CSS, composite MathML accessibility,
    sanitizer guidance, and native/Wasm conformance.

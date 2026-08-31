@@ -52,7 +52,8 @@ forms; the starred and promoted forms use limits in display math by default.
 
 The optional `ams` profile adds bounded `array` columns and vertical separators,
 `matrix`, `pmatrix`, `bmatrix`, `Bmatrix`, `vmatrix`, `Vmatrix`, `cases`,
-`aligned`, `alignedat`, `gathered`, `multline`, and `smallmatrix` environments.
+`aligned`, `alignedat`, `split`, `gathered`, `multline`, and `smallmatrix`
+environments.
 These normalize to backend-neutral table nodes and render through a narrowly
 extended MathML contract; the default `core` profile does not recognize
 environment commands.

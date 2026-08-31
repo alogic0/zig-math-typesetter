@@ -238,10 +238,10 @@ dedicated increment lands.
 With the `ams` profile, `\begin` and `\end` delimit bounded table environments.
 The parser recognizes validated `array` column specifications with bounded
 interior vertical separators, the documented matrix variants, cases, aligned,
-aligned-at, gathered, and multline forms; constructs semantic row and cell
-ranges; enforces independent matrix row and column limits; and reports stable
-unknown, unclosed, and mismatched environment diagnostics. The default core
-profile reports the environment commands as unknown.
+aligned-at, split, gathered, and multline forms; constructs semantic row and
+cell ranges; enforces independent matrix row and column limits; and reports
+stable unknown, unclosed, and mismatched environment diagnostics. The default
+core profile reports the environment commands as unknown.
 
 The `\relax` action creates a semantic no-op that cannot take scripts. Common
 accent actions accept either a brace group or one primary atom, which supports

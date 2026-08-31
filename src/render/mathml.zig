@@ -225,6 +225,7 @@ const Context = struct {
             .cases => .{ .left = "{", .right = null },
             .aligned => .{ .left = null, .right = null },
             .aligned_at => .{ .left = null, .right = null },
+            .split => .{ .left = null, .right = null },
             .gathered => .{ .left = null, .right = null },
             .multline => .{ .left = null, .right = null },
             .substack => .{ .left = null, .right = null },
@@ -296,7 +297,7 @@ const Context = struct {
         try context.writer.writeAll("<mtr>");
         for (context.document.children(row.cells) orelse unreachable, 0..) |cell, column| {
             const alignment: ?ast.ColumnAlignment = if (table) |value| switch (value.kind) {
-                .aligned, .aligned_at => if (column % 2 == 0) .right else .left,
+                .aligned, .aligned_at, .split => if (column % 2 == 0) .right else .left,
                 .multline => if (row_count == 1)
                     .center
                 else if (row_index == 0)
@@ -1296,6 +1297,39 @@ test "renders multline with fixed first middle and last row alignment" {
             "</mtable></mrow></math>",
         output,
     );
+}
+
+test "renders split rows with one fixed alignment pair" {
+    const source = "\\begin{split}f(x)&=x^2\\\\&=(x+1)^2\\end{split}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(
+        u8,
+        output,
+        "<mtd columnalign=\"right\">",
+    ));
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(
+        u8,
+        output,
+        "<mtd columnalign=\"left\">",
+    ));
+    try std.testing.expect(std.mem.indexOf(
+        u8,
+        output,
+        "<mrow><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo></mrow>",
+    ) != null);
 }
 
 test "renders alignedat with declared alternating column pairs" {

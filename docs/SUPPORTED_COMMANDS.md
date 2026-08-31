@@ -511,6 +511,11 @@ contain exactly twice that many cells. The declared and actual column counts
 remain bounded by `max_matrix_columns`, and rendering uses the same fixed
 alternating alignment as `aligned`.
 
+`split` requires exactly one `&` alignment marker in every row, producing one
+fixed right/left column pair. Empty cells are allowed, so continuation rows may
+begin with `&`. Rows and columns use the existing matrix bounds; missing or
+additional alignment markers return a structural diagnostic.
+
 `smallmatrix` uses the bounded table grammar without compiled delimiters and
 normalizes every cell in script style. Delimiters can be added explicitly with
 `\left` and `\right` when needed.

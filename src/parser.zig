@@ -259,6 +259,8 @@ const Parser = struct {
             null;
         const expected_columns: ?usize = if (table_kind == .aligned_at)
             @as(usize, try parser.parseAlignedAtPairCount()) * 2
+        else if (table_kind == .split)
+            2
         else if (columns) |range|
             @intCast(range.len)
         else
@@ -1185,6 +1187,7 @@ fn tableKindForEnvironment(name: []const u8) ?ast.TableKind {
     if (std.mem.eql(u8, name, "cases")) return .cases;
     if (std.mem.eql(u8, name, "aligned")) return .aligned;
     if (std.mem.eql(u8, name, "alignedat")) return .aligned_at;
+    if (std.mem.eql(u8, name, "split")) return .split;
     if (std.mem.eql(u8, name, "gathered")) return .gathered;
     if (std.mem.eql(u8, name, "multline")) return .multline;
     if (std.mem.eql(u8, name, "smallmatrix")) return .small_matrix;
@@ -2653,6 +2656,39 @@ test "AMS profile parses multline as bounded one-column rows" {
     );
     defer aligned_cell.deinit();
     try expectDiagnostic(aligned_cell, .unexpected_token, .{ .start = 17, .end = 18 });
+}
+
+test "AMS profile parses split as bounded two-column rows" {
+    var result = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{split}f(x)&=x^2\\\\&=(x+1)^2\\end{split}",
+        .{},
+        .ams,
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const table = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .table => |value| value,
+        else => return error.ExpectedTable,
+    };
+    try std.testing.expectEqual(ast.TableKind.split, table.kind);
+    try std.testing.expectEqual(@as(usize, 2), tree.children(table.rows).?.len);
+    for (tree.children(table.rows).?) |row| {
+        try std.testing.expectEqual(@as(usize, 2), tree.tableCells(row).?.len);
+    }
+
+    for ([_][]const u8{
+        "\\begin{split}x=1\\end{split}",
+        "\\begin{split}x&=&1\\end{split}",
+    }) |source| {
+        var invalid = try parseAllocWithProfile(std.testing.allocator, source, .{}, .ams);
+        defer invalid.deinit();
+        try std.testing.expect(switch (invalid) {
+            .diagnostic => |failure| failure.code == .unexpected_token,
+            .document => false,
+        });
+    }
 }
 
 test "AMS profile validates alignedat pair counts" {

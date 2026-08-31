@@ -88,6 +88,7 @@ test "reviewed AMS table corpus is profile gated and structurally safe" {
         .{ .source = "\\begin{array}{l|r}a&b\\end{array}", .fragment = "columnlines=\"solid\"" },
         .{ .source = "\\begin{gathered}x=1\\\\y=2\\end{gathered}", .fragment = "<mtable>" },
         .{ .source = "\\begin{multline}x=1\\\\y=2\\end{multline}", .fragment = "columnalign=\"left\"" },
+        .{ .source = "\\begin{split}x&=1\\\\y&=2\\end{split}", .fragment = "columnalign=\"right\"" },
         .{ .source = "\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}", .fragment = "<mtable>" },
     };
 

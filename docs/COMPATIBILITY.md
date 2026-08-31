@@ -5,7 +5,7 @@
 The current main branch builds on version 0.4.0 and extends the default `core`
 profile with the documented scoped presentation commands. The optional
 cumulative `ams` profile additionally enables the documented array, matrix,
-cases, aligned, `alignedat`, `gathered`, `multline`, and `smallmatrix`
+cases, aligned, `alignedat`, `split`, `gathered`, `multline`, and `smallmatrix`
 environments. The
 complete, case-sensitive surface is
 [Supported commands](SUPPORTED_COMMANDS.md). A construct is supported only when

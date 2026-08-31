@@ -284,8 +284,8 @@ Design options around profiles without promising all profiles immediately:
 
 - `core`: the documented symbols, structures, scripts, styles, sizes, colors,
   and flat text subset;
-- `ams`: validated arrays, matrices, cases, aligned structures, gathered rows,
-  and multline rows over the core profile;
+- `ams`: validated arrays, matrices, cases, aligned and split structures,
+  gathered rows, and multline rows over the core profile;
 - caller-provided macros through isolated helpers or an owned session; and
 - `full`: an eventual reviewed union, not an alias for complete LaTeX.
 
@@ -529,8 +529,8 @@ limits hold under hostile input, and downstream integration is reproducible.
 
 Progress: the library profile, bounded semantic table model, validated arrays
 with interior vertical separators, matrix variants, cases, aligned, aligned-at,
-gathered, and multline rows, compact `smallmatrix`, MathML table vocabulary,
-fixed alignment attributes, and executable conformance coverage are
+split, gathered, and multline rows, compact `smallmatrix`, MathML table
+vocabulary, fixed alignment attributes, and executable conformance coverage are
 implemented. Other advanced array column forms remain deferred. Downstream
 sanitizer and renderer integration are complete; the release-small Wasm
 baseline is reviewed after each profile addition.
