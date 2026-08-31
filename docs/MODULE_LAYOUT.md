@@ -37,7 +37,7 @@ root.zig
   |
   +-- render/mathml.zig
   +-- render/debug.zig
-  +-- render/html.zig (future)
+  +-- render/html.zig
 ```
 
 Lower-level modules must not import output backends. Output backends may depend
@@ -334,8 +334,8 @@ Resolves input constructs into a backend-neutral math tree. It owns:
 - array shape validation; and
 - removal of parser-only wrapper nodes.
 
-Keeping this stage separate allows MathML and a possible future HTML layout
-backend to share the same semantics.
+Keeping this stage separate allows the MathML and HTML layout backends to share
+the same semantics.
 
 The implemented normalizer allocates an owned node and child-index tree while
 borrowing only source spans from the parsed document. Parser-only brace-group

@@ -364,8 +364,9 @@ checks. A justified change updates the measured baseline and changelog.
 
 A browser harness outside the core package renders a licensed fixture corpus at
 multiple font sizes, zoom levels, inline baselines, display widths, and light,
-dark, high-contrast, and print modes. It records Chromium and Firefox images
-and geometry. Baseline changes require human review.
+dark, high-contrast, and print modes. Chromium screenshots and geometry are the
+current required baseline, and changes require human review. Firefox coverage
+is explicitly deferred and is not a gate for ongoing development.
 
 Fixtures cover scripts, nested fractions, roots, large-operator limits,
 stretchable accents and delimiters, every table form, array separators, scoped
@@ -390,6 +391,10 @@ Each slice is committed independently and leaves all earlier gates passing:
 8. Add packaged WOFF2 assets, browser visual regression, size baselines, and
    downstream viewer integration behind an explicit backend choice.
    **Implemented.**
+
+Ongoing downstream work uses the viewer's `./build.sh math-dev <step>` sibling
+override. The exact GitHub dependency is refreshed with `./build.sh pin-math`
+only before pushing a viewer change that depends on a new typesetter revision.
 
 ## Entry criteria for implementation
 

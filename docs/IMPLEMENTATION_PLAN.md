@@ -584,23 +584,28 @@ expansion remain bounded by one implementation.
 Exit criteria: hosts can load portable declaration text without enabling
 mutable expression commands or adding filesystem, browser, or global state.
 
-### Future milestone: HTML/CSS layout backend
+### Milestone 9: HTML/CSS layout backend
 
-Treat this as a separate project phase. It requires:
-
-- TeX-compatible font metrics;
-- HTML box and spacing primitives;
-- CSS and font assets;
-- visual regression infrastructure;
-- a broader sanitizer and trust model; and
-- explicit browser compatibility and package-size goals.
-
-The semantic and normalized trees should make this backend possible, but the
-MathML release must not wait for it.
-
-The concrete architecture, security boundary, size targets, asset contract,
-visual test matrix, and implementation slices are specified in
+Progress: complete. The backend has pinned metrics and font assets, bounded
+fixed-point layout, fixed-vocabulary HTML paired with accessible MathML,
+sanitizer guidance, Chromium visual regression, reviewed size baselines, and
+an explicit document-local integration in Zig Markdown Viewer. Its concrete
+contract remains documented in
 [HTML/CSS Backend Design](HTML_CSS_BACKEND_DESIGN.md).
+
+### Active development workflow
+
+Continue typesetter and viewer development together through the sibling
+checkout. Viewer validation uses `./build.sh math-dev <step>` so ongoing work
+does not repeatedly rewrite the committed remote dependency. Push the
+typesetter and run `./build.sh pin-math` only at the pre-push integration
+boundary for a viewer change that depends on the new revision.
+
+Chromium is the current browser compatibility and visual-regression target.
+Firefox coverage is deferred and is not a development or release gate for this
+phase. The next hardening work should stay focused on Chromium end-to-end
+sanitizer and font-loading coverage, geometry checks across representative
+widths and zoom levels, print behavior, and overflow handling.
 
 ## Required project checks
 
@@ -623,13 +628,14 @@ Every reusable release must preserve these conditions:
 
 - the public package API has explicit source and output ownership;
 - the core grammar and command table are documented and fully tested;
-- valid input produces only the documented escaped MathML subset;
+- valid input produces only the documented escaped MathML or fixed-vocabulary
+  composite HTML subset;
 - invalid, unsupported, and over-limit input returns stable diagnostics without
   partial output;
 - allocation and writer failures clean up correctly;
 - native and `wasm32-freestanding` builds pass;
 - arbitrary-input fuzzing has no known crash, hang, or unbounded-allocation
   case;
-- the downstream viewer can pin and link the package into its existing Wasm
-  renderer; and
+- the downstream viewer can link the sibling checkout through `math-dev` during
+  development and accept an exact remote pin before push; and
 - the project makes no claim of complete TeX, LaTeX, or KaTeX compatibility.
