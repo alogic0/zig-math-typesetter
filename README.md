@@ -60,6 +60,7 @@ environment commands.
 ## Documents
 
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [HTML/CSS backend design](docs/HTML_CSS_BACKEND_DESIGN.md)
 - [Module layout](docs/MODULE_LAYOUT.md)
 - [Supported commands](docs/SUPPORTED_COMMANDS.md)
 

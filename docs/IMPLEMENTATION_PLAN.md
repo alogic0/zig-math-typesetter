@@ -591,6 +591,10 @@ Treat this as a separate project phase. It requires:
 The semantic and normalized trees should make this backend possible, but the
 MathML release must not wait for it.
 
+The concrete architecture, security boundary, size targets, asset contract,
+visual test matrix, and implementation slices are specified in
+[HTML/CSS Backend Design](HTML_CSS_BACKEND_DESIGN.md).
+
 ## Required project checks
 
 Use the pinned compiler through the repository wrapper:

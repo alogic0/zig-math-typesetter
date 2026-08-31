@@ -403,6 +403,9 @@ Reserved for a future KaTeX-style HTML/CSS layout backend. It remains outside
 the MathML phase because it requires font metrics, layout primitives, CSS,
 assets, and a substantially broader security and compatibility contract.
 
+Its approved pre-implementation contract is
+[HTML/CSS Backend Design](HTML_CSS_BACKEND_DESIGN.md).
+
 Do not add HTML-specific fields to the semantic tree before this backend has a
 concrete design.
 
