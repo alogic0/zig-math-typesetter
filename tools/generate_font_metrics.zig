@@ -3,6 +3,7 @@
 const std = @import("std");
 const opentype = @import("opentype_math.zig");
 const command_registry = @import("command_registry");
+const metric_types = @import("metric_types");
 
 const expected_sha256 = "2e0331951fd61efb60e4247db7e1b6b7f516f224987d6290c1d45437809a0977";
 const max_font_bytes = 4 * 1024 * 1024;
@@ -22,6 +23,23 @@ const scalar_ranges = [_]ScalarRange{
     .{ .first = 0x27c0, .last = 0x27ef },
     .{ .first = 0x2980, .last = 0x2aff },
     .{ .first = 0x1d400, .last = 0x1d7ff },
+};
+
+const Stretchy = struct { scalar: u21, axis: metric_types.Axis };
+
+const stretchies = [_]Stretchy{
+    .{ .scalar = '(', .axis = .vertical },      .{ .scalar = ')', .axis = .vertical },
+    .{ .scalar = '[', .axis = .vertical },      .{ .scalar = ']', .axis = .vertical },
+    .{ .scalar = '{', .axis = .vertical },      .{ .scalar = '}', .axis = .vertical },
+    .{ .scalar = '|', .axis = .vertical },      .{ .scalar = 0x2016, .axis = .vertical },
+    .{ .scalar = 0x27e8, .axis = .vertical },   .{ .scalar = 0x27e9, .axis = .vertical },
+    .{ .scalar = 0x230a, .axis = .vertical },   .{ .scalar = 0x230b, .axis = .vertical },
+    .{ .scalar = 0x2308, .axis = .vertical },   .{ .scalar = 0x2309, .axis = .vertical },
+    .{ .scalar = 0x221a, .axis = .vertical },   .{ .scalar = 0x0302, .axis = .horizontal },
+    .{ .scalar = 0x0303, .axis = .horizontal }, .{ .scalar = 0x2190, .axis = .horizontal },
+    .{ .scalar = 0x2192, .axis = .horizontal }, .{ .scalar = 0x2194, .axis = .horizontal },
+    .{ .scalar = 0x21bc, .axis = .horizontal }, .{ .scalar = 0x21c0, .axis = .horizontal },
+    .{ .scalar = 0x23de, .axis = .horizontal }, .{ .scalar = 0x23df, .axis = .horizontal },
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -99,6 +117,38 @@ fn generateAlloc(allocator: std.mem.Allocator, font_bytes: []const u8) ![]u8 {
                 },
             );
         }
+    }
+    try writer.writeAll("};\n\npub const variants = [_]types.RawVariant{\n");
+    var variant_start: usize = 0;
+    var part_start: usize = 0;
+    for (stretchies) |stretchy| {
+        const construction = try font.mathConstructionAlloc(allocator, stretchy.scalar, stretchy.axis) orelse continue;
+        for (construction.variants) |variant| try writer.print(
+            "    .{{ .glyph_id = {}, .advance = {}, .size = {}, .height = {}, .depth = {}, .italic_correction = {}, .skew = {} }},\n",
+            .{ variant.metrics.glyph_id, variant.metrics.advance, variant.advance, variant.metrics.height, variant.metrics.depth, variant.metrics.italic_correction, variant.metrics.skew },
+        );
+        variant_start += construction.variants.len;
+    }
+    try writer.writeAll("};\n\npub const assembly_parts = [_]types.RawAssemblyPart{\n");
+    for (stretchies) |stretchy| {
+        const construction = try font.mathConstructionAlloc(allocator, stretchy.scalar, stretchy.axis) orelse continue;
+        for (construction.parts) |part| try writer.print(
+            "    .{{ .glyph_id = {}, .advance = {}, .height = {}, .depth = {}, .start_connector = {}, .end_connector = {}, .full_advance = {}, .extender = {any} }},\n",
+            .{ part.metrics.glyph_id, part.metrics.advance, part.metrics.height, part.metrics.depth, part.start_connector, part.end_connector, part.full_advance, part.extender },
+        );
+        part_start += construction.parts.len;
+    }
+    try writer.writeAll("};\n\npub const constructions = [_]types.RawConstruction{\n");
+    variant_start = 0;
+    part_start = 0;
+    for (stretchies) |stretchy| {
+        const construction = try font.mathConstructionAlloc(allocator, stretchy.scalar, stretchy.axis) orelse continue;
+        try writer.print(
+            "    .{{ .scalar = 0x{x}, .axis = .{s}, .variants_start = {}, .variants_len = {}, .parts_start = {}, .parts_len = {} }},\n",
+            .{ @as(u32, stretchy.scalar), @tagName(stretchy.axis), variant_start, construction.variants.len, part_start, construction.parts.len },
+        );
+        variant_start += construction.variants.len;
+        part_start += construction.parts.len;
     }
     try writer.writeAll("};\n");
     return output.toOwnedSlice();

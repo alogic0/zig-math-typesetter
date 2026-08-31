@@ -85,19 +85,19 @@ const Engine = struct {
             .scripts => |scripts| engine.buildScripts(node, scripts),
             .fraction => |fraction| engine.buildFraction(node, fraction),
             .root => |root| engine.buildRoot(node, root),
+            .accent => |accent| engine.buildAccent(node, accent),
+            .overline => |body| engine.buildBar(node, body, .over),
+            .underline => |body| engine.buildBar(node, body, .under),
+            .overbrace => |body| engine.buildBrace(node, body, .over),
+            .underbrace => |body| engine.buildBrace(node, body, .under),
+            .overset => |annotation| engine.buildAnnotation(node, annotation, .over),
+            .underset => |annotation| engine.buildAnnotation(node, annotation, .under),
+            .fence => |fence| engine.buildFence(node, fence),
             .parenthesized_modulo,
-            .accent,
             .math_alphabet,
             .math_style,
             .math_size,
             .math_color,
-            .overline,
-            .underline,
-            .overbrace,
-            .underbrace,
-            .overset,
-            .underset,
-            .fence,
             .table,
             .array,
             .table_row,
@@ -633,6 +633,326 @@ const Engine = struct {
         };
     }
 
+    const VerticalSide = enum { over, under };
+
+    fn buildAccent(
+        engine: *Engine,
+        node: *const normalize.Node,
+        accent: normalize.Accent,
+    ) InternalError!BuiltNode {
+        const body = try engine.buildNode(accent.body);
+        const info = command_registry.lookupAccent(accent.kind);
+        const scalar: u21 = switch (accent.kind) {
+            .wide_hat => 0x0302,
+            .wide_tilde => 0x0303,
+            else => info.scalar,
+        };
+        const accent_box = if (info.wide)
+            try engine.buildStretchy(node, scalar, .horizontal, body.dimensions.advance)
+        else
+            try engine.buildScalar(node, scalar, node.span);
+        var horizontal = try centerOffset(body.dimensions.advance, accent_box.dimensions.advance);
+        if (!info.wide) horizontal = try horizontal.add(body.italic_correction);
+        var vertical = try body.dimensions.height.add(accent_box.dimensions.depth);
+        vertical = maxUnit(vertical, try engine.mathConstant(.accent_base_height, node.style));
+        const shifted_accent = try engine.buildShifted(accent_box, horizontal, vertical);
+        const children = [_]BuiltNode{ body, shifted_accent };
+        var dimensions = overlayDimensions(&children);
+        dimensions.advance = maxUnit(body.dimensions.advance, accent_box.dimensions.advance);
+        return .{
+            .index = try engine.builder.addVerticalList(
+                &.{ body.index, shifted_accent.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .ordinary,
+            .italic_correction = body.italic_correction,
+        };
+    }
+
+    fn buildAnnotation(
+        engine: *Engine,
+        node: *const normalize.Node,
+        annotation: normalize.Annotation,
+        side: VerticalSide,
+    ) InternalError!BuiltNode {
+        const base = try engine.buildNode(annotation.base);
+        const label = try engine.buildNode(annotation.annotation);
+        const advance = maxUnit(base.dimensions.advance, label.dimensions.advance);
+        const gap = try engine.mathConstant(
+            if (side == .over) .stack_gap_min else .stack_gap_min,
+            node.style,
+        );
+        const label_vertical = if (side == .over)
+            try base.dimensions.height.add(try gap.add(label.dimensions.depth))
+        else
+            try (try base.dimensions.depth.add(try gap.add(label.dimensions.height))).negate();
+        const shifted_base = try engine.buildShifted(
+            base,
+            try centerOffset(advance, base.dimensions.advance),
+            .zero,
+        );
+        const shifted_label = try engine.buildShifted(
+            label,
+            try centerOffset(advance, label.dimensions.advance),
+            label_vertical,
+        );
+        const children = [_]BuiltNode{ shifted_base, shifted_label };
+        var dimensions = overlayDimensions(&children);
+        dimensions.advance = advance;
+        return .{
+            .index = try engine.builder.addVerticalList(
+                &.{ shifted_base.index, shifted_label.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .ordinary,
+        };
+    }
+
+    fn buildBar(
+        engine: *Engine,
+        node: *const normalize.Node,
+        body_index: normalize.NodeIndex,
+        side: VerticalSide,
+    ) InternalError!BuiltNode {
+        const body = try engine.buildNode(body_index);
+        const thickness = try engine.mathConstant(
+            if (side == .over) .overbar_rule_thickness else .underbar_rule_thickness,
+            node.style,
+        );
+        const gap = try engine.mathConstant(
+            if (side == .over) .overbar_vertical_gap else .underbar_vertical_gap,
+            node.style,
+        );
+        const extra = try engine.mathConstant(
+            if (side == .over) .overbar_extra_ascender else .underbar_extra_descender,
+            node.style,
+        );
+        const rule: BuiltNode = .{
+            .index = try engine.builder.addRule(.{
+                .advance = body.dimensions.advance,
+                .height = thickness,
+                .depth = .zero,
+            }),
+            .dimensions = .{
+                .advance = body.dimensions.advance,
+                .height = thickness,
+                .depth = .zero,
+            },
+        };
+        const vertical = if (side == .over)
+            try body.dimensions.height.add(try gap.add(extra))
+        else
+            try (try body.dimensions.depth.add(try gap.add(try thickness.add(extra)))).negate();
+        const shifted_rule = try engine.buildShifted(rule, .zero, vertical);
+        const children = [_]BuiltNode{ body, shifted_rule };
+        var dimensions = overlayDimensions(&children);
+        dimensions.advance = body.dimensions.advance;
+        return .{
+            .index = try engine.builder.addVerticalList(
+                &.{ body.index, shifted_rule.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .ordinary,
+        };
+    }
+
+    fn buildBrace(
+        engine: *Engine,
+        node: *const normalize.Node,
+        body_index: normalize.NodeIndex,
+        side: VerticalSide,
+    ) InternalError!BuiltNode {
+        const body = try engine.buildNode(body_index);
+        const brace_scalar: u21 = if (side == .over) 0x23de else 0x23df;
+        const brace = try engine.buildStretchy(
+            node,
+            brace_scalar,
+            .horizontal,
+            body.dimensions.advance,
+        );
+        const gap = try engine.mathConstant(
+            if (side == .over) .stretch_stack_gap_above_min else .stretch_stack_gap_below_min,
+            node.style,
+        );
+        const vertical = if (side == .over)
+            try body.dimensions.height.add(try gap.add(brace.dimensions.depth))
+        else
+            try (try body.dimensions.depth.add(try gap.add(brace.dimensions.height))).negate();
+        const shifted_brace = try engine.buildShifted(
+            brace,
+            try centerOffset(body.dimensions.advance, brace.dimensions.advance),
+            vertical,
+        );
+        const children = [_]BuiltNode{ body, shifted_brace };
+        var dimensions = overlayDimensions(&children);
+        dimensions.advance = maxUnit(body.dimensions.advance, brace.dimensions.advance);
+        return .{
+            .index = try engine.builder.addVerticalList(
+                &.{ body.index, shifted_brace.index },
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .atom_class = .ordinary,
+        };
+    }
+
+    fn buildFence(
+        engine: *Engine,
+        node: *const normalize.Node,
+        fence: normalize.Fence,
+    ) InternalError!BuiltNode {
+        const body = try engine.buildNode(fence.body);
+        var target = try body.dimensions.height.add(body.dimensions.depth);
+        target = maxUnit(target, try engine.scaleUnit(
+            engine.constants.delimited_sub_formula_min_height,
+            node.style,
+        ));
+        var children: [3]BuiltNode = undefined;
+        var count: usize = 0;
+        if (fenceScalar(fence.left)) |scalar| {
+            children[count] = try engine.buildStretchy(node, scalar, .vertical, target);
+            count += 1;
+        }
+        children[count] = body;
+        count += 1;
+        if (fenceScalar(fence.right)) |scalar| {
+            children[count] = try engine.buildStretchy(node, scalar, .vertical, target);
+            count += 1;
+        }
+        const dimensions = try horizontalDimensions(children[0..count]);
+        var indices: [3]boxes.NodeIndex = undefined;
+        for (children[0..count], 0..) |child, index| indices[index] = child.index;
+        return .{
+            .index = try engine.builder.addHorizontalList(indices[0..count], dimensions),
+            .dimensions = dimensions,
+            .atom_class = .inner,
+        };
+    }
+
+    fn buildStretchy(
+        engine: *Engine,
+        node: *const normalize.Node,
+        scalar: u21,
+        axis: metrics_module.Axis,
+        target: unit.MathUnit,
+    ) InternalError!BuiltNode {
+        const construction = (try engine.metrics.construction(scalar, axis)) orelse
+            return engine.buildFixedDelimiter(node, scalar);
+        var largest: ?metrics_module.Variant = null;
+        for (0..construction.variants.len) |index| {
+            const candidate = (try construction.variant(index)).?;
+            largest = candidate;
+            if ((try engine.scaleUnit(candidate.size, node.style)).raw >= target.raw) {
+                return engine.buildVariantDelimiter(node, scalar, candidate.glyph, false);
+            }
+        }
+        if (construction.parts.len == 0) {
+            if (largest) |candidate|
+                return engine.buildVariantDelimiter(node, scalar, candidate.glyph, false);
+            return engine.buildFixedDelimiter(node, scalar);
+        }
+
+        var fixed_size = unit.MathUnit.zero;
+        var extender_size = unit.MathUnit.zero;
+        var extender_count: usize = 0;
+        for (0..construction.parts.len) |index| {
+            const part = (try construction.part(index)).?;
+            const size = try engine.scaleUnit(part.full_advance, node.style);
+            if (part.extender) {
+                extender_size = try extender_size.add(size);
+                extender_count += 1;
+            } else fixed_size = try fixed_size.add(size);
+        }
+        var repetitions: usize = 1;
+        if (extender_size.raw > 0 and target.raw > fixed_size.raw) {
+            const missing: i64 = @as(i64, target.raw) - fixed_size.raw;
+            repetitions = @intCast(@max(@as(i64, 1), @divTrunc(missing + extender_size.raw - 1, extender_size.raw)));
+        }
+        const part_count = construction.parts.len - extender_count + extender_count * repetitions;
+        if (part_count > engine.builder.limits.max_delimiter_parts)
+            return error.DelimiterPartLimitExceeded;
+        var parts: ArrayList(BuiltNode) = .empty;
+        defer parts.deinit(engine.builder.allocator);
+        for (0..construction.parts.len) |index| {
+            const part = (try construction.part(index)).?;
+            const copies = if (part.extender) repetitions else 1;
+            for (0..copies) |_| {
+                const scaled = try engine.scaleGlyph(part.glyph, node.style);
+                try parts.append(engine.builder.allocator, try engine.buildGlyphMetrics(scaled));
+            }
+        }
+        var dimensions: boxes.Dimensions = .zero;
+        var indices: ArrayList(boxes.NodeIndex) = .empty;
+        defer indices.deinit(engine.builder.allocator);
+        for (parts.items) |part| {
+            try indices.append(engine.builder.allocator, part.index);
+            if (axis == .horizontal) {
+                dimensions.advance = try dimensions.advance.add(part.dimensions.advance);
+                dimensions.height = maxUnit(dimensions.height, part.dimensions.height);
+                dimensions.depth = maxUnit(dimensions.depth, part.dimensions.depth);
+            } else {
+                dimensions.advance = maxUnit(dimensions.advance, part.dimensions.advance);
+            }
+        }
+        if (axis == .vertical) {
+            const axis_height = try engine.mathConstant(.axis_height, node.style);
+            dimensions.height = try target.scale(1, 2);
+            dimensions.height = try dimensions.height.add(axis_height);
+            dimensions.depth = maxUnit(try target.sub(dimensions.height), .zero);
+        }
+        return .{
+            .index = try engine.builder.addDelimiter(
+                scalar,
+                indices.items,
+                true,
+                dimensions,
+            ),
+            .dimensions = dimensions,
+        };
+    }
+
+    fn buildVariantDelimiter(
+        engine: *Engine,
+        node: *const normalize.Node,
+        scalar: u21,
+        glyph: metrics_module.GlyphMetrics,
+        assembled: bool,
+    ) InternalError!BuiltNode {
+        const scaled = try engine.scaleGlyph(glyph, node.style);
+        const part = try engine.buildGlyphMetrics(scaled);
+        return .{
+            .index = try engine.builder.addDelimiter(
+                scalar,
+                &.{part.index},
+                assembled,
+                part.dimensions,
+            ),
+            .dimensions = part.dimensions,
+        };
+    }
+
+    fn buildGlyphMetrics(
+        engine: *Engine,
+        glyph: metrics_module.GlyphMetrics,
+    ) InternalError!BuiltNode {
+        const dimensions: boxes.Dimensions = .{
+            .advance = glyph.advance,
+            .height = glyph.height,
+            .depth = glyph.depth,
+        };
+        return .{
+            .index = try engine.builder.addGlyphRun(
+                &.{boxes.Glyph.fromMetrics(glyph)},
+                dimensions,
+            ),
+            .dimensions = dimensions,
+            .italic_correction = glyph.italic_correction,
+        };
+    }
+
     fn buildFixedDelimiter(
         engine: *Engine,
         node: *const normalize.Node,
@@ -979,6 +1299,26 @@ fn symbolAtomClass(atom_class: command_registry.AtomClass) atom_spacing.AtomClas
         .binary => .binary,
         .relation => .relation,
         .large_operator => .operator,
+    };
+}
+
+fn fenceScalar(delimiter: @import("../ast.zig").FenceDelimiter) ?u21 {
+    return switch (delimiter) {
+        .left_parenthesis => '(',
+        .right_parenthesis => ')',
+        .left_bracket => '[',
+        .right_bracket => ']',
+        .left_brace => '{',
+        .right_brace => '}',
+        .vertical_bar => '|',
+        .left_angle => 0x27e8,
+        .right_angle => 0x27e9,
+        .left_floor => 0x230a,
+        .right_floor => 0x230b,
+        .left_ceiling => 0x2308,
+        .right_ceiling => 0x2309,
+        .double_vertical => 0x2016,
+        .invisible => null,
     };
 }
 

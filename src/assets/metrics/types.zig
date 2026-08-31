@@ -79,3 +79,38 @@ pub const RawGlyphMetrics = struct {
     italic_correction: i16,
     skew: i16,
 };
+
+pub const Axis = enum(u8) {
+    vertical,
+    horizontal,
+};
+
+pub const RawVariant = struct {
+    glyph_id: u16,
+    advance: u16,
+    size: u16,
+    height: i16,
+    depth: i16,
+    italic_correction: i16,
+    skew: i16,
+};
+
+pub const RawAssemblyPart = struct {
+    glyph_id: u16,
+    advance: u16,
+    height: i16,
+    depth: i16,
+    start_connector: u16,
+    end_connector: u16,
+    full_advance: u16,
+    extender: bool,
+};
+
+pub const RawConstruction = struct {
+    scalar: u21,
+    axis: Axis,
+    variants_start: u16,
+    variants_len: u16,
+    parts_start: u16,
+    parts_len: u16,
+};

@@ -6,6 +6,24 @@ const metric_types = @import("metric_types");
 pub const RawGlyphMetrics = metric_types.RawGlyphMetrics;
 pub const RawMathConstants = metric_types.RawMathConstants;
 
+pub const Variant = struct {
+    metrics: RawGlyphMetrics,
+    advance: u16,
+};
+
+pub const AssemblyPart = struct {
+    metrics: RawGlyphMetrics,
+    start_connector: u16,
+    end_connector: u16,
+    full_advance: u16,
+    extender: bool,
+};
+
+pub const Construction = struct {
+    variants: []Variant,
+    parts: []AssemblyPart,
+};
+
 pub const Error = error{
     InvalidFont,
     MissingTable,
@@ -133,6 +151,10 @@ pub const Font = struct {
 
     pub fn glyphMetrics(font: Font, scalar: u21) Error!?RawGlyphMetrics {
         const glyph_id = try font.glyphIndex(scalar) orelse return null;
+        return try font.glyphMetricsById(scalar, glyph_id);
+    }
+
+    fn glyphMetricsById(font: Font, scalar: u21, glyph_id: u16) Error!RawGlyphMetrics {
         if (glyph_id >= font.num_glyphs) return error.InvalidTable;
 
         const advance_index = if (glyph_id < font.number_of_h_metrics)
@@ -171,6 +193,94 @@ pub const Font = struct {
             .italic_correction = italic orelse 0,
             .skew = std.math.cast(i16, skew_i32) orelse return error.Overflow,
         };
+    }
+
+    pub fn mathConstructionAlloc(
+        font: Font,
+        allocator: std.mem.Allocator,
+        scalar: u21,
+        axis: metric_types.Axis,
+    ) (Error || std.mem.Allocator.Error)!?Construction {
+        const base_glyph = try font.glyphIndex(scalar) orelse return null;
+        const variants_offset = try readTableU16(font.data, font.math, 8);
+        if (variants_offset == 0) return null;
+        const variants_start = try checkedAdd(font.math.offset, variants_offset);
+        const variants_table = Table{
+            .offset = variants_start,
+            .length = try remainingIn(font.math, variants_start),
+        };
+        _ = try tableSlice(font.data, variants_table, 10);
+        const coverage_offset = try readTableU16(
+            font.data,
+            variants_table,
+            if (axis == .vertical) 2 else 4,
+        );
+        const vertical_count = try readTableU16(font.data, variants_table, 6);
+        const axis_count = try readTableU16(
+            font.data,
+            variants_table,
+            if (axis == .vertical) 6 else 8,
+        );
+        if (coverage_offset == 0 or axis_count == 0) return null;
+        const coverage_start = try checkedAdd(variants_table.offset, coverage_offset);
+        const coverage = Table{
+            .offset = coverage_start,
+            .length = try remainingIn(variants_table, coverage_start),
+        };
+        const coverage_index = try coverageIndex(font.data, coverage, base_glyph) orelse return null;
+        if (coverage_index >= axis_count) return error.InvalidTable;
+        const construction_offsets = try checkedAdd(
+            10,
+            try checkedMul(if (axis == .vertical) @as(usize, coverage_index) else @as(usize, vertical_count) + coverage_index, 2),
+        );
+        const construction_offset = try readTableU16(font.data, variants_table, construction_offsets);
+        if (construction_offset == 0) return error.InvalidTable;
+        const construction_start = try checkedAdd(variants_table.offset, construction_offset);
+        const construction = Table{
+            .offset = construction_start,
+            .length = try remainingIn(variants_table, construction_start),
+        };
+        _ = try tableSlice(font.data, construction, 4);
+        const assembly_offset = try readTableU16(font.data, construction, 0);
+        const variant_count = try readTableU16(font.data, construction, 2);
+        _ = try tableSlice(font.data, construction, try checkedAdd(4, try checkedMul(variant_count, 4)));
+
+        const variants = try allocator.alloc(Variant, variant_count);
+        errdefer allocator.free(variants);
+        for (variants, 0..) |*variant, index| {
+            const record = 4 + index * 4;
+            const glyph_id = try readTableU16(font.data, construction, record);
+            variant.* = .{
+                .metrics = try font.glyphMetricsById(scalar, glyph_id),
+                .advance = try readTableU16(font.data, construction, record + 2),
+            };
+        }
+
+        var parts: []AssemblyPart = &.{};
+        if (assembly_offset != 0) {
+            const assembly_start = try checkedAdd(construction.offset, assembly_offset);
+            const assembly = Table{
+                .offset = assembly_start,
+                .length = try remainingIn(construction, assembly_start),
+            };
+            _ = try tableSlice(font.data, assembly, 6);
+            const part_count = try readTableU16(font.data, assembly, 4);
+            _ = try tableSlice(font.data, assembly, try checkedAdd(6, try checkedMul(part_count, 10)));
+            parts = try allocator.alloc(AssemblyPart, part_count);
+            errdefer allocator.free(parts);
+            for (parts, 0..) |*part, index| {
+                const record = 6 + index * 10;
+                const glyph_id = try readTableU16(font.data, assembly, record);
+                part.* = .{
+                    .metrics = try font.glyphMetricsById(scalar, glyph_id),
+                    .start_connector = try readTableU16(font.data, assembly, record + 2),
+                    .end_connector = try readTableU16(font.data, assembly, record + 4),
+                    .full_advance = try readTableU16(font.data, assembly, record + 6),
+                    .extender = (try readTableU16(font.data, assembly, record + 8) & 1) != 0,
+                };
+            }
+        }
+        return .{ .variants = variants, .parts = parts };
     }
 
     fn glyphOffset(font: Font, glyph_id: u16) Error!usize {

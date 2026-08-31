@@ -382,7 +382,7 @@ Each slice is committed independently and leaves all earlier gates passing:
 2. Generate and validate one pinned metric set; add leaf, row, atom-spacing,
    and explicit-spacing layout.
 3. Add scripts, limits, fractions, binomials, and roots. **Implemented.**
-4. Add accents, annotations, fences, and delimiter assembly.
+4. Add accents, annotations, fences, and delimiter assembly. **Implemented.**
 5. Add tables, arrays, alignment and split forms, multline, and column
    separators.
 6. Add scoped alphabets, styles, sizes, colors, and flat text.

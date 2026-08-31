@@ -85,9 +85,10 @@ pub const Document = struct {
 };
 
 /// Optional pre-1.0 fixed-point visual layout API. It currently accepts rows,
-/// metric-backed leaves, automatic and explicit spacing, side scripts, and
-/// operator limits, fractions, binomials, and roots; other normalized
-/// structures return a typed `unsupported_node` failure.
+/// metric-backed leaves, automatic and explicit spacing, scripts, operator
+/// limits, fractions, roots, accents, annotations, bars, braces, and stretchy
+/// fences; other normalized structures return a typed `unsupported_node`
+/// failure.
 pub const layout = struct {
     pub const unit = internal_layout.unit;
     pub const metrics = internal_layout.metrics;
@@ -955,7 +956,7 @@ test "public layout reports missing glyphs unsupported nodes and limits" {
     try std.testing.expectEqual(Span{ .start = 0, .end = 4 }, missing.span);
     try std.testing.expectEqual(@as(?u21, 0x1f600), missing.scalar);
 
-    var unsupported_parse = try parse(std.testing.allocator, "\\hat{x}", .{});
+    var unsupported_parse = try parse(std.testing.allocator, "\\mathrm{x}", .{});
     defer unsupported_parse.deinit();
     const unsupported_document = try expectDocument(unsupported_parse);
     var unsupported_result = try layout.layoutAlloc(
@@ -980,6 +981,35 @@ test "public layout reports missing glyphs unsupported nodes and limits" {
         layout.metrics.stix_two_math,
         .{ .max_boxes = 1 },
     ));
+}
+
+test "public layout covers accents annotations bars braces and stretchy fences" {
+    const source =
+        "\\hat{x}+\\widehat{x+y}+\\overline{x}+\\underline{x}+" ++
+        "\\overset{n}{x}+\\underset{k}{x}+" ++
+        "\\overbrace{xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx}+\\underbrace{x+y}+" ++
+        "\\left(\\frac{\\frac{\\frac{\\frac{x}{x}}{x}}{x}}{x}\\right)";
+    var parse_result = try parse(std.testing.allocator, source, .{});
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit();
+    const tree = switch (result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+0302") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+23DE") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+0028") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "assembled=true") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "(rule ") != null);
 }
 
 test "public leaf layout covers numbers flat text and named operators" {
@@ -1119,6 +1149,22 @@ test "public fraction and root layout cleans up every allocation failure" {
     var parse_result = try parse(
         std.testing.allocator,
         "\\frac{\\sqrt[3]{x}}{\\binom{n}{k}}^2",
+        .{},
+    );
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseLayoutAllocationFailures,
+        .{&document},
+    );
+}
+
+test "public stretchy layout cleans up every allocation failure" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "\\widehat{x+y}+\\overbrace{xxxxxxxxxxxxxxxx}+" ++
+            "\\left(\\frac{\\frac{x}{y}}{z}\\right)",
         .{},
     );
     defer parse_result.deinit();

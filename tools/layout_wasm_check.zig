@@ -31,7 +31,8 @@ export fn mathLayoutBoxProbe() usize {
 export fn mathSemanticLayoutProbe() usize {
     var parsed = math.parse(
         std.heap.wasm_allocator,
-        "x_2^3+\\int\\limits_0^1+\\frac{\\sqrt[3]{x}}{\\binom{n}{k}}",
+        "x_2^3+\\int\\limits_0^1+\\frac{\\sqrt[3]{x}}{\\binom{n}{k}}+" ++
+            "\\widehat{x+y}+\\overset{n}{x}+\\left(\\frac{x}{y}\\right)",
         .{},
     ) catch return 0;
     defer parsed.deinit();

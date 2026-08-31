@@ -27,6 +27,21 @@ pub const GlyphMetrics = struct {
     skew: MathUnit,
 };
 
+pub const Axis = raw_types.Axis;
+
+pub const AssemblyPart = struct {
+    glyph: GlyphMetrics,
+    start_connector: MathUnit,
+    end_connector: MathUnit,
+    full_advance: MathUnit,
+    extender: bool,
+};
+
+pub const Variant = struct {
+    glyph: GlyphMetrics,
+    size: MathUnit,
+};
+
 pub const MathConstants = struct {
     script_percent_scale_down: i16,
     script_script_percent_scale_down: i16,
@@ -48,6 +63,9 @@ const Data = struct {
     units_per_em: u16,
     raw_glyphs: []const raw_types.RawGlyphMetrics,
     raw_constants: raw_types.RawMathConstants,
+    raw_variants: []const raw_types.RawVariant,
+    raw_assembly_parts: []const raw_types.RawAssemblyPart,
+    raw_constructions: []const raw_types.RawConstruction,
 };
 
 /// A validated immutable metric set. Its backing `Data` type is private so
@@ -97,6 +115,66 @@ pub const MetricSet = struct {
         return result;
     }
 
+    pub const Construction = struct {
+        variants: []const raw_types.RawVariant,
+        parts: []const raw_types.RawAssemblyPart,
+        set: MetricSet,
+        scalar: u21,
+
+        pub fn variant(self: Construction, index: usize) Error!?Variant {
+            if (index >= self.variants.len) return null;
+            const raw = self.variants[index];
+            return .{
+                .glyph = try self.set.convertVariant(self.scalar, raw),
+                .size = try self.set.convert(raw.size),
+            };
+        }
+
+        pub fn part(self: Construction, index: usize) Error!?AssemblyPart {
+            if (index >= self.parts.len) return null;
+            const raw = self.parts[index];
+            return .{
+                .glyph = try self.set.convertVariant(self.scalar, .{
+                    .glyph_id = raw.glyph_id,
+                    .advance = raw.advance,
+                    .size = raw.full_advance,
+                    .height = raw.height,
+                    .depth = raw.depth,
+                    .italic_correction = 0,
+                    .skew = 0,
+                }),
+                .start_connector = try self.set.convert(raw.start_connector),
+                .end_connector = try self.set.convert(raw.end_connector),
+                .full_advance = try self.set.convert(raw.full_advance),
+                .extender = raw.extender,
+            };
+        }
+    };
+
+    pub fn construction(set: MetricSet, scalar: u21, axis: Axis) Error!?Construction {
+        for (set.data.raw_constructions) |raw| {
+            if (raw.scalar != scalar or raw.axis != axis) continue;
+            const variant_start: usize = raw.variants_start;
+            const variant_len: usize = raw.variants_len;
+            const part_start: usize = raw.parts_start;
+            const part_len: usize = raw.parts_len;
+            if (variant_start > set.data.raw_variants.len or
+                variant_len > set.data.raw_variants.len - variant_start or
+                part_start > set.data.raw_assembly_parts.len or
+                part_len > set.data.raw_assembly_parts.len - part_start)
+            {
+                return error.InvalidMetricSet;
+            }
+            return .{
+                .variants = set.data.raw_variants[variant_start .. variant_start + variant_len],
+                .parts = set.data.raw_assembly_parts[part_start .. part_start + part_len],
+                .set = set,
+                .scalar = scalar,
+            };
+        }
+        return null;
+    }
+
     pub fn validate(set: MetricSet) Error!void {
         if (set.data.units_per_em == 0 or set.data.raw_glyphs.len == 0) return error.InvalidMetricSet;
         var previous: ?u21 = null;
@@ -106,6 +184,9 @@ pub const MetricSet = struct {
             _ = try set.convertGlyph(raw);
             previous = raw.scalar;
         }
+        for (set.data.raw_constructions) |raw| {
+            _ = try set.construction(raw.scalar, raw.axis) orelse return error.InvalidMetricSet;
+        }
         _ = try set.constants();
     }
 
@@ -113,6 +194,19 @@ pub const MetricSet = struct {
         if (raw.height < 0 or raw.depth < 0) return error.InvalidMetricSet;
         return .{
             .scalar = raw.scalar,
+            .glyph_id = raw.glyph_id,
+            .advance = try set.convert(raw.advance),
+            .height = try set.convert(raw.height),
+            .depth = try set.convert(raw.depth),
+            .italic_correction = try set.convert(raw.italic_correction),
+            .skew = try set.convert(raw.skew),
+        };
+    }
+
+    fn convertVariant(set: MetricSet, scalar: u21, raw: raw_types.RawVariant) Error!GlyphMetrics {
+        if (raw.height < 0 or raw.depth < 0) return error.InvalidMetricSet;
+        return .{
+            .scalar = scalar,
             .glyph_id = raw.glyph_id,
             .advance = try set.convert(raw.advance),
             .height = try set.convert(raw.height),
@@ -137,6 +231,9 @@ const stix_two_math_data: Data = .{
     .units_per_em = generated.stix_two_math.units_per_em,
     .raw_glyphs = &generated.stix_two_math.glyphs,
     .raw_constants = generated.stix_two_math.constants,
+    .raw_variants = &generated.stix_two_math.variants,
+    .raw_assembly_parts = &generated.stix_two_math.assembly_parts,
+    .raw_constructions = &generated.stix_two_math.constructions,
 };
 
 pub const stix_two_math: MetricSet = .{ .data = &stix_two_math_data };
@@ -163,7 +260,21 @@ test "missing glyph and forged metric data are explicit" {
         .units_per_em = 0,
         .raw_glyphs = stix_two_math_data.raw_glyphs[0..1],
         .raw_constants = stix_two_math_data.raw_constants,
+        .raw_variants = stix_two_math_data.raw_variants,
+        .raw_assembly_parts = stix_two_math_data.raw_assembly_parts,
+        .raw_constructions = stix_two_math_data.raw_constructions,
     };
     const invalid: MetricSet = .{ .data = &invalid_data };
     try std.testing.expectError(error.InvalidMetricSet, invalid.validate());
+}
+
+test "stretchy constructions expose variants and bounded assembly parts" {
+    const parenthesis = (try stix_two_math.construction('(', .vertical)).?;
+    try std.testing.expect(parenthesis.variants.len > 1);
+    try std.testing.expect(parenthesis.parts.len > 0);
+    const largest = (try parenthesis.variant(parenthesis.variants.len - 1)).?;
+    try std.testing.expect(largest.glyph.height.raw + largest.glyph.depth.raw > 0);
+    try std.testing.expect(largest.size.raw > 0);
+    const part = (try parenthesis.part(0)).?;
+    try std.testing.expect(part.full_advance.raw > 0);
 }
