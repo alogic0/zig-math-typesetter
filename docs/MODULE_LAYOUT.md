@@ -29,6 +29,12 @@ root.zig
   |
   +-- normalize.zig
   |
+  +-- layout/root.zig
+  |       +-- unit.zig
+  |       +-- metrics.zig ---- assets/metrics/*.zig
+  |       +-- box.zig
+  |       +-- debug.zig
+  |
   +-- render/mathml.zig
   +-- render/debug.zig
   +-- render/html.zig (future)
@@ -61,6 +67,9 @@ owned output or a diagnostic. Allocator and writer failures remain Zig errors.
 
 The package root remains orchestration only; parsing, normalization, and output
 behavior stay in their internal modules.
+
+The optional `layout` namespace exposes the pre-1.0 fixed-point metric and box
+foundation. It does not yet expose normalized-tree layout or HTML rendering.
 
 ### `src/internal.zig`
 
@@ -342,6 +351,24 @@ bounds normalized storage. The normalized document owns its allocations and has
 exhaustive allocation-failure coverage. Its source spans remain valid while the
 corresponding parsed document is alive.
 
+## Visual layout foundation
+
+### `src/layout/`
+
+`unit.zig` defines signed checked fixed-point math units with 65,536 units per
+em. `metrics.zig` provides immutable binary-search lookup over the generated
+STIX Two Math table and converts design units without runtime allocation.
+
+`box.zig` owns bounded node, child-index, and glyph arrays for glyph runs,
+lists, kerns, rules, overlaps, shifts, delimiters, and accessibility
+boundaries. Builders accept only existing child indices, making every finished
+tree acyclic. Each tree records checked dimensions and subtree depth;
+allocation and limit failures clean up transactional appends.
+
+`debug.zig` emits a deterministic integer-unit tree for layout tests. Font
+parsing remains in `tools/`; runtime modules import only the reviewed generated
+data under `src/assets/metrics/`. See [Font Metric Assets](FONT_METRICS.md).
+
 ## Output backends
 
 ### `src/render/mathml.zig`
@@ -399,9 +426,10 @@ allocation-failure, and freestanding-Wasm tests cover the backend.
 
 ### `src/render/html.zig`
 
-Reserved for a future KaTeX-style HTML/CSS layout backend. It remains outside
-the MathML phase because it requires font metrics, layout primitives, CSS,
-assets, and a substantially broader security and compatibility contract.
+Reserved for the future KaTeX-style HTML/CSS serializer and semantic layout
+algorithms. The metric and box prerequisites now exist, while CSS, visual
+serialization, and normalized-tree layout remain outside the production
+MathML path.
 
 Its approved pre-implementation contract is
 [HTML/CSS Backend Design](HTML_CSS_BACKEND_DESIGN.md).

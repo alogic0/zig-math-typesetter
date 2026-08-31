@@ -3,7 +3,8 @@
 ## Status
 
 The current main branch builds on the published 0.4.0 package. Milestones 0
-through 8 are complete. The library includes
+through 8 are complete. Work on the optional visual backend has started with a
+pinned font-metric generator and fixed-point layout-box foundation. The library includes
 bounded parsing, the documented 263-entry command registry, optional bounded
 token macros, restricted declaration-buffer parsing, backend-neutral
 normalization, safe Presentation MathML, staged
@@ -172,7 +173,9 @@ normalizer --- backend-neutral math tree
         |
         +-- MathML renderer
         +-- debug-tree renderer
-        +-- HTML/CSS renderer (future)
+        +-- fixed-point visual layout (foundation implemented)
+                |
+                +-- HTML/CSS renderer (future)
 ```
 
 Parse and normalize the complete expression before writing output. Invalid

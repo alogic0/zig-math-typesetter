@@ -7,6 +7,11 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- A checked fixed-point math unit, immutable STIX metric provider, bounded
+  owned layout-box tree, deterministic layout debugger, and freestanding-Wasm
+  compile probe for the optional visual backend.
+- A reproducible, bounds-checked OpenType generator and pinned STIX Two Math
+  2.13 metric table with recorded source and generated hashes.
 - A bounded AMS `split` environment with exactly one fixed right/left alignment
   pair per row.
 - A concrete HTML/CSS backend design covering fixed-point layout, font metrics,

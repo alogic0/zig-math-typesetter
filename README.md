@@ -34,6 +34,10 @@ recursion, invocation, token, and byte limits.
 Separate declaration buffers can be parsed through a restricted,
 allocator-owned `\newcommand` API without enabling definition commands inside
 expressions.
+The optional pre-1.0 `layout` namespace provides pinned STIX Two Math metrics,
+checked fixed-point units, and a bounded owned visual box tree. It is groundwork
+for the planned HTML/CSS backend and does not yet lay out normalized expressions
+or emit HTML.
 Scoped `\mathrm`, `\mathbf`, `\mathit`, `\mathsf`, `\mathtt`, `\mathbb`,
 `\mathcal`, and `\mathfrak` alphabets render Latin letters and available digits
 through the MathML Core-compatible mathematical alphanumeric Unicode
@@ -62,6 +66,7 @@ environment commands.
 
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [HTML/CSS backend design](docs/HTML_CSS_BACKEND_DESIGN.md)
+- [Font metric assets](docs/FONT_METRICS.md)
 - [Module layout](docs/MODULE_LAYOUT.md)
 - [Supported commands](docs/SUPPORTED_COMMANDS.md)
 

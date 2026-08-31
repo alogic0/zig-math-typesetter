@@ -1,0 +1,29 @@
+//! Build-only adapter proving the optional metric and box core is freestanding.
+
+const std = @import("std");
+const math = @import("math_typesetter");
+
+export fn mathLayoutMetricProbe(scalar: u32) i32 {
+    if (scalar > 0x10ffff) return -1;
+    const glyph = math.layout.metrics.stix_two_math.glyph(@intCast(scalar)) catch return -1;
+    return if (glyph) |value| value.advance.raw else 0;
+}
+
+export fn mathLayoutUnitProbe(value: i32) i32 {
+    const scaled = math.layout.unit.MathUnit.fromFontUnits(value, 1000) catch return -1;
+    return scaled.raw;
+}
+
+export fn mathLayoutBoxProbe() usize {
+    const value = (math.layout.metrics.stix_two_math.glyph('x') catch return 0) orelse return 0;
+    var builder = math.layout.box.Builder.init(std.heap.wasm_allocator, .{}) catch return 0;
+    defer builder.deinit();
+    const glyph = builder.addGlyphRun(&.{math.layout.box.Glyph.fromMetrics(value)}, .{
+        .advance = value.advance,
+        .height = value.height,
+        .depth = value.depth,
+    }) catch return 0;
+    var tree = builder.finish(glyph) catch return 0;
+    defer tree.deinit();
+    return tree.nodeCount();
+}

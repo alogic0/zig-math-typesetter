@@ -15,6 +15,7 @@ pub const version = "0.4.0";
 pub const diagnostic = @import("diagnostic.zig");
 pub const limits = @import("limits.zig");
 pub const options = @import("options.zig");
+pub const layout = @import("layout/root.zig");
 
 pub const Span = diagnostic.Span;
 pub const DiagnosticCode = diagnostic.Code;

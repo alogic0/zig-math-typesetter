@@ -2,10 +2,21 @@
 
 ## Status
 
-This document defines the contract for a future KaTeX-style visual HTML/CSS
-backend. It is an implementation prerequisite, not a compatibility claim or a
-commitment to reproduce KaTeX markup. The existing Presentation MathML backend
-remains the production default.
+This document defines the contract for a staged KaTeX-style visual HTML/CSS
+backend. The metric bootstrap and layout foundation are implemented; semantic
+layout algorithms and HTML serialization remain future slices. This is not a
+compatibility claim or a commitment to reproduce KaTeX markup. The existing
+Presentation MathML backend remains the production default.
+
+Implemented groundwork includes the pinned STIX Two Math 2.13 generator and
+compiled metric set, checked fixed-point `MathUnit`, immutable metric lookup,
+bounded owned box trees, deterministic box debugging, native tests, and a
+freestanding-Wasm compile probe.
+
+With the package's pinned Zig compiler, the `ReleaseSmall` freestanding probe
+that retains metric lookup and box construction is 50,433 bytes. This is an
+early core measurement rather than the eventual full-backend size, but leaves
+substantial room under the 200 KiB pre-font target.
 
 The backend must consume the existing normalized semantic tree. Parser and
 normalization nodes must not gain HTML tags, CSS classes, font names, or pixel

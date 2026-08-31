@@ -153,10 +153,24 @@ pub fn build(b: *std.Build) void {
         }),
     });
     wasm_internal_check.entry = .disabled;
+    const wasm_layout_check = b.addExecutable(.{
+        .name = "math-typesetter-layout-wasm-check",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/layout_wasm_check.zig"),
+            .target = wasm_target,
+            .optimize = optimize,
+            .imports = &.{.{
+                .name = "math_typesetter",
+                .module = wasm_math_module,
+            }},
+        }),
+    });
+    wasm_layout_check.entry = .disabled;
     const wasm_check_step = b.step(
         "check-wasm",
         "Compile public and internal package paths for wasm32-freestanding",
     );
     wasm_check_step.dependOn(&wasm_check.step);
     wasm_check_step.dependOn(&wasm_internal_check.step);
+    wasm_check_step.dependOn(&wasm_layout_check.step);
 }
