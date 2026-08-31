@@ -52,3 +52,29 @@ export fn mathSemanticLayoutProbe() usize {
         .failure => 0,
     };
 }
+
+export fn mathTableLayoutProbe() usize {
+    var parsed = math.parse(
+        std.heap.wasm_allocator,
+        "\\begin{array}{l|cr}a&b&c\\\\xx&y&z\\end{array}+" ++
+            "\\begin{split}a&=b\\\\&=c\\end{split}+" ++
+            "\\begin{multline}a+b\\\\c+d\\end{multline}",
+        .{ .profile = .ams },
+    ) catch return 0;
+    defer parsed.deinit();
+    const document = switch (parsed) {
+        .document => |*value| value,
+        .diagnostic => return 0,
+    };
+    var result = math.layout.layoutAlloc(
+        std.heap.wasm_allocator,
+        document,
+        math.layout.metrics.stix_two_math,
+        .{},
+    ) catch return 0;
+    defer result.deinit();
+    return switch (result) {
+        .tree => |tree| tree.nodeCount(),
+        .failure => 0,
+    };
+}

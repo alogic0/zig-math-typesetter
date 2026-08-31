@@ -4,6 +4,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const ArrayList = std.ArrayList;
 const command_registry = @import("../command_registry.zig");
+const ast = @import("../ast.zig");
 const diagnostic = @import("../diagnostic.zig");
 const normalize = @import("../normalize.zig");
 const boxes = @import("box.zig");
@@ -93,13 +94,13 @@ const Engine = struct {
             .overset => |annotation| engine.buildAnnotation(node, annotation, .over),
             .underset => |annotation| engine.buildAnnotation(node, annotation, .under),
             .fence => |fence| engine.buildFence(node, fence),
+            .table => |table| engine.buildTable(node, table, null),
+            .array => |array| engine.buildArray(node, array),
             .parenthesized_modulo,
             .math_alphabet,
             .math_style,
             .math_size,
             .math_color,
-            .table,
-            .array,
             .table_row,
             .column_alignment,
             => engine.fail(.unsupported_node, node.span, null),
@@ -832,6 +833,264 @@ const Engine = struct {
         };
     }
 
+    fn buildArray(
+        engine: *Engine,
+        node: *const normalize.Node,
+        array: normalize.Array,
+    ) InternalError!BuiltNode {
+        const table_node = engine.normalized.node(array.table) orelse
+            return engine.fail(.invalid_document, node.span, null);
+        const table = switch (table_node.data) {
+            .table => |value| value,
+            else => return engine.fail(.invalid_document, node.span, null),
+        };
+        return engine.buildTable(table_node, table, array.columns);
+    }
+
+    fn buildTable(
+        engine: *Engine,
+        node: *const normalize.Node,
+        table: normalize.Table,
+        array_columns: ?normalize.ChildRange,
+    ) InternalError!BuiltNode {
+        const row_indices = engine.normalized.children(table.rows) orelse
+            return engine.fail(.invalid_document, node.span, null);
+        if (row_indices.len == 0) return engine.buildKern(.zero);
+
+        var cells: ArrayList(BuiltNode) = .empty;
+        defer cells.deinit(engine.builder.allocator);
+        var row_starts: ArrayList(usize) = .empty;
+        defer row_starts.deinit(engine.builder.allocator);
+        var row_lengths: ArrayList(usize) = .empty;
+        defer row_lengths.deinit(engine.builder.allocator);
+        var column_widths: ArrayList(unit.MathUnit) = .empty;
+        defer column_widths.deinit(engine.builder.allocator);
+        var row_heights: ArrayList(unit.MathUnit) = .empty;
+        defer row_heights.deinit(engine.builder.allocator);
+        var row_depths: ArrayList(unit.MathUnit) = .empty;
+        defer row_depths.deinit(engine.builder.allocator);
+
+        for (row_indices) |row_index| {
+            const row_node = engine.normalized.node(row_index) orelse
+                return engine.fail(.invalid_document, node.span, null);
+            const row = switch (row_node.data) {
+                .table_row => |value| value,
+                else => return engine.fail(.invalid_document, row_node.span, null),
+            };
+            const normalized_cells = engine.normalized.children(row.cells) orelse
+                return engine.fail(.invalid_document, row_node.span, null);
+            try row_starts.append(engine.builder.allocator, cells.items.len);
+            try row_lengths.append(engine.builder.allocator, normalized_cells.len);
+            while (column_widths.items.len < normalized_cells.len)
+                try column_widths.append(engine.builder.allocator, .zero);
+            var height = unit.MathUnit.zero;
+            var depth = unit.MathUnit.zero;
+            for (normalized_cells, 0..) |cell_index, column| {
+                const cell = try engine.buildNode(cell_index);
+                try cells.append(engine.builder.allocator, cell);
+                column_widths.items[column] = maxUnit(
+                    column_widths.items[column],
+                    cell.dimensions.advance,
+                );
+                height = maxUnit(height, cell.dimensions.height);
+                depth = maxUnit(depth, cell.dimensions.depth);
+            }
+            try row_heights.append(engine.builder.allocator, height);
+            try row_depths.append(engine.builder.allocator, depth);
+        }
+
+        const columns = if (array_columns) |range|
+            engine.normalized.children(range) orelse
+                return engine.fail(.invalid_document, node.span, null)
+        else
+            null;
+        if (columns) |values| if (values.len != column_widths.items.len)
+            return engine.fail(.invalid_document, node.span, null);
+
+        const half_em = try engine.scaleUnit(
+            try unit.MathUnit.fromRatio(1, unit.MathUnit.per_em, 2),
+            node.style,
+        );
+        const leading = try engine.mathConstant(.math_leading, node.style);
+        const separator_thickness = try engine.mathConstant(.fraction_rule_thickness, node.style);
+        var built_rows: ArrayList(BuiltNode) = .empty;
+        defer built_rows.deinit(engine.builder.allocator);
+        for (row_indices, 0..) |_, row_number| {
+            var children: ArrayList(BuiltNode) = .empty;
+            defer children.deinit(engine.builder.allocator);
+            const start = row_starts.items[row_number];
+            const len = row_lengths.items[row_number];
+            for (cells.items[start .. start + len], 0..) |cell, column| {
+                if (column != 0) {
+                    try children.append(engine.builder.allocator, try engine.buildKern(half_em));
+                    if (columns) |values| {
+                        const metadata = engine.normalized.node(values[column - 1]) orelse
+                            return engine.fail(.invalid_document, node.span, null);
+                        const alignment = switch (metadata.data) {
+                            .column_alignment => |value| value,
+                            else => return engine.fail(.invalid_document, metadata.span, null),
+                        };
+                        if (alignment.hasSeparator()) {
+                            const rule_dimensions: boxes.Dimensions = .{
+                                .advance = separator_thickness,
+                                .height = row_heights.items[row_number],
+                                .depth = row_depths.items[row_number],
+                            };
+                            try children.append(engine.builder.allocator, .{
+                                .index = try engine.builder.addRule(rule_dimensions),
+                                .dimensions = rule_dimensions,
+                            });
+                            try children.append(engine.builder.allocator, try engine.buildKern(half_em));
+                        }
+                    }
+                }
+                const alignment = try engine.tableAlignment(
+                    node,
+                    table.kind,
+                    columns,
+                    column,
+                    row_number,
+                    row_indices.len,
+                );
+                const horizontal = switch (alignment) {
+                    .left => unit.MathUnit.zero,
+                    .center => try centerOffset(column_widths.items[column], cell.dimensions.advance),
+                    .right => try column_widths.items[column].sub(cell.dimensions.advance),
+                    else => unreachable,
+                };
+                const aligned = try engine.buildShifted(cell, horizontal, .zero);
+                var padded_dimensions = aligned.dimensions;
+                padded_dimensions.advance = column_widths.items[column];
+                const padded: BuiltNode = .{
+                    .index = try engine.builder.addHorizontalList(&.{aligned.index}, padded_dimensions),
+                    .dimensions = padded_dimensions,
+                };
+                try children.append(engine.builder.allocator, padded);
+                if (column + 1 != len)
+                    try children.append(engine.builder.allocator, try engine.buildKern(half_em));
+            }
+            const dimensions = try horizontalDimensions(children.items);
+            var indices: ArrayList(boxes.NodeIndex) = .empty;
+            defer indices.deinit(engine.builder.allocator);
+            for (children.items) |child| try indices.append(engine.builder.allocator, child.index);
+            try built_rows.append(engine.builder.allocator, .{
+                .index = try engine.builder.addHorizontalList(indices.items, dimensions),
+                .dimensions = dimensions,
+            });
+        }
+
+        var total = unit.MathUnit.zero;
+        for (built_rows.items, 0..) |row, index| {
+            total = try total.add(try row.dimensions.height.add(row.dimensions.depth));
+            if (index + 1 != built_rows.items.len) total = try total.add(leading);
+        }
+        const axis_height = try engine.mathConstant(.axis_height, node.style);
+        var table_height = try total.scale(1, 2);
+        table_height = try table_height.add(axis_height);
+        const table_depth = maxUnit(try total.sub(table_height), .zero);
+        var positioned: ArrayList(BuiltNode) = .empty;
+        defer positioned.deinit(engine.builder.allocator);
+        var consumed = unit.MathUnit.zero;
+        var table_advance = unit.MathUnit.zero;
+        for (built_rows.items, 0..) |row, index| {
+            var vertical = try table_height.sub(consumed);
+            vertical = try vertical.sub(row.dimensions.height);
+            const horizontal = try centerOffset(
+                tableAdvance(built_rows.items),
+                row.dimensions.advance,
+            );
+            const shifted = try engine.buildShifted(row, horizontal, vertical);
+            try positioned.append(engine.builder.allocator, shifted);
+            table_advance = maxUnit(table_advance, shifted.dimensions.advance);
+            consumed = try consumed.add(try row.dimensions.height.add(row.dimensions.depth));
+            if (index + 1 != built_rows.items.len) consumed = try consumed.add(leading);
+        }
+        var positioned_indices: ArrayList(boxes.NodeIndex) = .empty;
+        defer positioned_indices.deinit(engine.builder.allocator);
+        for (positioned.items) |row| try positioned_indices.append(engine.builder.allocator, row.index);
+        const core_dimensions: boxes.Dimensions = .{
+            .advance = table_advance,
+            .height = table_height,
+            .depth = table_depth,
+        };
+        const core: BuiltNode = .{
+            .index = try engine.builder.addVerticalList(positioned_indices.items, core_dimensions),
+            .dimensions = core_dimensions,
+            .atom_class = .inner,
+        };
+        return engine.wrapTableDelimiters(node, table.kind, core);
+    }
+
+    fn tableAlignment(
+        engine: *Engine,
+        node: *const normalize.Node,
+        kind: ast.TableKind,
+        columns: ?[]const normalize.NodeIndex,
+        column: usize,
+        row: usize,
+        row_count: usize,
+    ) InternalError!ast.ColumnAlignment {
+        return switch (kind) {
+            .aligned, .aligned_at, .split => if (column % 2 == 0) .right else .left,
+            .multline => if (row_count == 1)
+                .center
+            else if (row == 0)
+                .left
+            else if (row + 1 == row_count)
+                .right
+            else
+                .center,
+            .array => if (columns) |values| metadata: {
+                const metadata_node = engine.normalized.node(values[column]) orelse
+                    return engine.fail(.invalid_document, node.span, null);
+                break :metadata switch (metadata_node.data) {
+                    .column_alignment => |value| value.withoutSeparator(),
+                    else => return engine.fail(.invalid_document, metadata_node.span, null),
+                };
+            } else return engine.fail(.invalid_document, node.span, null),
+            .cases => if (column == 0) .left else .left,
+            else => .center,
+        };
+    }
+
+    fn wrapTableDelimiters(
+        engine: *Engine,
+        node: *const normalize.Node,
+        kind: ast.TableKind,
+        core: BuiltNode,
+    ) InternalError!BuiltNode {
+        const delimiters: struct { left: ?u21, right: ?u21 } = switch (kind) {
+            .parenthesized_matrix => .{ .left = '(', .right = ')' },
+            .bracketed_matrix => .{ .left = '[', .right = ']' },
+            .braced_matrix => .{ .left = '{', .right = '}' },
+            .determinant => .{ .left = '|', .right = '|' },
+            .double_determinant => .{ .left = 0x2016, .right = 0x2016 },
+            .cases => .{ .left = '{', .right = null },
+            else => return core,
+        };
+        const target = try core.dimensions.height.add(core.dimensions.depth);
+        var children: [3]BuiltNode = undefined;
+        var count: usize = 0;
+        if (delimiters.left) |scalar| {
+            children[count] = try engine.buildStretchy(node, scalar, .vertical, target);
+            count += 1;
+        }
+        children[count] = core;
+        count += 1;
+        if (delimiters.right) |scalar| {
+            children[count] = try engine.buildStretchy(node, scalar, .vertical, target);
+            count += 1;
+        }
+        const dimensions = try horizontalDimensions(children[0..count]);
+        var indices: [3]boxes.NodeIndex = undefined;
+        for (children[0..count], 0..) |child, index| indices[index] = child.index;
+        return .{
+            .index = try engine.builder.addHorizontalList(indices[0..count], dimensions),
+            .dimensions = dimensions,
+            .atom_class = .inner,
+        };
+    }
+
     fn buildStretchy(
         engine: *Engine,
         node: *const normalize.Node,
@@ -1253,6 +1512,12 @@ fn horizontalDimensions(children: []const BuiltNode) unit.Error!boxes.Dimensions
         dimensions.depth = maxUnit(dimensions.depth, child.dimensions.depth);
     }
     return dimensions;
+}
+
+fn tableAdvance(rows: []const BuiltNode) unit.MathUnit {
+    var advance = unit.MathUnit.zero;
+    for (rows) |row| advance = maxUnit(advance, row.dimensions.advance);
+    return advance;
 }
 
 fn fractionLayoutStyle(

@@ -384,7 +384,7 @@ Each slice is committed independently and leaves all earlier gates passing:
 3. Add scripts, limits, fractions, binomials, and roots. **Implemented.**
 4. Add accents, annotations, fences, and delimiter assembly. **Implemented.**
 5. Add tables, arrays, alignment and split forms, multline, and column
-   separators.
+   separators. **Implemented.**
 6. Add scoped alphabets, styles, sizes, colors, and flat text.
 7. Add the fixed HTML serializer, static CSS, composite MathML accessibility,
    sanitizer guidance, and native/Wasm conformance.

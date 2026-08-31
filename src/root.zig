@@ -1012,6 +1012,44 @@ test "public layout covers accents annotations bars braces and stretchy fences" 
     try std.testing.expect(std.mem.indexOf(u8, output, "(rule ") != null);
 }
 
+test "public layout covers AMS tables arrays alignment split and multline" {
+    const source =
+        "\\begin{array}{l|cr}a&b&c\\\\xx&y&z\\end{array}+" ++
+        "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}+" ++
+        "\\begin{bmatrix}a&b\\end{bmatrix}+" ++
+        "\\begin{Bmatrix}a&b\\end{Bmatrix}+" ++
+        "\\begin{vmatrix}a&b\\end{vmatrix}+" ++
+        "\\begin{Vmatrix}a&b\\end{Vmatrix}+" ++
+        "\\begin{cases}x&x>0\\\\-x&x\\le0\\end{cases}+" ++
+        "\\begin{aligned}a&=b\\\\c&=d\\end{aligned}+" ++
+        "\\begin{alignedat}{2}a&=b&c&=d\\end{alignedat}+" ++
+        "\\begin{split}a&=b\\\\&=c\\end{split}+" ++
+        "\\begin{gathered}a+b\\\\c+d\\end{gathered}+" ++
+        "\\begin{multline}a+b\\\\c+d\\\\e+f\\end{multline}+" ++
+        "\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}";
+    var parse_result = try parse(std.testing.allocator, source, .{ .profile = .ams });
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    var result = try layout.layoutAlloc(
+        std.testing.allocator,
+        &document,
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer result.deinit();
+    const tree = switch (result) {
+        .tree => |*value| value,
+        .failure => return error.UnexpectedLayoutFailure,
+    };
+    const output = try layout.debug.renderAlloc(std.testing.allocator, tree);
+    defer std.testing.allocator.free(output);
+    try std.testing.expect(std.mem.indexOf(u8, output, "(rule ") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+0028") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+007B") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output, "scalar=U+2016") != null);
+    try std.testing.expect(tree.nodeCount() > 200);
+}
+
 test "public leaf layout covers numbers flat text and named operators" {
     var parse_result = try parse(
         std.testing.allocator,
@@ -1166,6 +1204,22 @@ test "public stretchy layout cleans up every allocation failure" {
         "\\widehat{x+y}+\\overbrace{xxxxxxxxxxxxxxxx}+" ++
             "\\left(\\frac{\\frac{x}{y}}{z}\\right)",
         .{},
+    );
+    defer parse_result.deinit();
+    const document = try expectDocument(parse_result);
+    try std.testing.checkAllAllocationFailures(
+        std.testing.allocator,
+        exerciseLayoutAllocationFailures,
+        .{&document},
+    );
+}
+
+test "public table layout cleans up every allocation failure" {
+    var parse_result = try parse(
+        std.testing.allocator,
+        "\\begin{array}{l|cr}a&b&c\\\\xx&y&z\\end{array}+" ++
+            "\\begin{multline}a+b\\\\c+d\\\\e+f\\end{multline}",
+        .{ .profile = .ams },
     );
     defer parse_result.deinit();
     const document = try expectDocument(parse_result);
