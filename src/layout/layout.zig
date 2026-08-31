@@ -567,7 +567,6 @@ const Engine = struct {
             try engine.buildNode(index_node)
         else
             null;
-        const radical = try engine.buildFixedDelimiter(node, '√');
         const gap = try engine.mathConstant(
             if (node.style == .display)
                 .radical_display_style_vertical_gap
@@ -577,6 +576,10 @@ const Engine = struct {
         );
         const rule_thickness = try engine.mathConstant(.radical_rule_thickness, node.style);
         const extra_ascender = try engine.mathConstant(.radical_extra_ascender, node.style);
+        var radical_target = try radicand.dimensions.height.add(radicand.dimensions.depth);
+        radical_target = try radical_target.add(gap);
+        radical_target = try radical_target.add(rule_thickness);
+        const radical = try engine.buildStretchy(node, '√', .vertical, radical_target);
         const rule: BuiltNode = .{
             .index = try engine.builder.addRule(.{
                 .advance = radicand.dimensions.advance,

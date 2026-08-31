@@ -89,23 +89,20 @@ const Context = struct {
                 }
                 try context.writeAll("</span>");
             },
-            .horizontal_list => |range| try context.renderPositionedList(
-                range,
-                "zig-math-list zig-math-hlist",
-                node.dimensions,
-                false,
-            ),
+            .horizontal_list => |range| {
+                try context.openBox("zig-math-list zig-math-hlist", node.dimensions);
+                try context.renderChildren(range);
+                try context.writeAll("</span>");
+            },
             .vertical_list => |range| try context.renderPositionedList(
                 range,
                 "zig-math-list zig-math-vlist",
                 node.dimensions,
-                true,
             ),
             .overlap => |range| try context.renderPositionedList(
                 range,
                 "zig-math-list zig-math-overlap",
                 node.dimensions,
-                true,
             ),
             .kern => |amount| {
                 try context.writeAll("<span class=\"zig-math-kern\" style=\"width:");
@@ -160,14 +157,13 @@ const Context = struct {
         range: boxes.ChildRange,
         class: []const u8,
         dimensions: boxes.Dimensions,
-        overlay: bool,
     ) Error!void {
         try context.openBox(class, dimensions);
         for (context.tree.children(range) orelse return error.InvalidTree) |child| {
             const child_node = context.tree.node(child) orelse return error.InvalidTree;
             const top = dimensions.height.sub(child_node.dimensions.height) catch
                 return error.InvalidTree;
-            try context.openPosition(.zero, top, overlay);
+            try context.openPosition(.zero, top, true);
             try context.renderNode(child);
             try context.writeAll("</span>");
         }
