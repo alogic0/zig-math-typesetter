@@ -21,7 +21,8 @@ network, font, or DOM behavior.
 
 - definition commands inside expressions, mutable definitions, and
   process-global macro state;
-- array column forms beyond `l`, `c`, and `r`, and other unlisted environments;
+- array column forms beyond `l`, `c`, `r`, and bounded interior `|`
+  separators, and other unlisted environments;
 - equation numbering and cross-references;
 - unlisted style commands, size commands, color commands, and class commands;
 - URLs, images, arbitrary HTML, SVG, CSS, and event attributes;
@@ -48,7 +49,8 @@ The only output vocabulary is documented in
 source-derived text is XML-escaped. The library neither trusts nor inserts DOM
 nodes; a browser host must independently allowlist the exact namespace,
 elements, root attributes, fixed `mspace` widths, fixed `mtd` alignment values,
-and fixed `mathvariant="normal"` values on `mi`.
+bounded `mtable` column-line tokens, and fixed `mathvariant="normal"` values on
+`mi`.
 Explicit math styles additionally admit only the four documented fixed
 `displaystyle` and `scriptlevel` pairs on `mstyle`. Scoped sizes and colors
 admit only the documented fixed `mathsize` values and `mathcolor` keywords.

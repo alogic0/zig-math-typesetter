@@ -226,7 +226,7 @@ attach scripts structurally rather than emit them during tokenization.
 
 ### Deferred features
 
-- Array column forms beyond the bounded `l`, `c`, and `r` subset.
+- Array column forms beyond bounded `l`, `c`, `r`, and interior `|` separators.
 - Additional AMS environments beyond the documented table set.
 - Accent forms beyond the documented narrow and stretchable set.
 - Style and size switches beyond the documented fixed set.
@@ -259,6 +259,8 @@ Allow only these attributes:
 - `display="inline|block"` on the root `<math>` element;
 - a renderer-selected `width` from the documented fixed allowlist on `mspace`;
 - `columnalign="right|left"` on aligned and array `mtd` elements;
+- a bounded space-separated `columnlines` list containing only `solid` and
+  `none` on array `mtable` elements;
 - `mathvariant="normal"` on `mi` within `\mathrm`;
 - `displaystyle="true|false"` on explicit-style fractions; and
 - `linethickness="0"` on binomial fractions;
@@ -525,12 +527,13 @@ limits hold under hostile input, and downstream integration is reproducible.
 
 ### Milestone 6: Optional AMS profile
 
-Progress: the library profile, bounded semantic table model, validated arrays,
-matrix variants, cases, aligned, aligned-at, gathered, and multline rows, compact
-`smallmatrix`, MathML table vocabulary, fixed alignment attributes, and
-executable conformance coverage are implemented. Advanced array column forms
-remain deferred. Downstream sanitizer and renderer integration are complete;
-the release-small Wasm baseline is reviewed after each profile addition.
+Progress: the library profile, bounded semantic table model, validated arrays
+with interior vertical separators, matrix variants, cases, aligned, aligned-at,
+gathered, and multline rows, compact `smallmatrix`, MathML table vocabulary,
+fixed alignment attributes, and executable conformance coverage are
+implemented. Other advanced array column forms remain deferred. Downstream
+sanitizer and renderer integration are complete; the release-small Wasm
+baseline is reviewed after each profile addition.
 
 - Add arrays, matrices, cases, aligned structures, and the required MathML table
   elements.

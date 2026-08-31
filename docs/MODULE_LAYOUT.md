@@ -236,12 +236,12 @@ and indexed roots may nest and take scripts. Unregistered commands produce
 dedicated increment lands.
 
 With the `ams` profile, `\begin` and `\end` delimit bounded table environments.
-The parser recognizes validated `array` column specifications, the documented
-matrix variants, cases, aligned, aligned-at, gathered, and multline forms; constructs
-semantic row and cell ranges; enforces independent matrix row and column
-limits; and reports stable unknown, unclosed, and mismatched environment
-diagnostics. The default core profile reports the environment commands as
-unknown.
+The parser recognizes validated `array` column specifications with bounded
+interior vertical separators, the documented matrix variants, cases, aligned,
+aligned-at, gathered, and multline forms; constructs semantic row and cell
+ranges; enforces independent matrix row and column limits; and reports stable
+unknown, unclosed, and mismatched environment diagnostics. The default core
+profile reports the environment commands as unknown.
 
 The `\relax` action creates a semantic no-op that cannot take scripts. Common
 accent actions accept either a brace group or one primary atom, which supports
@@ -365,6 +365,8 @@ tables. `mspace` widths come from a fixed mapping of semantic spacing enums.
 AMS tables add only `mtable`, `mtr`, and `mtd`; aligned cells select only fixed
 `right` or `left` values for `columnalign`. Roman identifiers use the fixed
 `mathvariant="normal"` value; other alphabets use compiled Unicode mappings.
+Array separators select a bounded `columnlines` list containing only compiled
+`solid` and `none` tokens.
 Size and color wrappers select only compiled `mathsize` and `mathcolor` values.
 
 `render` preserves `WriteFailed`; `renderAlloc` returns caller-owned bytes and

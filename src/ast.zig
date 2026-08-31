@@ -135,6 +135,24 @@ pub const ColumnAlignment = enum {
     left,
     center,
     right,
+    left_with_separator,
+    center_with_separator,
+    right_with_separator,
+
+    pub fn withoutSeparator(alignment: ColumnAlignment) ColumnAlignment {
+        return switch (alignment) {
+            .left, .left_with_separator => .left,
+            .center, .center_with_separator => .center,
+            .right, .right_with_separator => .right,
+        };
+    }
+
+    pub fn hasSeparator(alignment: ColumnAlignment) bool {
+        return switch (alignment) {
+            .left_with_separator, .center_with_separator, .right_with_separator => true,
+            .left, .center, .right => false,
+        };
+    }
 };
 
 pub const Table = struct {

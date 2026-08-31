@@ -421,6 +421,7 @@ const Parser = struct {
         var columns: ArrayList(NodeIndex) = .empty;
         defer columns.deinit(parser.allocator);
         var column_count = Counter.init(parser.limits.max_matrix_columns);
+        var pending_separator: ?Span = null;
         while (true) {
             parser.skipIgnored();
             const current_token = parser.current();
@@ -431,8 +432,28 @@ const Parser = struct {
                 if (columns.items.len == 0) {
                     return parser.fail(.missing_argument, current_token.span);
                 }
+                if (pending_separator) |span| return parser.fail(.unexpected_token, span);
                 parser.cursor += 1;
                 break;
+            }
+            if (current_token.kind == .operator and
+                std.mem.eql(u8, current_token.lexeme(parser.source).?, "|"))
+            {
+                if (columns.items.len == 0 or pending_separator != null) {
+                    return parser.fail(.unexpected_token, current_token.span);
+                }
+                const column_index: usize = @intCast(columns.items[columns.items.len - 1]);
+                const column = &parser.nodes.items[column_index];
+                column.data.column_alignment = switch (column.data.column_alignment) {
+                    .left => .left_with_separator,
+                    .center => .center_with_separator,
+                    .right => .right_with_separator,
+                    else => unreachable,
+                };
+                column.span.end = current_token.span.end;
+                pending_separator = current_token.span;
+                parser.cursor += 1;
+                continue;
             }
             if (current_token.kind != .identifier) {
                 return parser.fail(.unexpected_token, current_token.span);
@@ -450,6 +471,7 @@ const Parser = struct {
                 .span = current_token.span,
                 .data = .{ .column_alignment = alignment },
             }));
+            pending_separator = null;
             parser.cursor += 1;
         }
 
@@ -2748,6 +2770,45 @@ test "AMS profile parses bounded array column specifications" {
             .document => return error.ExpectedDiagnostic,
         },
     );
+}
+
+test "AMS array columns accept only bounded interior vertical separators" {
+    var result = try parseAllocWithProfile(
+        std.testing.allocator,
+        "\\begin{array}{l|cr}a&b&c\\end{array}",
+        .{},
+        .ams,
+    );
+    defer result.deinit();
+    const parsed = try expectParsed(result);
+    const tree = parsed.tree();
+    const array = switch (tree.node(tree.rowChildren(tree.root()).?[0]).?.data) {
+        .array => |value| value,
+        else => return error.ExpectedArray,
+    };
+    const columns = tree.children(array.columns).?;
+    try std.testing.expectEqual(@as(usize, 3), columns.len);
+    try std.testing.expectEqual(
+        ast.ColumnAlignment.left_with_separator,
+        switch (tree.node(columns[0]).?.data) {
+            .column_alignment => |value| value,
+            else => return error.ExpectedColumnAlignment,
+        },
+    );
+
+    const invalid_cases = [_][]const u8{
+        "\\begin{array}{|lr}a&b\\end{array}",
+        "\\begin{array}{l||r}a&b\\end{array}",
+        "\\begin{array}{lr|}a&b\\end{array}",
+    };
+    for (invalid_cases) |source| {
+        var invalid = try parseAllocWithProfile(std.testing.allocator, source, .{}, .ams);
+        defer invalid.deinit();
+        try std.testing.expect(switch (invalid) {
+            .diagnostic => |failure| failure.code == .unexpected_token,
+            .document => false,
+        });
+    }
 }
 
 test "matrix syntax is profile gated and reports environment failures" {

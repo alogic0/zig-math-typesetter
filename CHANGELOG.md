@@ -7,6 +7,8 @@ All notable changes to Zig Math Typesetter are documented here. Releases use
 
 ### Added
 
+- Bounded interior `|` separators in `array` column specifications with
+  compiled MathML column-line tokens.
 - Triple- and quadruple-dot accents plus stretchable left and right harpoon
   accents.
 - A bounded one-column `multline` environment with fixed first-, middle-, and

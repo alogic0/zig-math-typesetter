@@ -85,6 +85,7 @@ test "reviewed AMS table corpus is profile gated and structurally safe" {
         .{ .source = "\\begin{aligned}x&=1\\\\y&=2\\end{aligned}", .fragment = "columnalign=\"right\"" },
         .{ .source = "\\begin{alignedat}{2}x&=1&y&=2\\end{alignedat}", .fragment = "columnalign=\"left\"" },
         .{ .source = "\\begin{array}{lcr}a&b&c\\end{array}", .fragment = "columnalign=\"right\"" },
+        .{ .source = "\\begin{array}{l|r}a&b\\end{array}", .fragment = "columnlines=\"solid\"" },
         .{ .source = "\\begin{gathered}x=1\\\\y=2\\end{gathered}", .fragment = "<mtable>" },
         .{ .source = "\\begin{multline}x=1\\\\y=2\\end{multline}", .fragment = "columnalign=\"left\"" },
         .{ .source = "\\begin{smallmatrix}a&b\\\\c&d\\end{smallmatrix}", .fragment = "<mtable>" },
@@ -428,6 +429,17 @@ fn expectAllowedTag(tag: []const u8) !void {
 
     if (std.mem.eql(u8, tag, "mtd columnalign=\"right\"") or
         std.mem.eql(u8, tag, "mtd columnalign=\"left\"")) return;
+    const column_lines_prefix = "mtable columnlines=\"";
+    if (std.mem.startsWith(u8, tag, column_lines_prefix) and std.mem.endsWith(u8, tag, "\"")) {
+        const value = tag[column_lines_prefix.len .. tag.len - 1];
+        var tokens = std.mem.splitScalar(u8, value, ' ');
+        var count: usize = 0;
+        while (tokens.next()) |token| {
+            if (token.len == 0 or
+                (!std.mem.eql(u8, token, "solid") and !std.mem.eql(u8, token, "none"))) break;
+            count += 1;
+        } else if (count > 0 and count < 64) return;
+    }
     if (std.mem.eql(u8, tag, "mi mathvariant=\"normal\"")) return;
     if (std.mem.eql(u8, tag, "mfrac displaystyle=\"true\"") or
         std.mem.eql(u8, tag, "mfrac displaystyle=\"false\"") or

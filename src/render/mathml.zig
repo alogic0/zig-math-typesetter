@@ -237,7 +237,31 @@ const Context = struct {
             try writeEscaped(context.writer, left);
             try context.writer.writeAll("</mo>");
         }
-        try context.writer.writeAll("<mtable>");
+        try context.writer.writeAll("<mtable");
+        if (array_columns) |column_range| {
+            const columns = context.document.children(column_range) orelse unreachable;
+            var has_separator = false;
+            for (columns) |column| {
+                const alignment = switch (context.document.node(column).?.data) {
+                    .column_alignment => |item| item,
+                    else => unreachable,
+                };
+                has_separator = has_separator or alignment.hasSeparator();
+            }
+            if (has_separator) {
+                try context.writer.writeAll(" columnlines=\"");
+                for (columns[0 .. columns.len - 1], 0..) |column, index| {
+                    if (index != 0) try context.writer.writeByte(' ');
+                    const alignment = switch (context.document.node(column).?.data) {
+                        .column_alignment => |item| item,
+                        else => unreachable,
+                    };
+                    try context.writer.writeAll(if (alignment.hasSeparator()) "solid" else "none");
+                }
+                try context.writer.writeByte('"');
+            }
+        }
+        try context.writer.writeByte('>');
         const rows = context.document.children(table.rows) orelse unreachable;
         for (rows, 0..) |row, row_index| {
             const row_node = context.document.node(row) orelse unreachable;
@@ -290,10 +314,11 @@ const Context = struct {
                 },
                 else => null,
             } else null;
-            if (alignment != null and alignment.? != .center) {
+            const cell_alignment = if (alignment) |item| item.withoutSeparator() else null;
+            if (cell_alignment != null and cell_alignment.? != .center) {
                 try context.writer.print(
                     "<mtd columnalign=\"{s}\">",
-                    .{@tagName(alignment.?)},
+                    .{@tagName(cell_alignment.?)},
                 );
             } else {
                 try context.writer.writeAll("<mtd>");
@@ -1319,6 +1344,33 @@ test "renders array columns with validated fixed alignment" {
 
     try std.testing.expectEqualStrings(
         "<math class=\"zig-math\" display=\"inline\"><mrow><mtable><mtr>" ++
+            "<mtd columnalign=\"left\"><mrow><mi>a</mi></mrow></mtd>" ++
+            "<mtd><mrow><mi>b</mi></mrow></mtd>" ++
+            "<mtd columnalign=\"right\"><mrow><mi>c</mi></mrow></mtd>" ++
+            "</mtr></mtable></mrow></math>",
+        output,
+    );
+}
+
+test "renders bounded array vertical separators as fixed column lines" {
+    const source = "\\begin{array}{l|cr}a&b&c\\end{array}";
+    var parse_result = try parser.parseAllocWithProfile(
+        std.testing.allocator,
+        source,
+        .{},
+        .ams,
+    );
+    defer parse_result.deinit();
+    const parsed = try expectParsed(parse_result);
+    const options: options_module.Options = .{ .profile = .ams };
+    var normalized = try normalize.normalizeAlloc(std.testing.allocator, &parsed, options);
+    defer normalized.deinit();
+    const output = try renderAlloc(std.testing.allocator, &parsed, &normalized, options);
+    defer std.testing.allocator.free(output);
+
+    try std.testing.expectEqualStrings(
+        "<math class=\"zig-math\" display=\"inline\"><mrow>" ++
+            "<mtable columnlines=\"solid none\"><mtr>" ++
             "<mtd columnalign=\"left\"><mrow><mi>a</mi></mrow></mtd>" ++
             "<mtd><mrow><mi>b</mi></mrow></mtd>" ++
             "<mtd columnalign=\"right\"><mrow><mi>c</mi></mrow></mtd>" ++

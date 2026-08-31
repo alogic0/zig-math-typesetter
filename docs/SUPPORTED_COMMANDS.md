@@ -475,11 +475,14 @@ spellings are not retained in the AST.
 
 ## AMS matrix environments
 
-`array` requires a non-empty column specification containing only `l`, `c`,
-and `r`, as in `\begin{array}{lcr}...`. Every row must have exactly the
-declared number of cells. Column specifications and actual rows share the
-`max_matrix_columns` bound. Left and right columns use compiled
-`columnalign` values; centered columns use MathML's fixed default behavior.
+`array` requires a non-empty column specification containing `l`, `c`, and `r`,
+with an optional single `|` between adjacent columns, as in
+`\begin{array}{l|cr}...`. Leading, trailing, and repeated separators are
+rejected. Every row must have exactly the declared number of cells. Column
+specifications and actual rows share the `max_matrix_columns` bound. Left and
+right columns use compiled `columnalign` values; centered columns use MathML's
+fixed default behavior. Vertical separators render as a bounded `columnlines`
+list containing only compiled `solid` and `none` tokens.
 
 With `profile = .ams`, `\begin{matrix} ... \end{matrix}` parses `&` as a cell
 separator and `\\` as a row separator. Cells contain normal expressions and
