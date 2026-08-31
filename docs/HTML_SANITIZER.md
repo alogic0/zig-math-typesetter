@@ -22,7 +22,6 @@ The only inline style properties are:
 - `font-size`
 - `left`
 - `vertical-align`
-- `margin-left`
 - `top`
 
 Every value is a canonical signed decimal `em` dimension generated from a
@@ -31,12 +30,13 @@ Reject duplicate or unknown properties, empty declarations, keywords,
 functions, custom properties, and trailing tokens. Named colors are expressed
 only through fixed class tokens and never through source-controlled styles.
 
-Visual glyph text consists only of Unicode Plane 15 private-use scalars. The
-scalar is derived from the validated font glyph ID, not from expression text.
-The generated `font-size` matches the fixed style and size scale already used
-for that glyph's layout metrics. Generated position wrappers place child boxes
-from their recorded height, depth, and fixed shifts rather than browser font
-baseline heuristics.
+Visual glyph text uses the reviewed Unicode ranges compiled into the metric
+set. HTML-sensitive characters are entity-escaped. OpenType MATH variants and
+assembly parts without distinct Unicode mappings use Plane 15 private-use
+scalars derived from their validated font glyph IDs. The generated `font-size`
+matches the fixed style and size scale already used for that glyph's layout
+metrics. Generated position wrappers place child boxes from their recorded
+height, depth, and fixed shifts rather than browser font baseline heuristics.
 The visual subtree is hidden from assistive technology; copying and speech use
 the adjacent MathML subtree.
 

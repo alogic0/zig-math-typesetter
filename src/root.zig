@@ -335,7 +335,7 @@ pub const mathml = struct {
 
 pub const html = struct {
     pub const Error = html_renderer.Error;
-    pub const asset_id = "stix-two-math-2.13-html-v2";
+    pub const asset_id = "stix-two-math-2.13-html-v3";
     pub const font_asset_path = "fonts/ZigMathSTIX.woff2";
     pub const font_asset_sha256 = "a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760";
     pub const stylesheet_sha256 = "268dfd03ae5645373b4c562ccd33f82ac9b696be6a44a97c3cd34bd4e081df78";
@@ -705,7 +705,7 @@ test "accessible HTML rendering is exact safe and deterministic" {
             "<span class=\"zig-math-html zig-math-inline\" aria-hidden=\"true\">" ++
             "<span class=\"zig-math-list zig-math-hlist\" style=\"width:0.478988em;height:0.472991em;vertical-align:0em\">" ++
             "<span class=\"zig-math-position\" style=\"top:0em\">" ++
-            "<span class=\"zig-math-glyph\" style=\"font-size:1em;width:0.478988em;height:0.472991em;vertical-align:0em\">\u{F0117}</span>" ++
+            "<span class=\"zig-math-glyph\" style=\"font-size:1em;width:0.478988em;height:0.472991em;vertical-align:0em\">x</span>" ++
             "</span></span></span><math class=\"zig-math\" display=\"inline\"><mrow><mi>x</mi></mrow></math></span>",
         output,
     );
@@ -731,6 +731,44 @@ test "HTML paints implicit scripts and explicit sizes at their layout scale" {
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output, "font-size:0.699996em"));
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, output, "font-size:2.48999em"));
     try std.testing.expect(std.mem.indexOf(u8, output, "class=\"zig-math-position\"") != null);
+}
+
+test "HTML uses Unicode text for mapped glyphs and private text for exact variants" {
+    var ordinary = try renderHtmlAlloc(
+        std.testing.allocator,
+        "x<α",
+        .{},
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer ordinary.deinit(std.testing.allocator);
+    const ordinary_output = switch (ordinary) {
+        .output => |value| value,
+        .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+    };
+    try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">x</span>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">&lt;</span>") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ordinary_output, ">α</span>") != null);
+
+    var variant = try renderHtmlAlloc(
+        std.testing.allocator,
+        "\\left(\\frac{1}{2}\\right)",
+        .{ .display_mode = .display_math },
+        layout.metrics.stix_two_math,
+        .{},
+    );
+    defer variant.deinit(std.testing.allocator);
+    const variant_output = switch (variant) {
+        .output => |value| value,
+        .diagnostic, .layout_failure => return error.UnexpectedHtmlFailure,
+    };
+    var iterator = std.unicode.Utf8View.initUnchecked(variant_output).iterator();
+    var found_private = false;
+    while (iterator.nextCodepointSlice()) |codepoint| {
+        const scalar = std.unicode.utf8Decode(codepoint) catch unreachable;
+        if (scalar >= 0xF0000 and scalar <= 0xFFFFD) found_private = true;
+    }
+    try std.testing.expect(found_private);
 }
 
 test "one-shot HTML keeps hostile text out of visual markup" {

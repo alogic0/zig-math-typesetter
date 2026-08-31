@@ -37,12 +37,14 @@ than the font outlines.
 The optional HTML backend packages a modified WOFF2 derivative at
 `src/assets/fonts/ZigMathSTIX.woff2`. It retains every upstream glyph and adds
 a deterministic Plane 15 private-use cmap entry `U+F0000 + glyph_id` for each
-glyph. The visual serializer uses those entries so OpenType MATH variants and
-assembly parts without upstream Unicode mappings remain addressable in HTML.
+glyph. The visual serializer emits ordinary glyphs through their original
+Unicode mappings. It uses the private entries only for OpenType MATH variants
+and assembly parts that have no distinct Unicode mappings, keeping ordinary
+HTML text readable without losing exact stretched glyph selection.
 The adjacent `OFL.txt` contains the required font license and notices; the
 derivative uses a new primary font name rather than the reserved upstream name.
 
-- Asset ID: `stix-two-math-2.13-html-v2`
+- Asset ID: `stix-two-math-2.13-html-v3`
 - WOFF2 size: 539,912 bytes
 - WOFF2 SHA-256: `a126ea63cf5e9772223bc1275f53bce9333aa75f26d53bd2283a836c47a24760`
 - CSS SHA-256: `268dfd03ae5645373b4c562ccd33f82ac9b696be6a44a97c3cd34bd4e081df78`

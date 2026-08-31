@@ -20,6 +20,7 @@ pub const MetricSetId = enum {
 pub const GlyphMetrics = struct {
     scalar: u21,
     glyph_id: u16,
+    requires_exact_glyph: bool = false,
     advance: MathUnit,
     height: MathUnit,
     depth: MathUnit,
@@ -208,6 +209,7 @@ pub const MetricSet = struct {
         return .{
             .scalar = scalar,
             .glyph_id = raw.glyph_id,
+            .requires_exact_glyph = true,
             .advance = try set.convert(raw.advance),
             .height = try set.convert(raw.height),
             .depth = try set.convert(raw.depth),

@@ -74,6 +74,7 @@ pub const GlyphRange = struct {
 pub const Glyph = struct {
     scalar: u21,
     glyph_id: u16,
+    requires_exact_glyph: bool = false,
     advance: MathUnit,
     italic_correction: MathUnit,
     skew: MathUnit,
@@ -83,6 +84,7 @@ pub const Glyph = struct {
         return .{
             .scalar = value.scalar,
             .glyph_id = value.glyph_id,
+            .requires_exact_glyph = value.requires_exact_glyph,
             .advance = value.advance,
             .italic_correction = value.italic_correction,
             .skew = value.skew,

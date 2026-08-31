@@ -47,6 +47,19 @@ const Context = struct {
         return context.writeAll(&.{byte});
     }
 
+    fn writeGlyphScalar(context: *Context, scalar: u21) Error!void {
+        switch (scalar) {
+            '&' => return context.writeAll("&amp;"),
+            '<' => return context.writeAll("&lt;"),
+            '>' => return context.writeAll("&gt;"),
+            else => {},
+        }
+        var encoded: [4]u8 = undefined;
+        const len = std.unicode.utf8Encode(scalar, &encoded) catch
+            return error.InvalidTree;
+        try context.writeAll(encoded[0..len]);
+    }
+
     fn renderNode(context: *Context, index: boxes.NodeIndex) Error!void {
         const node = context.tree.node(index) orelse return error.InvalidTree;
         switch (node.data) {
@@ -68,11 +81,11 @@ const Context = struct {
                 try context.writeDimension(node.dimensions.depth.negate() catch return error.InvalidTree);
                 try context.writeAll("\">");
                 for (glyphs) |glyph| {
-                    const private_scalar: u21 = 0xF0000 + @as(u21, glyph.glyph_id);
-                    var encoded: [4]u8 = undefined;
-                    const len = std.unicode.utf8Encode(private_scalar, &encoded) catch
-                        return error.InvalidTree;
-                    try context.writeAll(encoded[0..len]);
+                    const render_scalar = if (glyph.requires_exact_glyph)
+                        0xF0000 + @as(u21, glyph.glyph_id)
+                    else
+                        glyph.scalar;
+                    try context.writeGlyphScalar(render_scalar);
                 }
                 try context.writeAll("</span>");
             },

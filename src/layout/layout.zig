@@ -1536,6 +1536,7 @@ const Engine = struct {
         return .{
             .scalar = glyph.scalar,
             .glyph_id = glyph.glyph_id,
+            .requires_exact_glyph = glyph.requires_exact_glyph,
             .advance = try engine.scaleUnit(glyph.advance, style),
             .height = try engine.scaleUnit(glyph.height, style),
             .depth = try engine.scaleUnit(glyph.depth, style),
