@@ -379,7 +379,7 @@ test "renders source leaves, symbols, and individual scripts exactly" {
         \\  )
         \\  (operator 3..4 "+")
         \\  (superscript 4..12
-        \\    (symbol 4..10 alpha "\xce\xb1" identifier ordinary)
+        \\    (symbol 4..10 alpha "α" identifier ordinary)
         \\    (number 11..12 "2")
         \\  )
         \\)
@@ -503,8 +503,8 @@ test "renders large-operator limit metadata" {
 
     try std.testing.expectEqualStrings(
         \\(row 0..8
-        \\  (symbol 0..4 summation "\xe2\x88\x91" operator large_operator display_limits)
-        \\  (symbol 4..8 integral "\xe2\x88\xab" operator large_operator scripts)
+        \\  (symbol 0..4 summation "∑" operator large_operator display_limits)
+        \\  (symbol 4..8 integral "∫" operator large_operator scripts)
         \\)
         \\
     , output);
@@ -626,7 +626,7 @@ test "renders accent and named operator metadata" {
         \\  (accent 0..9 hat "^"
         \\    (group 4..9
         \\      (row 5..8
-        \\        (symbol 5..8 xi "\xce\xbe" identifier ordinary)
+        \\        (symbol 5..8 xi "ξ" identifier ordinary)
         \\      )
         \\    )
         \\  )
@@ -655,7 +655,7 @@ test "renders empty rows and aliases semantically" {
     defer std.testing.allocator.free(alias_output);
     try std.testing.expectEqualStrings(
         \\(row 0..4
-        \\  (symbol 0..4 less_than_or_equal "\xe2\x89\xa4" operator relation)
+        \\  (symbol 0..4 less_than_or_equal "≤" operator relation)
         \\)
         \\
     , alias_output);
@@ -667,7 +667,7 @@ test "renders empty rows and aliases semantically" {
     defer std.testing.allocator.free(unicode_output);
     try std.testing.expectEqualStrings(
         \\(row 0..2
-        \\  (identifier 0..2 "\xce\xb1")
+        \\  (identifier 0..2 "α")
         \\)
         \\
     , unicode_output);
@@ -679,8 +679,8 @@ test "renders empty rows and aliases semantically" {
     defer std.testing.allocator.free(expanded_output);
     try std.testing.expectEqualStrings(
         \\(row 0..20
-        \\  (symbol 0..11 double_right_arrow "\xe2\x87\x92" operator relation)
-        \\  (symbol 11..20 empty_set "\xe2\x88\x85" identifier ordinary)
+        \\  (symbol 0..11 double_right_arrow "⇒" operator relation)
+        \\  (symbol 11..20 empty_set "∅" identifier ordinary)
         \\)
         \\
     , expanded_output);
