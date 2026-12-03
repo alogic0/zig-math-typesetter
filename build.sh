@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-typesetter_zig_version="0.17.0"
+typesetter_zig_version="0.17.1"
 typesetter_zig_exe="${ZIG_EXE:-${HOME}/.zig/${typesetter_zig_version}/files/zig}"
 
 if [ ! -x "${typesetter_zig_exe}" ]; then
